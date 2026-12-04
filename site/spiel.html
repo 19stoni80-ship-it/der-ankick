@@ -144,6 +144,10 @@ i.lg{display:inline-block;width:12px;height:12px;border-radius:3px}
 .svn{font-family:'Saira Condensed',sans-serif;font-size:28px;font-weight:800;color:#c3ccd7;text-align:center}.svb{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:150px}
 @media (max-width:760px){.svrow{grid-template-columns:28px 1fr}.svb{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;min-width:0}}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.spks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}.spk{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}.spk b{display:block;font-family:"Saira Condensed";font-size:26px;line-height:1.1}
+.sph{font-size:17px;margin:14px 0 6px}.spg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.spi{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--ln);border-radius:8px;padding:8px 12px}.spi b{white-space:nowrap}
+.spt{width:100%}.spt td,.spt th{padding:7px 8px}.spt th{font-size:12px}
+@media (max-width:760px){.spks,.spg{grid-template-columns:1fr}}
 input.money{text-align:right;font-variant-numeric:tabular-nums}
 .sptab td{vertical-align:middle}.sptab tr.star td{background:#f3fbf4}
 .boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
@@ -2079,7 +2083,7 @@ function save(){const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwri
 async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
 async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
 function hasSave(){return !!UI.hasSave}
-function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('kein Spielstand');if(!o.G.fac||!o.G.sp)throw new Error('alt');G=o.G;NEXTP=o.NEXTP;const s=G.sp;if(!s.sx3){s.sx3=1;(s.so||[]).forEach(o=>{o.fix*=3;o.max*=3});if(s.stad)s.stad.fix*=3}}
+function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('kein Spielstand');if(!o.G.fac||!o.G.sp)throw new Error('alt');G=o.G;NEXTP=o.NEXTP;const s=G.sp;if(s.main&&s.main.eq&&s.main.fix>=5e5&&(s.main.win||0)<1000&&!s.main.winFix){s.main.winFix=1;s.main.win=niceRound(s.main.fix/.85*.012);news('Korrigiert: Die Siegprämie von '+s.main.n+' war durch einen Eingabefehler fast null und beträgt jetzt '+fmtM(s.main.win)+' je Pflichtspielsieg.','board')}if(!s.sx3){s.sx3=1;(s.so||[]).forEach(o=>{o.fix*=3;o.max*=3});if(s.stad)s.stad.fix*=3}}
 
 // ---------- Modal mit Warteschlange ----------
 function modal(html,wide){$('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="box ${wide?'wide':''}">${html}</div></div>`;const f=$('#modal [autofocus]')||$('#modal .btn');if(f)f.focus()}
@@ -2559,7 +2563,7 @@ const CH={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();f(b.dataset.v)}});
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(!t)return;const f=CH[t.dataset.ch];if(f&&t.dataset.ch!=='tfq')f(t.value,t)});
-document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('money'))return;const fromEnd=t.value.length-(t.selectionStart||0);const v=num(t);t.value=v?fmtN(v):'';try{const p=Math.max(0,t.value.length-fromEnd);t.setSelectionRange(p,p)}catch(_){}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('money'))return;const fromEnd=t.value.length-(t.selectionStart||0);const v=num(t);t.value=v?fmtN(v):'';try{const p=Math.max(0,t.value.length-fromEnd);t.setSelectionRange(p,p)}catch(_){}const h=t.id&&t.id.startsWith('sn_')&&document.getElementById('snh_'+t.id.slice(3));if(h)h.textContent='= '+fmtM(v)});
 let tq;document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.ch==='tfq'){clearTimeout(tq);tq=setTimeout(()=>CH.tfq(t.value),350)}else if(t.dataset&&t.dataset.ch==='price'){UC().price=+t.value;const b=t.parentNode.querySelector('b');if(b)b.textContent=t.value+' €'}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal2').innerHTML){closeModal2();return}if(e.key==='Escape'&&$('#modal').innerHTML&&$('#modal [data-a=close]')&&!UI.m)closeModal()});
 // ---------- Neue Bereiche: Nachwuchs, Sponsoren, Vereinsgelände ----------
@@ -2770,26 +2774,34 @@ Object.assign(CH,{calAuto:(v,el)=>{G.cal.auto=el.checked;save()},ccT:v=>{UI.cc.t
  ccY:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.ysel=d.ysel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.ysel.push(id)}calCampModal(UI.ccT)}});
 // ---------- Sponsorverhandlung im eigenen Fenster ----------
 function spNegModal(k,i,msg){const o=spList(k)[i];if(!o)return closeModal();UI.spn={k,i};const d=spOdds();
- const inp=(id,v)=>`<input type="text" inputmode="numeric" class="money" id="sn_${id}" value="${fmtN(niceRound(v*1.15))}" style="width:130px">`;
- const row=(lbl,hint,id,v)=>`<tr><td><b>${lbl}</b><div class="small mu">${hint}</div></td><td class="num">${fmtM(v||0)}</td><td>${inp(id,v||0)} €</td></tr>`;
+ const inp=(id,v)=>`<input type="text" inputmode="numeric" class="money" id="sn_${id}" value="${fmtN(niceRound(v*1.15))}" style="width:130px"><div class="small mu" id="snh_${id}">= ${fmtM(niceRound(v*1.15))}</div>`;
+ const row=(lbl,hint,id,v)=>`<tr><td><b>${lbl}</b><div class="small mu">${hint}</div></td><td class="num">${fmtM(v||0)}</td><td style="white-space:nowrap">${inp(id,v||0)}</td></tr>`;
  let rows=row('Grundbetrag','pro Saison, fix','fix',o.fix);
  if(k==='m'){rows+=row('Siegprämie','je Pflichtspielsieg','win',o.win)+row('Einsatzprämie U20','je Einsatz eines Spielers unter 20 Jahren','u20',o.u20)+row('Meisterprämie','Meistertitel in der Liga','me',o.me)+row('Pokalprämie','Gewinn des Landespokals','po',o.po);
   for(const e of SP_EU)rows+=row('Erreichen '+SP_EUN[e],'Teilnahme an der '+SP_EUN[e],'eq_'+e,o.eq[e]);for(const e of SP_EU)rows+=row('Sieg '+SP_EUN[e],'Titelgewinn in der '+SP_EUN[e],'et_'+e,o.et[e])}
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Verhandlung mit ${esc(o.n)}</h2><button class="btn sm" data-a="close">✕</button></div>
  <p class="mu" style="margin:4px 0 10px">${k==='m'?'Hauptsponsor (Trikot)':k==='s'?'Namensrechte am Stadion':'Bandenwerbung'} · Geduld <span style="color:var(--acc);letter-spacing:2px">${'●'.repeat(Math.max(0,o.pat))}</span>${o.top?' · <span class="tag g">Premiumpartner</span>':''}</p>
  ${msg||o.msg?`<div class="card" style="margin-bottom:10px;font-style:italic">${esc(msg||o.msg)}</div>`:''}
- <div class="scroll" style="max-height:420px"><table><thead><tr><th>Posten</th><th class="num">Angebot</th><th>Deine Forderung</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="scroll" style="max-height:420px"><table><thead><tr><th>Posten</th><th class="num">Angebot</th><th>Deine Forderung (in €)</th></tr></thead><tbody>${rows}</tbody></table></div>
  <div class="row" style="margin-top:10px;justify-content:space-between"><label>Laufzeit <select id="sn_yrs">${(k==='s'?[2,3,4,5,6,8,10]:[1,2,3,4]).map(y=>`<option value="${y}" ${y===o.yrs?'selected':''}>${y} ${y>1?'Jahre':'Jahr'}</option>`).join('')}</select></label>
  <span class="row"><button class="btn" data-a="spNegGo">Forderung stellen</button><button class="btn on" data-a="spNegAcc">Angebot annehmen</button></span></div>
  ${k==='m'?`<p class="small mu" style="margin:8px 0 0">Einschätzung des Sponsors für diese Saison: ca. ${Math.round(d.wins)} Siege, Meistertitel ${Math.round(d.me*100)} %, Pokalsieg ${Math.round(d.po*100)} %, Champions League ${Math.round(d.q.cl*100)} %. Hohe Prämien für unwahrscheinliche Erfolge kosten den Sponsor wenig – hohe Fixbeträge dagegen viel.</p>`:''}`,true)}
 Object.assign(ACT,{spDet:()=>spDetModal()});
 Object.assign(ACT,{spNegGo:()=>{const{k,i}=UI.spn;const r={fix:num('#sn_fix')};if(k==='m'){r.win=num('#sn_win');r.u20=num('#sn_u20');r.me=num('#sn_me');r.po=num('#sn_po');r.eq={};r.et={};for(const e of SP_EU){r.eq[e]=num('#sn_eq_'+e);r.et[e]=num('#sn_et_'+e)}}
+  {const o=spList(k)[i];const low=[];const chk=(l,a,b)=>{if(b>0&&a<b*.25)low.push(l+': '+fmtM(a)+' statt '+fmtM(b))};chk('Grundbetrag',r.fix,o.fix);if(k==='m'){chk('Siegprämie',r.win,o.win);chk('Einsatzprämie U20',r.u20,o.u20);chk('Meisterprämie',r.me,o.me);chk('Pokalprämie',r.po,o.po);for(const e of SP_EU){chk('Erreichen '+SP_EUN[e],r.eq[e],o.eq[e]);chk('Sieg '+SP_EUN[e],r.et[e],o.et[e])}}
+   const key=JSON.stringify(r);if(low.length&&UI.spLow!==key){UI.spLow=key;const keep={};document.querySelectorAll('#modal input.money').forEach(x=>keep[x.id]=x.value);spNegModal(k,i,'Achtung, du forderst viel weniger als angeboten – '+low.join(' · ')+'. Ein Tippfehler? Prüfe die Beträge. Klicke noch einmal auf „Forderung stellen“, wenn es so gemeint ist.');for(const id in keep){const x=document.getElementById(id);if(x){x.value=keep[id];const h=document.getElementById('snh_'+id.slice(3));if(h)h.textContent='= '+fmtM(num(x))}}return}UI.spLow=null}
   const res=negotiateX(k,i,r,+$('#sn_yrs').value);if(res.ok){save();closeModal();toast('Vertrag unterschrieben!');return}if(res.gone){save();closeModal();toast(res.msg);return}spNegModal(k,i)},
  spNegAcc:()=>{const{k,i}=UI.spn;const o=spList(k)[i];if(!o)return;const r=signSp(k,i,o.fix,o.win||0,+$('#sn_yrs').value===o.yrs?o.yrs:o.yrs);if(r.ok){save();closeModal();toast('Vertrag unterschrieben!')}else spNegModal(k,i,o.msg)}});
-function spDetModal(){const m=G.sp.main;if(!m)return;const r=(t,v,d)=>`<tr><td><b>${t}</b><div class="small mu">${d}</div></td><td class="num">${fmtM(v||0)}</td></tr>`;
- modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Vertragsdetails – ${esc(m.n)}</h2><button class="btn sm" data-a="close">✕</button></div><p class="mu" style="margin:4px 0 10px">Hauptsponsor (Trikot) · Laufzeit bis ${seasonLbl(m.y)}</p>
- <table><thead><tr><th>Posten</th><th class="num">Betrag</th></tr></thead><tbody>${r('Grundbetrag',m.fix,'pro Saison, fix')}${r('Siegprämie',m.win,'je Pflichtspielsieg')}${m.eq?r('Einsatzprämie U20',m.u20,'je Einsatz eines Spielers unter 20 Jahren')+r('Meisterprämie',m.me,'Meistertitel in der Liga')+r('Pokalprämie',m.po,'Gewinn des Landespokals')+SP_EU.map(k=>r('Erreichen '+SP_EUN[k],m.eq[k],'Teilnahme an der '+SP_EUN[k])).join('')+SP_EU.map(k=>r('Sieg '+SP_EUN[k],m.et[k],'Titelgewinn in der '+SP_EUN[k])).join(''):''}</tbody></table>
- <p class="small mu" style="margin:8px 0 0">Bisher in dieser Saison erhalten: ${fmtM((G.fin['Sponsor']||0)+(G.fin['Sponsor-Prämien']||0))} (ohne Bandenwerbung und Stadionname).</p>`)}
+function spDetModal(){const m=G.sp.main;if(!m)return;const got=(G.fin['Sponsor']||0)+(G.fin['Sponsor-Prämien']||0);const d=spOdds();
+ const est=(m.fix||0)+(m.win||0)*d.wins+(m.me||0)*d.me+(m.po||0)*d.po+(m.eq?SP_EU.reduce((t,k)=>t+(m.eq[k]||0)*(d.q[k]||0),0):0);
+ const kpi=(l,v,h)=>`<div class="spk"><div class="small mu">${l}</div><b>${v}</b>${h?`<div class="small mu">${h}</div>`:''}</div>`;
+ const it=(l,v)=>`<div class="spi"><span class="mu">${l}</span><b>${fmtM(v||0)}</b></div>`;
+ modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><h2 style="margin:0">${esc(m.n)}</h2><p class="mu" style="margin:2px 0 0">Hauptsponsor (Trikot) · Vertrag bis ${seasonLbl(m.y)}${m.y===G.y?' · <b style="color:var(--acc2)">läuft zum Saisonende aus</b>':''}</p></div><button class="btn sm" data-a="close">✕</button></div>
+ <div class="spks">${kpi('Grundbetrag pro Saison',fmtM(m.fix||0))}${kpi('Bisher erhalten',fmtM(got),'diese Saison')}${kpi('Erwartet diese Saison','≈ '+fmtM(niceRound(est)),'mit ca. '+Math.round(d.wins)+' Siegen')}</div>
+ <h3 class="sph">⚽ Laufende Prämien</h3><div class="spg">${it('je Pflichtspielsieg',m.win)}${m.eq?it('je Einsatz eines U20-Spielers',m.u20):''}</div>
+ ${m.eq?`<h3 class="sph">🏆 Titel</h3><div class="spg">${it('Meisterschaft',m.me)}${it('Landespokal',m.po)}</div>
+ <h3 class="sph">⭐ Europapokal</h3><table class="spt"><thead><tr><th></th><th class="num">Teilnahme</th><th class="num">Titel</th></tr></thead><tbody>${SP_EU.map(k=>`<tr><td>${SP_EUN[k]}</td><td class="num">${fmtM(m.eq[k]||0)}</td><td class="num">${fmtM(m.et[k]||0)}</td></tr>`).join('')}</tbody></table>`:''}
+ <p class="small mu" style="margin:12px 0 0">„Bisher erhalten“ zählt Grundbetrag und Prämien dieses Sponsors, ohne Bandenwerbung und Stadionnamen. Die Erwartung beruht auf der Einschätzung des Sponsors.</p>`)}
 // ---------- Scouting ----------
 function scoutHTML(){scInit();const f=UI.scf||(UI.scf={reg:UC().c,pos:'',age:30,price:0,focus:'now'});const q=scQ();const cs=G.staff&&G.staff.cs;
  const opt=(arr,cur)=>arr.map(([v,t])=>`<option value="${v}" ${String(cur)===String(v)?'selected':''}>${t}</option>`).join('');
