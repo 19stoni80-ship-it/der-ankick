@@ -1,0 +1,1440 @@
+// ===== ENGINE =====
+const R=Math.random;
+const ri=(a,b)=>a+Math.floor(R()*(b-a+1));
+const pick=a=>a[Math.floor(R()*a.length)];
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const gauss=()=>(R()+R()+R()+R()-2)*1.73;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const NPS={};for(const k in NP)NPS[k]=[NP[k][0].split(' '),NP[k][1].split(' ').map(x=>x.replace(/_/g,' '))];
+
+// ---- Namensregeln ----
+const VM={a:'e',e:'i',i:'o',o:'u',u:'a',á:'é',é:'í',í:'ó',ó:'ú',ú:'á',à:'è',è:'ì',ì:'ò',ò:'ù',ù:'à',ä:'ö',ö:'ü',ü:'ä',â:'ê',ê:'î',î:'ô',ô:'û',û:'â',ã:'õ',õ:'ã',ı:'u',ø:'å',å:'ø'};
+const CM={b:'p',c:'k',d:'t',f:'v',g:'k',h:'n',j:'y',k:'g',l:'r',m:'n',n:'m',p:'b',q:'k',r:'l',s:'z',t:'d',v:'w',w:'v',x:'s',y:'i',z:'s',ç:'s',ñ:'n'};
+function swapCh(c,map){const lc=c.toLowerCase();const r=map[lc];return c===lc?r:r.toUpperCase()}
+// Nachname: erster Selbstlaut wird getauscht
+function altSurname(s){for(let i=0;i<s.length;i++){const lc=s[i].toLowerCase();if(VM[lc])return s.slice(0,i)+swapCh(s[i],VM)+s.slice(i+1)}return s}
+// Vorname: wird durch einen anderen Vornamen derselben Herkunft ersetzt
+function altFirst(f,nat){const pool=NPS[NATPOOL[nat]||'ENG'][0];let i=hash(f+nat)%pool.length;if(pool[i]===f)i=(i+1)%pool.length;return pool[i]}
+function altPlayer(full,nat){const ps=full.split(' ');if(ps.length===1)return['',altSurname(full)];return[altFirst(ps[0],nat),altSurname(ps.slice(1).join(' '))]}
+// Verein: genau zwei Buchstaben werden geändert
+function altClub(name){
+ const ws=name.split(' ');
+ const letters=w=>w.replace(/[^A-Za-zÀ-ÿ]/g,'').length;
+ let el=ws.map((w,i)=>({w,i})).filter(o=>letters(o.w)>=4&&!/^\d/.test(o.w));
+ if(!el.length)el=ws.map((w,i)=>({w,i})).filter(o=>letters(o.w)>=2);
+ el.sort((a,b)=>b.w.length-a.w.length);
+ const h=hash(name),used=new Set();
+ [el[0],el[1]||el[0]].forEach((t,k)=>{
+  const w=ws[t.i];let cand=[];
+  for(const map of[VM,CM]){for(let j=1;j<w.length;j++)if(map[w[j].toLowerCase()]&&!used.has(t.i+':'+j))cand.push(j);if(cand.length)break}
+  if(!cand.length)return;
+  const j=cand[(h>>>(k*9))%cand.length];used.add(t.i+':'+j);
+  const lc=w[j].toLowerCase();const map=VM[lc]?VM:CM;
+  ws[t.i]=w.slice(0,j)+swapCh(w[j],map)+w.slice(j+1);
+ });
+ return ws.join(' ');
+}
+
+// ---- Hilfen ----
+let G=null;
+const C=id=>id>=1e5?G.NTA[id-1e5]:G.C[id],P=id=>G.P[id]||(G.NP&&G.NP[id]);
+const UC=()=>G.C[G.uc];
+const fmtM=v=>{const a=Math.abs(v),s=v<0?'-':'';if(a>=1e6)return s+(a/1e6).toLocaleString('de-DE',{maximumFractionDigits:a>=1e8?0:1})+' Mio. €';if(a>=1e3)return s+Math.round(a/1e3).toLocaleString('de-DE')+' Tsd. €';return s+Math.round(a)+' €'};
+const pname=p=>p.f?p.f+' '+p.l:p.l;
+const pshort=p=>p.f?p.f[0]+'. '+p.l:p.l;
+const seasonLbl=y=>y+'/'+String((y+1)%100).padStart(2,'0');
+function niceRound(v){return v<1e6?Math.round(v/5000)*5000:Math.round(v/1e5)*1e5}
+function pval(p){
+ const a=p.a,af=a<=19?1.6:a<=21?1.5:a<=24?1.3:a<=27?1.1:a<=29?.9:a<=31?.65:a<=33?.4:.2;
+ const pot=1+Math.max(0,p.pt-p.s)*(a<24?.025:.006);
+ return Math.max(5000,niceRound(50000*Math.pow(1.2,p.s-50)*af*pot));
+}
+function wageFor(p){return Math.max(12000,niceRound(15000+3.2*Math.pow(pval(p),.85)))}
+
+// ---- Positionen ----
+const CP={AV:{IV:.9,FL:.85,DM:.8},IV:{AV:.88,DM:.88},DM:{ZM:.93,IV:.86,AV:.78},ZM:{DM:.93,OM:.92,FL:.8},OM:{ZM:.9,FL:.88,ST:.86},FL:{OM:.88,ST:.85,AV:.78,ZM:.8},ST:{FL:.85,OM:.85}};
+function compat(pp,slot){if(pp===slot)return 1;if(pp==='TW'||slot==='TW')return .3;return CP[pp][slot]||.7}
+function peff(p,slot){const b=p.s+p.fo*.5+(p.mo-60)*.05;const fit=p.fi>=85?1:1-(85-p.fi)*.007;return b*compat(p.p,slot||p.p)*fit}
+const avail=p=>p.inj<=0&&p.sus<=0;
+const SLOTPRIO={TW:0,ST:1,IV:2,AV:3,DM:4,ZM:5,OM:6,FL:7};
+function formOf(cl){return cl.lay&&cl.lay.length===11?cl.lay:FORM[cl.form]||FORM['4-4-2']}
+// Position aus Feldkoordinaten (x: Breite 0-100, y: 0 eigenes Tor -> 100 gegnerisches Tor)
+function posFromXY(x,y){const w=x<22||x>78;if(y<34)return w?'AV':'IV';if(y<46)return w?'AV':'DM';if(y<62)return w?'FL':'ZM';if(y<75)return w?'FL':'OM';return(x<18||x>82)?'FL':'ST'}
+const stars=p=>clamp(Math.round((p.pt-40)/11*2)/2,.5,5);
+function autoLineup(cl,form){
+ const slots=form?FORM[form]:formOf(cl);const pool=cl.sq.map(P).filter(avail);const used=new Set();const xi=Array(11).fill(null);
+ const order=[...slots.keys()].sort((a,b)=>SLOTPRIO[slots[a][0]]-SLOTPRIO[slots[b][0]]);
+ for(const i of order){let best=null,bv=-1;for(const p of pool){if(used.has(p.id))continue;const v=peff(p,slots[i][0]);if(v>bv){bv=v;best=p}}if(best){xi[i]=best.id;used.add(best.id)}}
+ const rest=pool.filter(p=>!used.has(p.id)).sort((a,b)=>b.s-a.s);
+ const bench=[];const gk=rest.find(p=>p.p==='TW');if(gk)bench.push(gk.id);
+ for(const p of rest){if(bench.length>=9)break;if(!bench.includes(p.id))bench.push(p.id)}
+ return{xi,bench};
+}
+const LU_MODES={best:['Beste Elf (automatisch)',null],str:['Stärkste Spieler',p=>p.s],form:['Formstärkste Spieler',p=>p.fo*3+p.s*.1],formlow:['Formschwächste Spieler',p=>-p.fo*3+p.s*.05],few:['Wenigste Einsätze',p=>-p.st[0]*5+p.s*.05],many:['Meiste Einsätze',p=>p.st[0]*5+p.s*.05],young:['Jüngste Spieler',p=>-p.a*5+p.s*.05],old:['Erfahrenste Spieler',p=>p.a*5+p.s*.05],fit:['Fitteste Spieler',p=>p.fi+p.s*.05]};
+function autoLineupBy(cl,mode){const f=(LU_MODES[mode]||[])[1];if(!f)return autoLineup(cl);const slots=formOf(cl);const pool=cl.sq.map(P).filter(avail);const used=new Set();const xi=Array(11).fill(null);
+ const order=[...slots.keys()].sort((a,b)=>SLOTPRIO[slots[a][0]]-SLOTPRIO[slots[b][0]]);
+ for(const i of order){const pos=slots[i][0];const free=pool.filter(p=>!used.has(p.id)&&(pos==='TW'?p.p==='TW':p.p!=='TW'));
+  const fit=free.filter(p=>peff(p,pos)>=p.s*.9);const cand=(fit.length?fit:free).sort((a,b)=>f(b)-f(a));const best=cand[0]||pool.find(p=>!used.has(p.id));if(best){xi[i]=best.id;used.add(best.id)}}
+ const rest=pool.filter(p=>!used.has(p.id)).sort((a,b)=>f(b)-f(a));const bench=[];const gk=rest.find(p=>p.p==='TW');if(gk)bench.push(gk.id);for(const p of rest){if(bench.length>=9)break;if(!bench.includes(p.id))bench.push(p.id)}
+ return{xi,bench}}
+function teamStr(cl){const{xi}=autoLineup(cl);let s=0,n=0;formOf(cl).forEach((sl,i)=>{if(xi[i]!=null){s+=peff(P(xi[i]),sl[0]);n++}});return n?s/11:0}
+
+// ---- Welt erzeugen ----
+let NEXTP=1;
+function mkPlayer(nat,pos,age,s,pt,cl){
+ const pool=NPS[NATPOOL[nat]||'ENG'];
+ const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pos,a:age,s:clamp(s,15,97),pt:0,fo:0,fi:100,mo:ri(60,80),c:G.y+ri(1,4),w:0,cl:cl,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0]};
+ p.pt=clamp(Math.max(p.s,pt!=null?pt:p.s+Math.max(0,24-age)*ri(1,3)+ri(0,3)),p.s,99);
+ p.w=wageFor(p);G.P[p.id]=p;return p;
+}
+function rndNat(c){return R()<(DOMFOR[c]??.6)?c:pick(FOREIGN.filter(x=>x!==c))}
+const QUOTA={TW:3,AV:4,IV:4,DM:2,ZM:3,OM:2,FL:3,ST:3};
+function genSquad(cl,t,real){
+ const need={...QUOTA};const list=(SQ[real]||'').split(';').filter(Boolean).map(x=>x.split(','));
+ let bump=0;if(list.length>=8){const ss=list.map(x=>+x[4]).sort((a,b)=>b-a).slice(0,14);const avg=ss.reduce((a,b)=>a+b,0)/ss.length-1;if(avg<t-3){bump=Math.round(t-3-avg);t=t-3}else t=avg;cl.t=t}
+ list.forEach(([nm,nat,pos,yob,s],k)=>{const age=G.y-(+yob<40?2000:1900)-(+yob);const[f,l]=altPlayer(nm,nat);const p=mkPlayer(nat,pos,age,(+s?+s+bump:Math.round(t-2+gauss()*3)),null,cl.id);p.f=f;p.l=l;p.real=1;
+  p.pt=clamp(p.s+Math.max(0,24-age)*(1.6+R()*1.2)+ri(0,2),p.s,99);p.w=wageFor(p);p.c=G.y+ri(1,4);cl.sq.push(p.id);if(need[pos]>0)need[pos]--});
+ const minTot=Math.max(0,22-cl.sq.length);let extra=0;for(const k in need)extra+=need[k];
+ for(const pos in need)for(let k=0;k<need[pos];k++)addGen(cl,pos,t,list.length);
+ const poss=['ZM','IV','ST','AV','FL','DM','OM'];for(let i=extra;i<minTot;i++)addGen(cl,poss[i%poss.length],t,list.length);
+}
+function addGen(cl,pos,t,nReal){const r=R();let age,s,pt=null;const top=nReal<11;
+ if(top&&r<.45){age=ri(22,31);s=t-1.5+gauss()*2.5}else if(r<.8){age=ri(20,33);s=t-6+gauss()*3}else{age=ri(17,20);s=t-12+gauss()*3;pt=s+ri(8,26)}
+ if(pos==='TW')s-=3;const p=mkPlayer(rndNat(cl.c),pos,age,Math.round(s),pt,cl.id);cl.sq.push(p.id);return p}
+const COLS=['#c8102e','#0057b8','#ffd100','#006b3f','#111111','#ffffff','#6cace4','#7a003c','#f26522','#00843d','#5c2d91','#e4002b','#1d428a','#fdb913','#8a1538','#00a3e0'];
+function newWorld(){
+ G={v:4,y:2026,P:{},Y:{},C:[],L:[],step:0,news:[],hist:[],offers:[],ev:null};NEXTP=1;
+ COUNTRIES.forEach((co,ci)=>co.lg.forEach((lg,ti)=>{
+  const names=lg.clubs.split('|');const L={id:G.L.length,c:co.c,ci,t:lg.t,g:lg.g||'',n:lg.n,b:lg.b,tv:lg.tv,pr:Math.round(8+(lg.b-50)*1.3),ids:[],fx:[],res:[],r:0,tbl:{}};
+  G.L.push(L);const n=names.length;
+  names.forEach((real,i)=>{
+   const off=-lg.sp*.35+lg.sp*Math.pow(1-i/(n-1),1.7)+gauss()*1;const t=Math.round((lg.b+off)*10)/10;
+   const h=hash(real);
+   const cl={id:G.C.length,name:altClub(real),rn:real,c:co.c,lg:L.id,t:t,str:t,cap:0,fb:0,price:L.pr,money:0,col:[COLS[h%16],COLS[(h>>>5)%16]],form:pick(['4-4-2','4-3-3','4-2-3-1','4-4-2','4-1-4-1','3-5-2']),tac:{a:0,e:1,s:'kurz'},xi:null,bench:null,sq:[],ts:t};
+   if(cl.col[0]===cl.col[1])cl.col[1]=cl.col[0]==='#ffffff'?'#111111':'#ffffff';
+   cl.cap=clamp(Math.round((2500+Math.pow(Math.max(0,t-48),2)*48)/500)*500,1500,81000);cl.fb=cl.cap*1.1;
+   cl.money=niceRound(2e5+Math.pow(1.18,t-50)*2e5);
+   G.C.push(cl);L.ids.push(cl.id);
+   genSquad(cl,t,real);
+  });
+ }));
+ mkGuests();
+ G.C.forEach(cl=>cl.ts=teamStr(cl));
+ return G;
+}
+
+// ---- Spielplan ----
+function roundRobin(ids,dbl){
+ const t=shuffle(ids.slice());if(t.length%2)t.push(null);const n=t.length,rounds=[];
+ for(let r=0;r<n-1;r++){const m=[];for(let i=0;i<n/2;i++){const a=t[i],b=t[n-1-i];if(a!=null&&b!=null)m.push(r%2?[b,a]:[a,b])}rounds.push(m);t.splice(1,0,t.pop())}
+ if(dbl)return rounds.concat(rounds.map(r=>r.map(([a,b])=>[b,a])));return rounds;
+}
+const isAutSplit=L=>L.c==='AUT'&&L.t===1&&L.ids.length===12;
+function initLeague(L){L.fx=roundRobin(L.ids,L.ids.length<28);L.split=null;L.po=null;if(isAutSplit(L))for(let k=0;k<10;k++)L.fx.push([]);L.res=[];L.r=0;L.tbl={};L.ids.forEach(id=>L.tbl[id]=[0,0,0,0,0,0,0])}
+const tblCmp=L=>(a,b)=>{const x=L.tbl[a],y=L.tbl[b];return y[6]-x[6]||(y[4]-y[5])-(x[4]-x[5])||y[4]-x[4]||C(a).name.localeCompare(C(b).name)};
+// Österreich: nach 22 Runden Teilung in Meister- und Qualifikationsgruppe (je 6, Hin- und Rückrunde, Punkte bleiben voll erhalten)
+function autSplit(L){const tb=L.ids.slice().sort(tblCmp(L));const M=tb.slice(0,6),Q=tb.slice(6);L.split=[M,Q];const a=roundRobin(M,true),b=roundRobin(Q,true);for(let k=0;k<10;k++)L.fx[22+k]=a[k].concat(b[k]);
+ if(L.ids.includes(G.uc))news('Grunddurchgang beendet: Wir spielen in der '+(M.includes(G.uc)?'Meistergruppe':'Qualifikationsgruppe')+'.','info')}
+// Europacup-Play-off: Halbfinale (ein Spiel, Heimrecht Qualifikationsgruppen-Erster), Finale mit Hin- und Rückspiel
+function autPlayoff(L){if(!L.split||L.po)return;const M=L.split[0].slice().sort(tblCmp(L)),Q=L.split[1].slice().sort(tblCmp(L));const cw=G.cup&&G.cup.c===L.c?G.cup.win:null;
+ let sfH=Q[0],sfA=M[3],fin=M[2];const ci=M.indexOf(cw);
+ if(ci>=0&&ci<=2){sfA=M[4];fin=M[3]}else if(ci===3){sfA=M[4];fin=M[2]}else if(cw===Q[0]){sfH=Q[1];sfA=M[3];fin=M[2]}
+ const sf=simMatch(sfH,sfA,{cup:true});const sw=sf.gh!==sf.ga?(sf.gh>sf.ga?sfH:sfA):(sf.pens[0]>sf.pens[1]?sfH:sfA);
+ const l1=simMatch(sw,fin);const l2=simMatch(fin,sw,{cup:true,agg:[l1.ga,l1.gh]});const tf=l1.ga+l2.gh,ts=l1.gh+l2.ga;const w=tf>ts?fin:ts>tf?sw:(l2.pens[0]>l2.pens[1]?fin:sw);
+ L.po={sf:[sfH,sfA,sf.gh,sf.ga,sf.pens&&sf.gh===sf.ga?sf.pens:null],f1:[sw,fin,l1.gh,l1.ga],f2:[fin,sw,l2.gh,l2.ga,l2.pens&&tf===ts?l2.pens:null],w};
+ if([sfH,sfA,fin].includes(G.uc))news(w===G.uc?'Europacup-Play-off gewonnen! Wir sind international dabei.':'Europacup-Play-off verloren – Sieger ist '+C(w).name+'.','info');else news('Europacup-Play-off: '+C(w).name+' holt den letzten Europacup-Platz.','info')}// sp,s,u,n,tore,gegentore,punkte
+function table(L){if(L.split)return L.split[0].slice().sort(tblCmp(L)).concat(L.split[1].slice().sort(tblCmp(L)));return L.ids.slice().sort(tblCmp(L))}
+function addRes(L,h,a,gh,ga){const x=L.tbl[h],y=L.tbl[a];x[0]++;y[0]++;x[4]+=gh;x[5]+=ga;y[4]+=ga;y[5]+=gh;if(gh>ga){x[1]++;y[3]++;x[6]+=3}else if(gh<ga){y[1]++;x[3]++;y[6]+=3}else{x[2]++;y[2]++;x[6]++;y[6]++}}
+
+// ---- Spielsimulation ----
+const WT={TW:[0,0,0],AV:[.8,.2,0],IV:[1,0,0],DM:[.45,.55,0],ZM:[0,1,0],OM:[0,.6,.4],FL:[0,.4,.6],ST:[0,0,1]};
+const SW={TW:0,AV:.6,IV:.7,DM:.8,ZM:1.6,OM:3.2,FL:3.4,ST:6},AW={TW:.05,AV:1.4,IV:.5,DM:1,ZM:2.6,OM:4,FL:3.8,ST:2};
+function mkSide(cid,home){
+ const cl=C(cid);let xi,bench;
+ if(cid===G.uc&&cl.xi&&cl.xi.length===11){
+  const ok=id=>id!=null&&P(id)&&P(id).cl===cid&&avail(P(id));
+  xi=cl.xi.map(id=>ok(id)?id:null);const slots=formOf(cl);
+  xi.forEach((id,i)=>{if(id!=null)return;let best=null,bv=-1;for(const q of cl.sq){if(xi.includes(q)||!ok(q))continue;const v=peff(P(q),slots[i][0]);if(v>bv){bv=v;best=q}}xi[i]=best});
+  bench=(cl.bench||[]).filter(id=>ok(id)&&!xi.includes(id));
+  if(!bench.length)bench=autoLineup(cl).bench.filter(id=>!xi.includes(id));
+ }else{const a=autoLineup(cl);xi=a.xi;bench=a.bench}
+ return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:{...cl.tac},subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
+}
+function rateSide(S,O,m){
+ let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25;
+ S.slots.forEach((pos,i)=>{const w=WT[pos];nd+=w[0];nm+=w[1];na+=w[2];const id=S.xi[i];if(id==null)return;const e=peff(P(id),pos);if(pos==='TW')g=e;d+=w[0]*e;mm+=w[1]*e;a+=w[2]*e});
+ // Torwart ausgefallen? Feldspieler ins Tor
+ if(S.slots[0]==='TW'&&S.xi[0]==null)g=25;
+ let D=d/nd*Math.pow(nd/3.6,.25),M=mm/nm*Math.pow(nm/3.2,.25),A=a/na*Math.pow(na/3.2,.25);
+ const t=S.tac;A*=1+.04*t.a;D*=1-.03*t.a;M*=1+(t.e-1)*.03;const pr=t.pr==null?1:t.pr;M*=1+.03*(pr-1);D*=1+.01*(pr-1);
+ if(t.s==='konter'){A*=O.tac.a>0?1.06:.98}else if(t.s==='kurz'){M*=1.03;A*=.99}else if(t.s==='lang'){A*=1.02;M*=.98}else if(t.s==='fluegel'){A*=1.02}
+ const hb=S.home&&!m.neutral?1.035:1;
+ const tb=S.cid===G.uc?1+(G.tb||0)+(G.tkn>0?G.tkv||0:0)+.02*stf('ana')+(S.home?.01*stf('gk'):0):1;
+ return{G:g*hb*tb,D:D*hb*tb,M:M*hb*tb,A:A*hb*tb};
+}
+const TX={
+ miss:['{P} zieht ab – knapp vorbei!','{P} scheitert am glänzend reagierenden {K}.','Kopfball {P} … drüber!','{P} trifft nur den Pfosten!','Riesenchance für {T}! Doch {P} vergibt kläglich.','{P} versucht es aus 25 Metern – Abstoß.','{P} kommt einen Schritt zu spät.','{K} faustet den Ball nach einem Schuss von {P} weg.','{P} nimmt den Ball volley – an die Latte!'],
+ goal:['TOOOR! {P} schiebt eiskalt ein!','TOOOR für {T}! {P} mit einem Hammer in den Winkel!','TOR! {P} vollendet nach Vorarbeit von {A}!','{P} lässt zwei Mann stehen und trifft – TOOOR!','Abstauber! {P} steht goldrichtig.','TOOOR! {P} mit dem Kopf nach Flanke von {A}!','{P} zirkelt den Freistoß ins Netz – TOOOR!'],
+ yellow:['Gelbe Karte für {P} nach hartem Einsteigen.','{P} sieht Gelb wegen Meckerns.','Taktisches Foul von {P} – Gelb.','{P} hält sein Gegenüber am Trikot fest – Gelb.'],
+ red:['ROT! {P} fliegt nach einer Notbremse vom Platz!','Glatt Rot für {P}! Das war eine Blutgrätsche.'],
+ inj:['{P} bleibt verletzt liegen – es geht nicht weiter.','Bitter: {P} hat sich verletzt.'],
+ fill:['Ruhige Phase im Mittelfeld.','Die Fans von {T} machen mächtig Stimmung.','{T} lässt den Ball gut laufen.','Ein Flitzer läuft aufs Feld – kurze Unterbrechung.','Der Schiedsrichter lässt Vorteil laufen.','Ecke für {T} – nichts draus geworden.','Abseits! Die Fahne geht hoch.','{T} versucht es über die Flügel.','Ballverlust im Aufbauspiel von {T}.','Die Trainerbank von {T} gestikuliert wild.','Der Platzwart schaut besorgt auf die tiefen Stellen im Rasen.']
+};
+const fillT=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]||'');
+class Match{
+ constructor(h,a,o={}){this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
+ lvl(){return this.agg?(this.g[0]+this.agg[0])===(this.g[1]+this.agg[1]):this.g[0]===this.g[1]}
+ rate(){this.r=[rateSide(this.s[0],this.s[1],this),rateSide(this.s[1],this.s[0],this)]}
+ say(t,k,side){if(this.txt)this.log.push({m:this.min,t,k,side})}
+ tn(i){return C(this.s[i].cid).name}
+ pickP(S,W,ex){let tot=0;const c=[];S.slots.forEach((pos,i)=>{const id=S.xi[i];if(id==null||id===ex)return;const w=W[pos]*Math.pow(peff(P(id),pos)/70,3);if(w>0){c.push([id,w]);tot+=w}});let r=R()*tot;for(const[id,w]of c){r-=w;if(r<=0)return id}return c.length?c[c.length-1][0]:null}
+ step(){
+  if(this.done)return;this.min++;const m=this.min;const[rH,rA]=this.r;
+  const pH=1/(1+Math.pow(rA.M/rH.M,2.4));this.pc[0]+=pH;this.pc[1]+=1-pH;
+  const open=1+.05*(this.s[0].tac.a+this.s[1].tac.a);
+  if(R()<.104*open)this.chance(R()<pH?0:1);
+  else if(this.txt&&R()<.14){const i=R()<pH?0:1;this.say(fillT(pick(TX.fill),{T:this.tn(i)}),'info',i);this.ball=[ri(25,75),i?ri(20,45):ri(55,80)]}
+  for(let i=0;i<2;i++){const S=this.s[i],cf=[.6,1,1.6][S.tac.e];
+   if(R()<.019*cf)this.card(i,false);else if(R()<.0011*cf)this.card(i,true);
+   if(R()<.0022)this.injury(i);}
+  if(m===45)this.say('Halbzeit! Stand: '+this.g[0]+':'+this.g[1],'half');
+  if(m>=58&&m<=82&&m%8===2)for(let i=0;i<2;i++)if(this.s[i].auto)this.autoSub(i);
+  if(m>=90&&(!this.cup||!this.lvl()||m>=120)){
+   if(this.cup&&this.lvl())this.shootout();
+   this.done=true;this.say('Abpfiff! Endstand '+this.g[0]+':'+this.g[1]+(this.pens?' (i.E. '+this.pens[0]+':'+this.pens[1]+')':''),'end');
+  }else if(m===90&&this.cup)this.say('Unentschieden nach 90 Minuten – es geht in die Verlängerung!','half');
+ }
+ chance(i){
+  const S=this.s[i],O=this.s[1-i],ra=this.r[i],ro=this.r[1-i];S.shots++;
+  const pen=R()<.05;let q=pen?.77:clamp(.3*Math.pow(ra.A/(.62*ro.D+.38*ro.G),2),.06,.58);
+  // Abseitsfalle des Gegners
+  if(!pen&&O.tac.ab&&R()<.3){if(R()<clamp(.55+(ro.D-ra.A)/80,.3,.82)){this.say('Abseits! '+this.tn(1-i)+' stellt die Falle perfekt.','info',1-i);return}q=Math.min(.75,q*1.4);this.say('Die Abseitsfalle von '+this.tn(1-i)+' geht schief – '+this.tn(i)+' ist frei durch!','info',i)}
+  const sh=this.pickP(S,SW);if(sh==null)return;const kid=O.xi[0];const K=kid!=null?P(kid).l:'der Keeper';
+  this.ball=[ri(30,70),i?ri(6,18):ri(82,94)];
+  if(pen)this.say('Elfmeter für '+this.tn(i)+'! '+pname(P(sh))+' läuft an …','pen',i);
+  if(R()<q){S.onT++;this.g[i]++;S.gl[sh]=(S.gl[sh]||0)+1;let as=null;if(!pen&&R()<.72){as=this.pickP(S,AW,sh);if(as!=null)S.as[as]=(S.as[as]||0)+1}
+   this.sc.push([this.min,sh,i,pen?'E':'']);
+   this.say((pen?'Verwandelt! ':'')+fillT(pick(as!=null?TX.goal:TX.goal.filter(x=>!x.includes('{A}'))),{P:pname(P(sh)),T:this.tn(i),A:as!=null?pname(P(as)):''})+'  '+this.g[0]+':'+this.g[1],'goal',i);
+  }else{if(R()<.45)S.onT++;this.say(pen?K+' hält den Elfmeter!':fillT(pick(TX.miss),{P:pname(P(sh)),K,T:this.tn(i)}),'miss',i)}
+ }
+ card(i,red){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null&&x[1]>0);if(!cand.length)return;const[id,k]=pick(cand);
+  if(!red){S.yc[id]=(S.yc[id]||0)+1;if(S.yc[id]<2){this.say(fillT(pick(TX.yellow),{P:pname(P(id))}),'yellow',i);return}this.say('Gelb-Rot für '+pname(P(id))+'! Das war eine Dummheit.','red',i);S.red.push([id,1])}
+  else{this.say(fillT(pick(TX.red),{P:pname(P(id))}),'red',i);S.red.push([id,2])}
+  S.xi[k]=null;this.rate();}
+ injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;const[id,k]=pick(cand);S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
+  S.xi[k]=null;if(S.subs<5){const pos=S.slots[k];let best=null,bv=-1;for(const b of S.bench){const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null){this.sub(i,k,best,true)}}this.rate();}
+ sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;
+  this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
+ autoSub(i){const S=this.s[i];if(S.subs>=4||!S.bench.length)return;let worst=-1,wv=1e9;S.xi.forEach((id,k)=>{if(id==null||k===0)return;const v=peff(P(id),S.slots[k])-(P(id).fi<75?8:0)+R()*6;if(v<wv){wv=v;worst=k}});if(worst<0)return;
+  const pos=S.slots[worst];let best=null,bv=-1;for(const b of S.bench){if(P(b).p==='TW')continue;const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null&&bv>wv-10)this.sub(i,worst,best)}
+ shootout(){const p=[0,0];for(let k=0;k<5;k++)for(let i=0;i<2;i++)if(R()<.76)p[i]++;while(p[0]===p[1]){const a=R()<.75,b=R()<.75;p[0]+=a;p[1]+=b}this.pens=p;this.say('Elfmeterschießen: '+p[0]+':'+p[1]+' – '+this.tn(p[0]>p[1]?0:1)+' kommt weiter!','goal',p[0]>p[1]?0:1)}
+ winner(){if(this.g[0]!==this.g[1])return this.g[0]>this.g[1]?0:1;if(this.pens)return this.pens[0]>this.pens[1]?0:1;return -1}
+ run(){while(!this.done)this.step();return this}
+ finalize(){
+  if(this.res)return this.res;
+  const gr={};
+  if(this.nat){this.s.forEach(S=>{S.inj.forEach(id=>{P(id).inj=ri(1,4)});for(const id of S.played){const p=P(id);p.fi=clamp(p.fi-ri(6,11),20,100)}});
+   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:[],gr};if(G.int&&G.int.wl)G.int.wl.push([this.s[0].cid,this.s[1].cid,this.g[0],this.g[1],this.pens]);return this.res}
+  this.s.forEach((S,i)=>{
+   const gf=this.g[i],ga=this.g[1-i],res=Math.sign(gf-ga);const cl=C(S.cid);
+   const newSus=new Set();
+   S.red.forEach(([id,n])=>{P(id).sus=n+1;P(id).st[4]++;newSus.add(id)});
+   S.inj.forEach(id=>{P(id).inj=ri(1,6)});
+   for(const id of S.played){const p=P(id);const pos=p.p;let g=3.6+gauss()*.45-res*.4-(S.gl[id]||0)*.9-(S.as[id]||0)*.4;
+    if(pos==='TW'||pos==='IV'||pos==='AV')g+=ga===0?-.6:ga>1?(ga-1)*.3:0;
+    if(S.red.some(r=>r[0]===id))g+=1.5;g-=(p.s-cl.ts)/15;g=clamp(Math.round(g*2)/2,1,6);gr[id]=g;
+    p.st[0]++;p.st[1]+=S.gl[id]||0;p.st[2]+=S.as[id]||0;p.st[5]+=g;p.st[6]++;p.ct[0]++;p.ct[1]+=S.gl[id]||0;
+    if(S.yc[id]===1){p.st[3]++;if(p.st[3]%5===0){p.sus=Math.max(p.sus,2);newSus.add(id)}}
+    p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3,20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
+   for(const id of cl.sq){const p=P(id);if(p.sus>0&&!newSus.has(id))p.sus--;p.mo=clamp(p.mo+res*4+(S.played.has(id)?1:-1),0,100)}
+  });
+  const det=this.s.map(S=>({pl:[...S.played],sin:[...(S.sin||[])],bn:[...S.bench],gl:{...S.gl},as:{...S.as}}));
+  this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:this.sc.map(x=>[x[0],x[1],x[2],x[3]]),gr,det};
+  return this.res;
+ }
+}
+function simMatch(h,a,o){return new Match(h,a,o).run().finalize()}
+
+// ---- Saisonablauf ----
+const UL=()=>G.L[UC().lg];
+function countryLeagues(c){return G.L.filter(L=>L.c===c)}
+function buildCup(){
+ const ids=[];const cl3=countryLeagues(UC().c).filter(L=>L.t===3).length;countryLeagues(UC().c).forEach(L=>{if(L.t<=2||(L.t===3&&cl3===1))ids.push(...L.ids)});
+ let P2=1;while(P2<ids.length)P2*=2;const rounds=Math.round(Math.log2(P2));
+ G.cup={c:UC().c,alive:ids,r:0,n:rounds,draw:null,rounds:[],win:null};
+}
+const CUPRN=n=>{const names=['Finale','Halbfinale','Viertelfinale','Achtelfinale'];return k=>{const left=n-k;return left<=4?names[left-1]:(k+1)+'. Runde'}};
+function drawCup(){
+ const cup=G.cup;const al=shuffle(cup.alive.slice());let target=1;while(target*2<al.length)target*=2;
+ const matches=al.length-target;const tierOf=id=>G.L[C(id).lg].t;
+ al.sort((a,b)=>tierOf(b)-tierOf(a)+(R()-.5)*.1);// niedrigklassige zuerst -> spielen, Top-Teams Freilos
+ const playing=al.slice(0,matches*2),bye=al.slice(matches*2);shuffle(playing);
+ const d=[];for(let i=0;i<playing.length;i+=2){let h=playing[i],a=playing[i+1];if(tierOf(a)>tierOf(h)||(tierOf(a)===tierOf(h)&&R()<.5))[h,a]=[a,h];d.push([h,a])}
+ cup.draw=d;cup.bye=bye;
+}
+function buildSchedule(){
+ const L=UL();const R0=L.fx.length;const cupN=G.cup.n;const s=[];const at={};const add=(r,x)=>{r=clamp(r,0,R0-1);(at[r]=at[r]||[]).push(x)};
+ for(let i=0;i<6;i++)s.push({k:'V',w:i});
+ for(let j=0;j<cupN;j++)add(Math.floor((j+1)*R0/(cupN+1))-1,{k:'P',r:j});
+ if(G.eu&&!G.eu.bg)for(let i=0;i<EU_EV;i++)add(i===EU_EV-1?R0-1:Math.floor(EU_POS[i]*R0)-1,{k:'E',e:i});
+ [['sep',.15],['oct',.2],['nov',.35],['mar',.7]].forEach(([w,f])=>add(Math.floor(f*R0)-1,{k:'N',w}));
+ const winter=UC().c!=='ENG';
+ for(let r=0;r<R0;r++){s.push({k:'L',r});(at[r]||[]).forEach(x=>s.push(x));if(winter&&r===Math.floor(R0/2)-1)for(let i=0;i<8;i++)s.push({k:'W',w:i})}
+ G.sched=s;G.step=0;
+}
+function windowOpen(){const st=G.sched[G.step];if(!st)return true;if(st.k==='V'||st.k==='W')return true;
+ let k=0;for(let i=G.step-1;i>=0&&k<4;i--){const p=G.sched[i];if(p.k==='V'||p.k==='W')return true;if(p.k==='L')k++}
+ if(UC().c==='ENG'){const n=UL().fx.length;const nx=G.sched.slice(G.step).find(x=>x.k==='L');if(nx&&Math.abs(nx.r-n/2)<=2)return true}
+ return false}
+function userFixture(){
+ const st=G.sched[G.step];if(!st)return null;
+ if(st.k==='L'){const m=UL().fx[st.r].find(m=>m[0]===G.uc||m[1]===G.uc);return m?{h:m[0],a:m[1],cup:false}:null}
+ if(st.k==='V'||st.k==='W'||st.k==='N')return null;
+ if(st.k==='E')return euUserFixture(st.e);
+ if(G.cup.r!==st.r)return null;if(!G.cup.draw)drawCup();const m=G.cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);return m?{h:m[0],a:m[1],cup:true}:null;
+}
+function seasonGoal(){
+ const L=UL();const ranked=L.ids.slice().sort((a,b)=>C(b).ts-C(a).ts);const ep=ranked.indexOf(G.uc)+1;const n=L.ids.length;
+ const co=COUNTRIES[L.ci];const gs=t=>Math.max(1,G.L.filter(X=>X.ci===L.ci&&X.t===t).length);const down=Math.ceil((co.sw[L.t-1]||0)/gs(L.t)),up=L.t>1?Math.ceil(co.sw[L.t-2]/gs(L.t)):0;
+ let g;
+ if(L.t>1&&ep<=up+1)g={t:'Aufstieg',pos:up};
+ else if(ep===1)g={t:'Meisterschaft',pos:1};
+ else if(ep<=4)g={t:'Platz 1–'+(L.t===1?4:3),pos:L.t===1?4:3};
+ else if(ep<=n/2)g={t:'Obere Tabellenhälfte',pos:Math.floor(n/2)};
+ else g={t:down?'Klassenerhalt':'Platz '+(n-2)+' oder besser',pos:n-Math.max(down,2)};
+ g.ep=ep;G.goal=g;
+}
+function sponsorOffers(){
+ const cl=UC(),L=UL();const base=Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15;
+ return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
+}
+function startSeason(){
+ bilClose();ycFinish();if(G.fac)staffSeason();G.ended=0;G.fin={};G.finY=G.y;G.finOpen=UC().money;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int')}}
+ G.C.forEach(cl=>{cl.ts=teamStr(cl);if(cl.id!==G.uc)cl.money=Math.max(cl.money,niceRound(2e5+Math.pow(1.18,cl.ts-50)*2e5))});
+ aiListPlayers();seasonGoal();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
+ news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
+}
+function news(t,k){G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
+function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v}
+
+function playLeagueRoundsTo(L,target,userRes){
+ while(L.r<target&&L.r<L.fx.length){
+  const out=[];
+  for(const[h,a]of L.fx[L.r]){let r;if(userRes&&(h===G.uc||a===G.uc))r=userRes;else r=simMatch(h,a);addRes(L,h,a,r.gh,r.ga);out.push([h,a,r.gh,r.ga])}
+  L.res.push(out);L.r++;if(L.r===22&&isAutSplit(L)&&!L.split)autSplit(L);
+ }
+}
+function attendance(cl,opp){
+ const L=G.L[cl.lg];const mood=cl.id===G.uc?.55+G.fan/100*.6:.9;
+ let d=cl.fb*mood*Math.pow(L.pr/cl.price,1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
+ return Math.round(clamp(d,200,cl.cap));
+}
+function expPts(us,them,home){const d=C(us).ts-C(them).ts+(home?2:-2);const pw=clamp(.37+d*.025,.05,.85);return 3*pw+.26}
+
+// Abschluss einer Woche; userRes = Ergebnis des eigenen Spiels (oder null)
+function finishStep(userRes){
+ const st=G.sched[G.step];const L=UL();const cl=UC();const ns=G.sched.length;const rep={res:userRes,ev:[]};
+ if(st.k==='L'){
+  const frac=(st.r+1)/L.fx.length;
+  G.L.forEach(X=>playLeagueRoundsTo(X,X===L?st.r+1:Math.round(frac*X.fx.length),X===L?userRes:null));
+  euBackground(frac);
+ }else if(st.k==='E'){euEvent(st.e,userRes);if(!euUserAlive())euDropSteps()}else if(st.k==='P'){
+  const cup=G.cup;if(cup.r===st.r&&cup.alive.length>1){if(!cup.draw)drawCup();const out=[];const nxt=cup.bye.slice();
+   for(const[h,a]of cup.draw){let r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}
+   cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null;
+   if(cup.alive.length===1){cup.win=cup.alive[0];news(C(cup.win).name+' gewinnt den '+COUNTRIES[L.ci].cup+'!','cup')}
+   if(userRes&&!nxt.includes(G.uc)&&(userRes.h===G.uc||userRes.a===G.uc))news('Pokal-Aus! Wir sind ausgeschieden.','cup');
+  }
+ }else if(st.k==='N'){G.int.wl=[];rep.nt=ntWindow(st.w);rep.wl=G.int.wl}else{G.int.wl=[];rep.fr=friendlyWeek(st);if(st.k==='V'){rep.nt=ntSummerWeek(st.w);rep.wl=G.int.wl}}
+ // Eigenes Spiel: Zuschauer, Vorstand, Fans
+ let homeK=null;
+ if(userRes){
+  const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
+  const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;std().last=g;homeK=st.k==='E'?'E':'L'}
+  else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
+  payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
+  if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
+  if(won&&G.sp.main)book('Sponsor',G.sp.main.win);
+  const pts=gf>ga?3:gf===ga?1:0;
+  if(st.k==='L'){const e=expPts(G.uc,opp,home);G.conf=clamp(G.conf+(pts-e)*2.6-(ga-gf>=4?3:0),0,100);G.fan=clamp(G.fan+(pts-e)*2,0,100)}
+  else if(st.k==='P'){G.conf=clamp(G.conf+(won?2:-3),0,100);G.fan=clamp(G.fan+(won?3:-2),0,100)}
+ }
+ // Laufende Einnahmen/Ausgaben
+ book('Gehälter',-Math.round(wageBill()/ns));if(G.staff)book('Mitarbeiter',-Math.round(staffBill()/ns));G.fan=clamp(G.fan+stf('fb')*.15+stf('pr')*.08,0,100);G.conf=clamp(G.conf+stf('pr')*.06,0,100);
+ book('TV-Gelder',Math.round(L.tv*1e6*.5/ns*(1+flL()*.01)));
+ if(G.sp.main)book('Sponsor',Math.round(G.sp.main.fix/ns));const bn=G.sp.ban.reduce((s,b)=>s+(b?b.fix:0),0);if(bn)book('Bandenwerbung',Math.round(bn/ns));
+ if(G.sp.stad)book('Stadionname',Math.round(G.sp.stad.fix/ns));
+ shopWeek(!!rep.att);facilityWeek();youthWeek();
+ stdWeek(homeK);
+ const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
+ if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
+ if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
+ tasksWeek(st);calWeek(st,rep);ycWeek(st);mcWeek();scWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
+ // Training & Erholung
+ weeklyTraining(st.k);
+ // KI-Transfers, Angebote
+ if(windowOpen())aiTransfers();
+ aiOffers();
+ G.tb=0;if(G.trainFocus==='takt')G.tb=.02;if(G.trainFocus==='schuss')G.tb=.015;
+ G.C.forEach(c=>c.ts=teamStr(c));
+ // Ereignis
+ if(!G.ev&&R()<.33)G.ev=makeEvent();
+ if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
+ if(G.conf>35)G.warned=0;
+ if(G.conf<=6)G.fired=true;
+ G.step++;
+ if(G.step>=G.sched.length)rep.seasonEnd=true;
+ tasksAfter();
+ return rep;
+}
+function weeklyTraining(kind){
+ const f=G.trainFocus,inten=G.trainInt;const prep=kind==='V'||kind==='W'?1.25:1;const hall=kind==='W'?1+.06*facL('tc','hall'):1;const gi=[.7,1,1.4][inten],fr=[18,13,8][inten],ir=[.5,1,1.8][inten];
+ for(const id in G.P){const p=G.P[id];if(p.cl<0)continue;const user=p.cl===G.uc;
+  let g=(user?gi*(f==='tech'?1.3:f==='regen'?.5:1)*trainMult()*hall*(1+.25*stf('co'))*(p.p==='TW'?1+.4*stf('tw'):1):1)*prep;let rec=user?fr+(f==='kond'?4:f==='regen'?10:0)+recBonus()+5*stf('ath')+3*stf('ern'):13;
+  if(p.inj>0){p.inj--;if(user&&p.inj>0&&R()<facL('tc','regen')*.08+stf('phy')*.3)p.inj--}
+  if(p.a<=24&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.0065*g*(.5+R()));
+  else if(p.a>=31)p.s-=.025*(p.a-30)*R();
+  p.fi=clamp(p.fi+rec*(.7+R()*.6),0,100);p.fo*=.92;p.mo+=((user?70+8*stf('psy')+3*stf('zw')+3*stf('tm'):70)-p.mo)*.06;
+  if(user){if(R()<.004*ir*injMult()*(1-.35*stf('arzt'))&&p.inj<=0){p.inj=ri(1,4);news(pname(p)+' hat sich im Training verletzt ('+p.inj+' Wo.).','inj')}if(f==='regen')p.mo=Math.min(100,p.mo+1);if(inten===2)p.mo=Math.max(0,p.mo-.5)}
+ }
+}
+// ---- Transfers ----
+function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
+function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
+function tryBuy(pid,fee,wage,yrs,bo){
+ const p=P(pid),cl=UC();const free=p.cl<0;if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};
+ if(!free&&!windowOpen())return{ok:0,msg:'Das Transferfenster ist geschlossen. Vereinslose Spieler kannst du jederzeit holen.'};
+ if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
+ if(!free&&cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
+ if(!free){const ask=askPrice(p);if(fee<ask*(.93+R()*.1))return{ok:0,msg:C(p.cl).name+' lehnt ab: „Unter '+fmtM(niceRound(ask*1.02))+' brauchen wir gar nicht zu reden.“'};}
+ bo=cleanBo(bo,p);const tw=wage+bonusVal(p,bo,yrs);if(cl.money<(free?0:fee)+(bo.hg||0))return{ok:0,msg:'Ablöse und Handgeld übersteigen deinen Kontostand.'};
+ if(p.s>cl.ts+12&&tw<playerDemand(p,G.uc)*1.6)return{ok:0,msg:pname(p)+' hat kein Interesse an einem Wechsel zu einem Verein dieser Größe.'};
+ const dem=playerDemand(p,G.uc);if(tw<dem*(.94+R()*.08))return{ok:0,msg:'Der Berater von '+pname(p)+' winkt ab: Gehalt und Boni sind ihm zusammen zu wenig (gefordert ca. '+fmtM(dem)+' pro Jahr).',dem};
+ if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
+ moveP(p,G.uc);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
+ return{ok:1,msg:pname(p)+' unterschreibt bis '+seasonLbl(p.c).slice(0,4)+'! Willkommen im Team.'};
+}
+function moveP(p,cid){if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0}
+function sellTo(pid,cid,fee){const p=P(pid);moveP(p,cid);C(cid).money-=fee;book('Transfers',fee);p.w=Math.max(p.w,wageFor(p));news(pname(p)+' wechselt für '+fmtM(fee)+' zu '+C(cid).name+'.','transfer')}
+const loanRef=p=>niceRound(Math.max(10000,pval(p)*.06));
+// Nachverhandeln: Gegenforderung an einen Interessenten
+function counterOffer(i,amt){const o=G.offers[i];if(!o)return 'Das Angebot ist nicht mehr da.';const p=P(o.pid);const c=C(o.cid);amt=Math.round(amt);
+ if(amt<=o.fee)return 'Die Forderung liegt unter dem Angebot.';
+ if(amt<=o.max){o.fee=niceRound(amt);o.cnt=(o.cnt||0)+1;return c.name+' akzeptiert '+fmtM(o.fee)+'. Du kannst jetzt annehmen.'}
+ if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;if(o.max-o.fee<10000)return c.name+': „Mehr als '+fmtM(o.fee)+' zahlen wir nicht.“';o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
+ G.offers.splice(i,1);return c.name+' zieht das Angebot für '+pname(p)+' zurück.'}
+function aiOffers(){
+ const cl=UC();if(!windowOpen())return;promSprung();
+ for(const id of cl.sq){const p=P(id);if(p.ln||G.offers.some(o=>o.pid===id))continue;
+  if(p.lo){// Leihe mit eigener Forderung (Gebühr + Gehaltsanteil des Leihvereins)
+   const ref=loanRef(p),ask=p.lf||ref,ws=p.lws||.75;const r=(ask/ref)*(1+(ws-.75));const pr=clamp(.32*(1.7-r),.02,.45);
+   if(R()<pr){const b=pick(G.C.filter(c=>c.id!==G.uc&&c.ts>p.s-10&&c.ts<p.s+3)||[]);if(b){const meet=R()<clamp(1.6-r,.1,.9);const fee=meet?ask:niceRound(Math.min(ask,ref*(.6+R()*.5)));const o={pid:id,cid:b.id,fee,ws,loan:1,y:G.y,w:G.step,max:niceRound(Math.max(fee,ref*(1+R()*.6)))};G.offers.push(o);news(b.name+' möchte '+pname(p)+' ausleihen ('+fmtM(fee)+' Leihgebühr'+(meet?', erfüllt die Forderung':'')+').','offer')}}continue}
+  const v=pval(p);const ask=p.tl?(p.tp||niceRound(v)):0;const r=ask?ask/v:1;
+  const pr=p.tl?clamp(.28*(1.8-r),.01,.4):(p.s>cl.ts+2?.025:.006);if(R()>pr)continue;
+  const buyers=G.C.filter(c=>c.id!==G.uc&&c.money>Math.min(v,ask||v)&&c.ts>p.s-8&&c.ts<p.s+12);if(!buyers.length)continue;
+  const b=pick(buyers);const top=Math.min(b.money,v*(1.05+R()*.55)*(1+.1*stf('sd')));// Höchstgebot des Käufers
+  let fee;if(p.tl){fee=ask<=top?(R()<.6?ask:niceRound(Math.max(v*.7,ask*(.85+R()*.1)))):niceRound(Math.min(top,v*(.8+R()*.3)))}else fee=niceRound(v*(1.1+R()*.4));
+  G.offers.push({pid:id,cid:b.id,fee,y:G.y,w:G.step,max:niceRound(Math.max(fee,top))});
+  news(b.name+' bietet '+fmtM(fee)+' für '+pname(p)+(p.tl&&fee>=ask?' und erfüllt die Ablöseforderung':'')+'.','offer');
+ }
+ G.offers=G.offers.filter(o=>G.step-o.w<4&&P(o.pid).cl===G.uc);
+}
+function aiTransfers(){
+ const all=Object.values(G.P);
+ for(let k=0;k<5;k++){
+  const b=pick(G.C);if(b.id===G.uc||b.sq.length>=28)continue;
+  const pos=pick(POS);const mine=b.sq.map(P).filter(p=>p.p===pos).sort((x,y)=>y.s-x.s);const ref=mine.length?mine[0].s:0;
+  let best=null;for(let t=0;t<250;t++){const p=pick(all);if(p.ln||p.p!==pos||p.cl===G.uc||p.cl===b.id||p.s<=ref+1||p.s>b.ts+6)continue;if(p.cl>=0&&C(p.cl).sq.length<=18)continue;const f=p.cl>=0?askPrice(p):0;if(f>b.money*.6)continue;if(!best||p.s>best.s)best=p}
+  if(best){const fee=best.cl>=0?askPrice(best):0;const from=best.cl;if(from>=0)C(from).money+=fee;b.money-=fee;moveP(best,b.id);best.c=G.y+ri(2,4);best.w=wageFor(best);
+   if(fee>=pval(best)&&best.s>=UL().b+4&&from>=0&&(C(from).lg===UC().lg||b.lg===UC().lg))news('Transfer: '+pname(best)+' wechselt von '+C(from).name+' zu '+b.name+' ('+fmtM(fee)+').','transfer');}
+ }
+}
+// ---- Saisonende ----
+function endSeason(){
+ G.ended=1;const out={tables:{},moves:[],champ:{}};const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
+ const n=L.ids.length;book('Prämien',niceRound(Math.max(L.tv*1e6*.3,L.t===1?3.5e6:L.t===2?1e6:3e5)*(n-pos)/(n-1)));
+ // Bewertung
+ const ok=pos<=G.goal.pos;out.goal=G.goal;out.ok=ok;G.conf=clamp(G.conf+(ok?18:-22)+(pos===1?10:0),0,100);G.mrep=clamp(G.mrep+(ok?5:-4)+(pos===1?8:0),0,100);
+ euFinish();returnLoans();
+ const champs={};G.L.forEach(X=>{champs[X.id]=table(X)[0]});out.champ=champs;
+ G.euQ=euQualify();const euw={};for(const k in G.eu.comps)euw[k]=G.eu.comps[k].win;out.eu=euw;
+ G.hist.unshift({eu:euw,y:G.y,lg:L.id,pos,goal:G.goal.t,ok,cup:G.cup.win,champs,uc:G.uc,club:UC().name,cupR:G.cup.rounds.length});
+ if(champs[L.id]===G.uc){spPay('me');bonusSeason('meist')}if(G.cup.win===G.uc)bonusSeason('pok');if(G.cup.win===G.uc)spPay('po');for(const k in euw)if(euw[k]===G.uc)spPay('et',k);
+ if(champs[L.id]===G.uc)news('MEISTER! '+UC().name+' gewinnt die '+COUNTRIES[L.ci].n+' '+L.n+'!','cup');
+ // Auf-/Abstieg
+ COUNTRIES.forEach((co,ci)=>{const tiers={};G.L.filter(X=>X.ci===ci).forEach(X=>(tiers[X.t]=tiers[X.t]||[]).push(X));
+  const pts=(id,X)=>X.tbl[id][6]*1000+(X.tbl[id][4]-X.tbl[id][5]);const plan=[];
+  for(let t=1;tiers[t+1];t++){const k=co.sw[t-1]||0;if(!k)continue;const upG=tiers[t+1],dnG=tiers[t];
+   const tu=upG.map(table),td=dnG.map(table);const up=[],dn=[];
+   for(let r=0;up.length<k&&r<40;r++){const b=tu.map((tb,gi)=>tb[r]!=null?[tb[r],upG[gi]]:null).filter(Boolean).sort((x,y)=>pts(y[0],y[1])-pts(x[0],x[1]));for(const x of b)if(up.length<k)up.push(x)}
+   for(let r=1;dn.length<k&&r<40;r++){const b=td.map((tb,gi)=>tb[tb.length-r]!=null?[tb[tb.length-r],dnG[gi]]:null).filter(Boolean).sort((x,y)=>pts(x[0],x[1])-pts(y[0],y[1]));for(const x of b)if(dn.length<k)dn.push(x)}
+   plan.push([up,dn,upG,dnG])}
+  for(const[up,dn,upG,dnG]of plan){
+   up.forEach(([id,X])=>{X.ids=X.ids.filter(x=>x!==id)});dn.forEach(([id,X])=>{X.ids=X.ids.filter(x=>x!==id)});
+   up.forEach(([id])=>{const T=dnG.slice().sort((a,b)=>a.ids.length-b.ids.length)[0];T.ids.push(id);C(id).lg=T.id;out.moves.push([id,1])});
+   dn.forEach(([id])=>{const T=upG.slice().sort((a,b)=>a.ids.length-b.ids.length)[0];T.ids.push(id);C(id).lg=T.id;out.moves.push([id,-1])});}});
+ const um=out.moves.find(m=>m[0]===G.uc);if(um)news(um[1]>0?'AUFSTIEG! Nächste Saison spielen wir eine Klasse höher!':'Abstieg … Der bittere Gang in die tiefere Liga.','board');
+ // Spieler: Alter, Verträge, Karriereende
+ promSeasonCheck();
+ const leaving=[];
+ for(const id in G.P){const p=G.P[id];p.a++;
+  if(p.a>=32)p.s-=ri(0,3)*(p.a-30)/4;else if(p.a<=23&&p.s<p.pt)p.s+=R()*(p.pt-p.s)*.15;
+  p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.sus=0;p.fi=100;p.fo=0;
+  if((p.a>=34&&R()<(p.a-33)*.25)||p.a>=39){if(p.cl===G.uc){leaving.push(pname(p)+' (Karriereende)');promRetire(p)}if(p.cl>=0)moveP(p,-1);delete G.P[id];continue}
+  if(p.cl<0){if(p.a>33||R()<.3)delete G.P[id];continue}
+  if(p.c<=G.y){if(p.cl===G.uc){leaving.push(pname(p)+' (Vertragsende)');moveP(p,-1)}else if(R()<.8){p.c=G.y+1+ri(1,3);p.w=wageFor(p)}else moveP(p,-1)}
+ }
+ if(leaving.length)news('Verlassen den Verein: '+leaving.join(', '),'transfer');
+ G.y++;
+ // Kader auffüllen, Jugend
+ G.C.forEach(cl=>{const Lc=G.L[cl.lg]||{tv:3,pr:25,b:cl.t};
+  const need={...QUOTA};cl.sq.forEach(id=>{const p=P(id);if(need[p.p]>0)need[p.p]--});
+  if(cl.id!==G.uc)for(const pos in need)for(let i=0;i<need[pos];i++){const p=mkPlayer(rndNat(cl.c),pos,ri(17,24),Math.round(cl.t-8+gauss()*3),null,cl.id);cl.sq.push(p.id)}
+  if(cl.id!==G.uc){while(cl.sq.length>28){const w=cl.sq.map(P).sort((a,b)=>a.s-b.s)[0];moveP(w,-1)}cl.money+=niceRound(Lc.tv*1e6*.3+cl.cap*Lc.pr*8)}
+  if(cl.xi)cl.xi=cl.xi.map(x=>x!=null&&P(x)&&P(x).cl===cl.id?x:null);
+ });
+ for(const id in G.P){const p=G.P[id];p.s=Math.round(p.s*10)/10}
+ youthSeason();ntSeasonEnd();G.offers=[];
+ return out;
+}
+function jobOffers(better){
+ const cur=UC();const cand=G.C.filter(c=>c.id!==G.uc&&!c.guest&&(better?c.ts>cur.ts+2&&c.ts<cur.ts+12:c.ts<cur.ts-1&&c.ts>cur.ts-14));
+ return shuffle(cand).slice(0,3).map(c=>c.id);
+}
+function takeJob(cid){G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;}
+
+// ---- Ereignisse im Anstoss-Stil ----
+const EVENTS=[
+ c=>({t:pname(c.p)+' wurde nachts um 3 Uhr in der Diskothek „Tanzpalast Krawall“ gesichtet – mit Zigarre und Sonnenbrille. Die Lokalpresse hat Fotos.',ch:[
+  ['Geldstrafe verhängen ('+fmtM(niceRound(c.p.w*.05))+')',()=>{c.p.mo=Math.max(0,c.p.mo-15);G.C[G.uc].money+=niceRound(c.p.w*.05);teamMo(3);return 'Die Strafe wandert in die Mannschaftskasse. Das Team findet die harte Linie gut.'}],
+  ['Unter vier Augen ermahnen',()=>{if(R()<.6){c.p.mo=Math.min(100,c.p.mo+3);return 'Er zeigt sich einsichtig und gelobt Besserung.'}c.p.fo-=4;return 'Er grinst nur. Am nächsten Tag kommt er zu spät zum Training.'}],
+  ['Ignorieren',()=>{teamMo(-3);return 'In der Kabine wird gemurrt: Darf hier jeder machen, was er will?'}]]}),
+ c=>({t:pname(c.p)+' stürmt in dein Büro und fordert 20 % mehr Gehalt. „Sonst bin ich weg, Trainer!“',ch:[
+  ['Gehaltserhöhung gewähren',()=>{c.p.w=niceRound(c.p.w*1.2);c.p.mo=Math.min(100,c.p.mo+20);return 'Er strahlt und verspricht, sich zu zerreißen.'}],
+  ['Ablehnen',()=>{c.p.mo=Math.max(0,c.p.mo-25);return 'Er knallt die Tür zu. Seine Moral ist im Keller.'}]]}),
+ c=>({t:'Ein Lokalsender möchte eine Doku über den Vereinsalltag drehen und zahlt dafür '+fmtM(c.m*4)+'. Das Kamerateam wäre allerdings jeden Tag beim Training.',ch:[
+  ['Zusagen',()=>{book('Sonstiges',c.m*4);teamFit(-6);return 'Die Kameras laufen. Die Spieler sind abgelenkt, aber die Kasse klingelt.'}],
+  ['Absagen',()=>'Konzentration statt Kameras.']]}),
+ c=>({t:'Der Fanclub „Treue Seelen '+(UC().name.split(' ').pop())+'“ fragt nach einer Autogrammstunde nach dem Training.',ch:[
+  ['Klar, machen wir!',()=>{G.fan=Math.min(100,G.fan+6);teamFit(-3);return 'Die Fans sind begeistert. Die Spieler etwas müde.'}],
+  ['Keine Zeit',()=>{G.fan=Math.max(0,G.fan-4);return 'Die Fans sind enttäuscht.'}]]}),
+ c=>({t:'Der Platzwart meldet: Der Rasen ist in katastrophalem Zustand. Eine Sanierung kostet '+fmtM(c.m*3)+'.',ch:[
+  ['Rasen sanieren',()=>{book('Sonstiges',-c.m*3);return 'Neuer Rollrasen. Herrlich grün.'}],
+  ['Wird schon gehen',()=>{if(R()<.5){const p=pick(UC().sq.map(P));p.inj=ri(2,5);return pname(p)+' knickt im Training im Loch um – '+p.inj+' Wochen Pause.'}return 'Glück gehabt, diesmal ist nichts passiert.'}]]}),
+ c=>({t:'Ein Wunderheiler aus dem Allgäu bietet seine Dienste an. Er verspricht, verletzte Spieler „mit Handauflegen“ zu heilen. Preis: '+fmtM(c.m)+'.',ch:[
+  ['Ausprobieren',()=>{book('Sonstiges',-c.m);const inj=UC().sq.map(P).filter(p=>p.inj>0);if(inj.length&&R()<.5){inj.forEach(p=>p.inj=Math.max(0,p.inj-2));return 'Unglaublich – die Verletzten fühlen sich tatsächlich besser!'}return 'Er wedelt mit Räucherstäbchen und verschwindet mit dem Geld.'}],
+  ['Rauswerfen',()=>'Der Mann zieht beleidigt von dannen.']]}),
+ c=>({t:'Der Trainer des nächsten Gegners lästert in der Zeitung: „Gegen die gewinnen wir im Schlaf.“',ch:[
+  ['Zurückschießen',()=>{teamMo(6);G.tb=(G.tb||0)+.01;return 'Deine Antwort sitzt. Die Mannschaft ist heiß.'}],
+  ['Souverän schweigen',()=>{G.conf=Math.min(100,G.conf+2);return 'Der Vorstand lobt dein besonnenes Auftreten.'}]]}),
+ c=>({t:pname(c.p)+' hat geheiratet! Die Mannschaft möchte ihm ein Geschenk machen.',ch:[
+  ['Vereinsgeschenk ('+fmtM(c.m*.2)+')',()=>{book('Sonstiges',-niceRound(c.m*.2));c.p.mo=Math.min(100,c.p.mo+15);teamMo(2);return 'Er ist gerührt. Die Stimmung ist bestens.'}],
+  ['Glückwunschkarte reicht',()=>{c.p.mo=Math.min(100,c.p.mo+3);return 'Eine nette Geste.'}]]}),
+ c=>({t:'Der Jugendtrainer hat bei einem Dorfturnier ein Riesentalent entdeckt. Ablöse an den Heimatverein: '+fmtM(c.m*.6)+'.',ch:[
+  ['Verpflichten',()=>{book('Transfers',-niceRound(c.m*.6));const cl=UC();const p=mkPlayer(rndNat(cl.c),pick(['ST','OM','FL','IV','ZM']),17,Math.round(G.L[cl.lg].b-12),null,cl.id);p.pt=clamp(p.s+ri(22,34),p.s,96);p.c=G.y+4;p.w=15000;cl.sq.push(p.id);return pname(p)+' ('+p.p+') ist jetzt bei uns. Potenzial: riesig!'}],
+  ['Kein Interesse',()=>'Der Jugendtrainer ist enttäuscht.']]}),
+ c=>({t:'Bei einer Benefizgala zugunsten des Kinderhospizes wird gefragt, ob der Verein '+fmtM(c.m)+' spendet.',ch:[
+  ['Spenden',()=>{book('Sonstiges',-c.m);G.fan=Math.min(100,G.fan+5);G.conf=Math.min(100,G.conf+3);return 'Eine schöne Geste, die in der ganzen Stadt gelobt wird.'}],
+  ['Ablehnen',()=>{G.fan=Math.max(0,G.fan-3);return 'Die Zeitung titelt: „Geizhals-Klub!“'}]]}),
+ c=>({t:'Dein Sponsor will einen Werbespot mit der ganzen Mannschaft drehen – Bonus: '+fmtM(c.m*2)+'.',ch:[
+  ['Einverstanden',()=>{book('Sponsor',c.m*2);teamFit(-4);teamMo(-2);return 'Die Spieler müssen im Hühnerkostüm tanzen. Die Kasse freut sich.'}],
+  ['Nein danke',()=>'Der Sponsor ist leicht verstimmt.']]}),
+ c=>({t:pname(c.p)+' ist beim Golfspielen mit dem Elektrowagen umgekippt.',auto:()=>{c.p.inj=ri(1,3);return 'Diagnose: Prellungen. '+c.p.inj+' Wochen Pause.'}}),
+ c=>({t:'Der Präsident möchte, dass sein Neffe beim nächsten Spiel auf der Bank sitzt – „nur zur Motivation“.',ch:[
+  ['Na gut',()=>{G.conf=Math.min(100,G.conf+6);teamMo(-3);return 'Der Neffe trägt Sonnenbrille und isst Bratwurst auf der Bank.'}],
+  ['Kommt nicht in Frage',()=>{G.conf=Math.max(0,G.conf-5);return 'Der Präsident ist beleidigt.'}]]})
+];
+function teamMo(d){UC().sq.forEach(id=>{const p=P(id);p.mo=clamp(p.mo+d,0,100)})}
+function teamFit(d){UC().sq.forEach(id=>{const p=P(id);p.fi=clamp(p.fi+d,0,100)})}
+function makeEvent(){const cl=UC();const ps=cl.sq.map(P).filter(p=>p.inj<=0);if(!ps.length)return null;const i=ri(0,EVENTS.length-1);return{i,pid:pick(ps).id}}
+function evalEvent(ev){const c={p:P(ev.pid),m:niceRound(Math.max(5000,Math.pow(1.15,UC().ts-50)*8000))};return EVENTS[ev.i](c)}
+
+// ---- Neues Spiel ----
+function newGame(name,cid){
+ newWorld();G.mgr=name||'Manager';G.uc=cid;initClubState();ntInit();G.conf=60;G.fan=60;G.mrep=30;mcNew(3);G.yl=1;G.trainFocus='tech';G.trainInt=1;G.loan=0;
+ G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));
+ startSeason();
+ news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+'.','board');
+}
+// ---- Vereinszustand (bei Spielstart und Vereinswechsel) ----
+const FACA={
+ tc:{n:'Trainingscampus',items:{
+  pitch:{n:'Trainingsplätze',max:5,b:250000,d:'Mehr Trainingsfortschritt für alle Profis.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung']},
+  gym:{n:'Fitnessstudio',max:5,b:150000,d:'Weniger Fitnessverlust und weniger Verletzungen.'},
+  regen:{n:'Regenerationsstation',max:5,b:150000,d:'Schnellere Erholung, Verletzte werden schneller fit.'},
+  hall:{n:'Fußballhalle',max:5,b:400000,d:'Trainieren bei jedem Wetter – besonders wertvoll in der Wintervorbereitung.'}}},
+ office:{n:'Geschäftsstelle',items:{office:{n:'Geschäftsstelle',max:5,b:300000,d:'Mehr Platz für die Verwaltung: bessere Sponsorenangebote und mehr Verhandlungsgeduld.'}}},
+ shop:{n:'Fanshop',items:{shop:{n:'Verkaufsfläche',max:5,b:200000,d:'Je größer der Fanshop, desto mehr Artikel und desto mehr Kundschaft.'}}},
+ yc:{n:'Jugendcampus',items:{
+  int:{n:'Internat',max:5,b:300000,d:'Mehr Talente pro Jahrgang und höheres Talent.'},
+  pitch:{n:'Trainingsplätze',max:5,b:150000,d:'Schnellere Entwicklung der Nachwuchsspieler.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung']},
+  gym:{n:'Fitnessstudio',max:5,b:100000,d:'Schnellere Entwicklung der Nachwuchsspieler.'},
+  leis:{n:'Freizeitstation',max:5,b:80000,d:'Zufriedene Talente entwickeln sich besser.'},
+  class:{n:'Lehrsäle',max:3,b:120000,d:'Taktikschulung: neue Jahrgänge bringen mehr Talent mit.'},
+  hall:{n:'Fußballhalle',max:3,b:250000,d:'Training bei jedem Wetter für die Jugend.'}}}
+};
+const ARTICLES=[['trikot','Heimtrikot',25,80,1],['schal','Fanschal',5,18,1.4],['muetze','Wollmütze',4,15,1.1],['tasse','Kaffeetasse',3,12,1],['poster','Mannschaftsposter',1,6,1.5],['ball','Fanball',8,25,.7],['fahne','Vereinsfahne',6,20,.8],['wimpel','Autowimpel',1,5,1.2],['bett','Bettwäsche',15,45,.3],['zwerg','Gartenzwerg im Trikot',7,25,.4]];
+const facL=(a,k)=>(G.fac&&G.fac[a]&&G.fac[a][k])||0;
+function initClubState(){
+ const cl=UC();G.std=null;stdInit();staffInit();if(G.fan==null)G.fan=60;const lvl=clamp(Math.round((cl.ts-50)/9),0,4);
+ G.fac={};for(const a in FACA){G.fac[a]={};for(const k in FACA[a].items)G.fac[a][k]=Math.min(FACA[a].items[k].max,a==='office'?Math.max(0,lvl-1):lvl)}G.facB={};
+ G.shop={pr:{},last:{}};ARTICLES.forEach(([k,,,ref])=>G.shop.pr[k]=Math.round(ref*Math.min(1.3,.7+cl.ts/200)));
+ G.Y={};for(let a=14;a<=18;a++)for(let k=0;k<4;k++)mkYouth(a);
+ G.sp={main:null,ban:[],offers:[],bo:[],stad:null,so:[]};sponsorSeason();
+}
+function wageBill(){let s=0;for(const id of UC().sq){const p=P(id);s+=p.ln?p.w*p.ln.ws:p.w}for(const id in G.P){const p=G.P[id];if(p.ln&&p.ln.f===G.uc)s+=p.w*(1-p.ln.ws)}return s}
+// Wirkungen
+const trainMult=()=>1+.05*facL('tc','pitch')+.03*facL('tc','gym')+.02*facL('tc','hall');
+const injMult=()=>Math.max(.5,1.2-.06*facL('tc','gym')-.04*facL('tc','regen'));
+const recBonus=()=>facL('tc','regen')*1.5+facL('tc','gym')*.5;
+const youthGrowth=()=>1+.05*(facL('yc','pitch')+facL('yc','gym'))+.04*facL('yc','hall')+.03*facL('yc','leis');
+const youthIntake=()=>2+Math.floor((facL('yc','int')+facL('yc','class'))/2)+((G.yl||0)>=2?1:0)+(stf('nlz')>=.7?1:0);
+const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf('cs')*3;
+
+// ---- Leihgeschäfte ----
+function tryLoan(pid,fee,ws){
+ const p=P(pid),cl=UC();
+ if(!windowOpen())return{ok:0,msg:'Das Transferfenster ist geschlossen.'};
+ if(p.cl<0)return{ok:0,msg:'Vereinslose Spieler kannst du direkt verpflichten.'};
+ if(p.ln)return{ok:0,msg:pname(p)+' ist bereits verliehen.'};
+ if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
+ if(cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
+ const owner=C(p.cl);const rank=owner.sq.map(P).sort((a,b)=>b.s-a.s).indexOf(p);
+ if(rank<11&&p.a>22)return{ok:0,msg:owner.name+': „'+pname(p)+' ist Stammspieler – den verleihen wir nicht.“'};
+ const min=niceRound(Math.max(10000,pval(p)*(rank<11?.12:.05)));
+ if(fee<min*(.9+R()*.2))return{ok:0,msg:owner.name+' verlangt mindestens '+fmtM(min)+' Leihgebühr.'};
+ if(ws<.5&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens die Hälfte des Gehalts übernehmt.'};
+ if(p.s>cl.ts+12)return{ok:0,msg:pname(p)+' sieht bei euch keine sportliche Perspektive.'};
+ book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc);p.ln={f:from,ws,y:G.y};p.mo=75;
+ news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+'.','transfer');
+ return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'};
+}
+function loanOut(o){const p=P(o.pid);moveP(p,o.cid);p.ln={f:G.uc,ws:o.ws,y:G.y};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
+function returnLoans(){for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f);if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
+
+// ---- Vereinsgelände: Bau ----
+const facScale=()=>clamp(UL().tv/10,.3,6);
+function facCost(a,k){return niceRound(FACA[a].items[k].b*Math.pow(1.8,facL(a,k))*facScale())}
+function facWeeks(a,k){return 4+2*(facL(a,k)+1)}
+function startBuild(a,k){if(G.facB[a])return 'Im '+FACA[a].n+' wird bereits gebaut.';if(facL(a,k)>=FACA[a].items[k].max)return 'Die höchste Ausbaustufe ist erreicht.';const c=facCost(a,k);if(UC().money<c)return 'Dafür fehlt das Geld.';
+ book('Vereinsgelände',-c);G.facB[a]={k,w:facWeeks(a,k)};return ''}
+function facilityWeek(){const sc=facScale();let up=0;for(const a in FACA)for(const k in FACA[a].items)up+=facL(a,k)*FACA[a].items[k].b*.0025*sc;if(up)book('Unterhalt Gelände',-Math.round(up));
+ for(const a in G.facB){const b=G.facB[a];if(!b)continue;b.w--;if(b.w<=0){G.fac[a][b.k]++;news(FACA[a].items[b.k].n+' ('+FACA[a].n+') auf Stufe '+G.fac[a][b.k]+' ausgebaut!','stadium');delete G.facB[a]}}}
+
+// ---- Fanshop ----
+const shopArticles=()=>ARTICLES.slice(0,Math.min(ARTICLES.length,2*Math.max(1,facL('shop','shop'))));
+function shopUnits(art,price,home){const cl=UC();const[k,,cost,ref,w]=art;const lvl=Math.max(1,facL('shop','shop'));
+ const d=cl.fb/150*w*(1+.1*stf('mkt'))*(.5+G.fan/100)*(.5+.25*lvl)*(home?1.6:1)*Math.pow(ref/Math.max(1,price),1.6);return Math.max(0,Math.round(d*(.85+R()*.3)))}
+function shopWeek(home){let rev=0,cost=0;G.shop.last={};for(const a of shopArticles()){const[k,,c]=a;const pr=G.shop.pr[k]||a[3];const u=shopUnits(a,pr,home);rev+=u*pr;cost+=u*c;G.shop.last[k]=[u,u*(pr-c)]}
+ if(rev)book('Fanshop',Math.round(rev-cost));G.shop.lastRev=rev;G.shop.lastProfit=rev-cost}
+
+// ---- Nachwuchs (U14 bis U19) ----
+const AGEGRP=a=>a<=14?'U14':a===15?'U15':a===16?'U16':a===17?'U17':'U19';
+function mkYouth(age){
+ const cl=UC(),L=UL();const nat=rndNat(cl.c);const pool=NPS[NATPOOL[nat]||'ENG'];
+ const pt=clamp(Math.round(50+youthTalent()+(G.yl||0)*2+gauss()*9+R()*10),40,97);
+ const s=clamp(Math.round(16+facL('yc','int')+(L.b-55)*.35+(age-14)*6+gauss()*4),8,pt-5);
+ const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pick(POS),a:age,s,pt,fo:0,fi:100,mo:70,c:0,w:0,cl:-1,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0],y:1};
+ G.Y[p.id]=p;return p;
+}
+function youthWeek(){const gm=youthGrowth()*(1+.3*stf('jt')+.15*stf('nlz'));for(const id in G.Y){const p=G.Y[id];const cap=p.pt-Math.max(0,19-p.a)*4;if(p.s<cap)p.s=Math.min(cap,p.s+(p.pt-p.s)*.006*gm*(1+(G.yl||0)*.1)*(.6+R()*.8))}}
+function youthSeason(){
+ const gone=[];for(const id in G.Y){const p=G.Y[id];p.a++;p.s=Math.round(p.s*10)/10;if(p.a>=19){gone.push(pname(p));delete G.Y[id]}}
+ if(gone.length)news('Zu alt für die Jugend, nicht übernommen: '+gone.join(', '),'youth');
+ const k=youthIntake();const nw=[];for(let i=0;i<k;i++)nw.push(mkYouth(14));
+ const best=nw.sort((a,b)=>b.pt-a.pt)[0];
+ news('Neuer U14-Jahrgang: '+k+' Talente. Bester Neuzugang: '+pname(best)+' ('+best.p+', '+stars(best).toLocaleString('de-DE')+' Sterne).','youth');
+}
+function promoteYouth(id){const p=G.Y[id];if(!p)return 'Spieler nicht gefunden.';if(p.a<16)return 'Erst ab 16 Jahren darf ein Spieler in die Kampfmannschaft.';if(UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
+ delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+3;p.w=Math.max(12000,niceRound(wageFor(p)*.6));p.mo=85;G.P[id]=p;moveP(p,G.uc);news(pname(p)+' wird aus der Jugend in die Kampfmannschaft geholt.','youth');return ''}
+function releaseYouth(id){delete G.Y[id]}
+
+// ---- Sponsoren, Bandenwerbung, Stadionname ----
+const BANNAMES=['Getränke Spritzig','Elektro Funke','Pizzeria Bella Napoli','Fahrschule Vollgas','Autowaschanlage Glanzstück','Bäckerei Knusper','Dachdecker Hoch Hinaus','Steuerbüro Zahlenfuchs','Tankstelle Superplus','Gärtnerei Grünfink','Friseur Schnittig','Schuhhaus Leisetritt','Kfz-Werkstatt Schraube','Brillen Durchblick','Druckerei Tintenklecks','Metzgerei Saftig','Umzüge Muskelkraft','Sanitätshaus Fit','Hotel Zur Post','Spielwaren Kunterbunt'];
+const STADNAMES=['Volt AG','Q-Tel','SicherDa','Pixelwerk','Bohnenstark','Rasant Logistik','Hopfenkönig','Weidenglück','Tiefschlaf','Eigenheim','Glanz','Sonnenschein'];
+const banSlots=()=>clamp(6+Math.floor(UC().cap/8000),6,16);
+function spBase(){const cl=UC(),L=UL();return(Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15)*(1+facL('office','office')*.07)*(1+flL()*.02)*(1+.1*stf('mkt'))*(.85+G.fan/100*.3)}
+const spVal=(fix,win)=>fix+(win||0)*14;
+const spPat=b=>b+Math.floor(facL('office','office')/2);
+function mkMain(n){const b=spBase()*(.7+R()*.35);const o=Object.assign(mkMainX(n,b),{yrs:ri(1,3),pat:spPat(3),msg:''});o.max=niceRound(spValM(o)*(1.15+R()*.25));return o}
+function mkBan(n){const b=spBase()*.015*(.7+R()*.6);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
+function mkStad(n){const b=spBase()*.66*(.7+R()*.5)*(.6+UC().cap/60000);return{n:n+' Arena',fix:niceRound(b*.85),win:0,yrs:ri(3,8),max:niceRound(b*(1.1+R()*.3)),pat:spPat(3),msg:''}}
+function stadName(){return G.sp&&G.sp.stad?G.sp.stad.n:(UC().stn||UC().name+' Stadion')}
+function sponsorSeason(){
+ const s=G.sp;if(!s)return;if(!s.so)s.so=[];
+ if(s.main&&s.main.y<G.y){news('Der Vertrag mit Hauptsponsor '+s.main.n+' ist ausgelaufen.','board');s.main=null}
+ if(s.stad&&s.stad.y<G.y){news('Der Namensvertrag für das Stadion („'+s.stad.n+'“) ist ausgelaufen.','board');s.stad=null}
+ const n=banSlots();s.ban=s.ban.map(b=>b&&b.y<G.y?null:b);while(s.ban.length<n)s.ban.push(null);
+ const used=new Set([s.main&&s.main.n,...s.ban.filter(Boolean).map(b=>b.n)]);
+ const free=shuffle(SPONSORS.concat(BANNAMES).filter(x=>!used.has(x)));
+ s.offers=s.main?[]:free.splice(0,4).map(mkMain);s.bo=free.splice(0,6).map(mkBan);
+ s.so=s.stad?[]:shuffle(STADNAMES.slice()).slice(0,3).map(mkStad);
+ // Premiumpartner Eder & Steiner GmbH: sehr starker Sponsor, bietet immer mit
+ const ES='Eder & Steiner GmbH';const prem=UC().ts>=78;// Premiumpartner nur bei sehr guten Vereinen
+ const boost=(o,f)=>{if(!prem)return o;const sc=x=>niceRound(x*f);o.fix=sc(o.fix);o.max=sc(o.max);o.win=sc(o.win||0);if(o.eq)for(const k of SP_EU){o.eq[k]=sc(o.eq[k]);o.et[k]=sc(o.et[k])}if(o.me!=null){o.me=sc(o.me);o.po=sc(o.po);o.u20=sc(o.u20)}o.pat+=2;o.top=1;return o};
+ if(!s.main&&s.offers.length)s.offers.splice(prem?0:ri(0,s.offers.length),0,boost(mkMain(ES),1.8));
+ if(!s.stad&&s.stad!==undefined)s.so.splice(prem?0:ri(0,s.so.length),0,boost(mkStad('Eder & Steiner'),1.7));
+ if(s.ban.includes(null)&&!s.ban.some(b=>b&&b.n===ES))s.bo.splice(prem?0:ri(0,s.bo.length),0,boost(mkBan(ES),2.2));
+}
+const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:G.sp.bo;
+function signSp(kind,i,fix,win,yrs){const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
+ if(kind==='b'){const slot=s.ban.indexOf(null);if(slot<0){o.msg='Alle Bandenflächen sind belegt. Baue das Stadion aus, um mehr Werbefläche zu bekommen.';return{ok:0}}
+  s.ban[slot]={n:o.n,fix,y:until};s.bo.splice(i,1);news('Bandenwerbung: '+o.n+' zahlt '+fmtM(fix)+' pro Saison bis '+lbl+'.','board');return{ok:1}}
+ if(kind==='s'){s.stad={n:o.n,fix,y:until};s.so=[];news('Das Stadion heißt ab sofort „'+o.n+'“ ('+fmtM(fix)+' pro Saison bis '+lbl+').','board');return{ok:1}}
+ s.main={n:o.n,fix,win,y:until,eq:o.eq,et:o.et,u20:o.u20||0,me:o.me||0,po:o.po||0};s.offers=[];news('Neuer Hauptsponsor: '+o.n+' ('+fmtM(fix)+' pro Saison + '+fmtM(win)+' je Sieg und Erfolgsprämien).','board');return{ok:1};
+}
+function negotiate(kind,i,fix,win,yrs){
+ const list=spList(kind);const o=list[i];if(!o)return;
+ if(kind!=='m')win=0;fix=Math.max(0,Math.round(fix));win=Math.max(0,Math.round(win));
+ const want=spVal(fix,win),cur=spVal(o.fix,o.win);const max=o.max*(1+(yrs-o.yrs)*.04);
+ if(want<=cur)return signSp(kind,i,fix,win,yrs);
+ if(want<=max&&R()<.3+(max-want)/max*5)return signSp(kind,i,fix,win,yrs);
+ if(want<=max){o.pat--;o.fix=niceRound(o.fix+(fix-o.fix)*.5);o.win=niceRound(o.win+(win-o.win)*.5);o.yrs=yrs;o.msg='Gegenangebot: '+fmtM(o.fix)+(kind==='m'?' + '+fmtM(o.win)+' je Sieg':'')+'. „Da kommen wir Ihnen entgegen.“'}
+ else if(want<=max*1.3){o.pat--;const f=Math.min(max,cur+(max-cur)*.5)/cur;o.fix=niceRound(o.fix*f);o.win=niceRound(o.win*f);o.msg='„Das ist deutlich zu viel.“ Neues Angebot: '+fmtM(o.fix)+(kind==='m'?' + '+fmtM(o.win)+' je Sieg':'')+'.'}
+ else{o.pat-=2;o.msg='„Das ist ja unverschämt!“ Der Sponsor ist verärgert.'}
+ if(o.pat<=0){list.splice(i,1);news(o.n+' hat die Verhandlungen abgebrochen.','board');return{ok:0,gone:1,msg:o.n+' bricht die Verhandlungen ab.'}}
+ return{ok:0,msg:o.msg};
+}
+// ---- Testspiele in der Vorbereitung ----
+function friendlyWeek(st){const cl=UC();calInit();const a=G.cal.dates[G.step],z=stepEnd(G.step);if(G.cal.ev.some(e=>(e.t==='fr'&&e.d>=a&&e.d<z)||(e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)))return null;if(!G.cal.auto||R()>.85)return null;const opp=pick(G.C.filter(c=>c.id!==G.uc&&!c.guest&&Math.abs(c.ts-cl.ts+3)<10));if(!opp)return null;
+ const r=simMatch(G.uc,opp.id,{nat:1});book('Testspiele',niceRound(15000+cl.fb*1.2));return[G.uc,opp.id,r.gh,r.ga]}
+
+// ===== EUROPAPOKALE: Ligaphase (Schweizer Modell), K.-o.-Play-offs, Hin- und Rückspiel, Finale =====
+const EU_EV=17; // 8 Ligaphase-Spieltage, PO H/R, AF H/R, VF H/R, HF H/R, Finale
+const EU_POS=[.08,.14,.2,.26,.32,.38,.44,.5,.6,.63,.72,.75,.82,.85,.9,.93,1];
+const EU_STAGE=['K.-o.-Play-offs','Achtelfinale','Viertelfinale','Halbfinale','Finale'];
+function euLbl(i){return i<8?(i+1)+'. Spieltag Ligaphase':['K.-o.-Play-offs, Hinspiel','K.-o.-Play-offs, Rückspiel','Achtelfinale, Hinspiel','Achtelfinale, Rückspiel','Viertelfinale, Hinspiel','Viertelfinale, Rückspiel','Halbfinale, Hinspiel','Halbfinale, Rückspiel','Finale'][i-8]}
+function mkGuests(){
+ for(const g of GUESTS.split(';')){const[real,c,t]=g.split('|');const h=hash(real);
+  const cl={id:G.C.length,name:altClub(real),rn:real,c,lg:-1,t:+t,str:+t,cap:clamp(Math.round((2500+Math.pow(Math.max(0,t-48),2)*48)/500)*500,4000,60000),fb:0,price:25,money:niceRound(2e5+Math.pow(1.18,t-50)*2e5),col:[COLS[h%16],COLS[(h>>>5)%16]],form:pick(['4-4-2','4-3-3','4-2-3-1','4-1-4-1']),tac:{a:0,e:1,s:'kurz'},xi:null,bench:null,sq:[],ts:+t,guest:1};
+  if(cl.col[0]===cl.col[1])cl.col[1]=cl.col[0]==='#ffffff'?'#111111':'#ffffff';cl.fb=cl.cap;G.C.push(cl);genSquad(cl,+t,real)}
+}
+const byReal=n=>G.C.find(c=>c.rn===n);
+// Auslosung der Ligaphase: jedes Team trifft q Gegner aus jedem Topf, keine Gegner aus dem eigenen Land
+// Heim/Auswärts über einen Euler-Kreis verteilen: jedes Team genau gleich viele Heim- und Auswärtsspiele
+function euOrient(ms){const adj={};ms.forEach((m,i)=>{for(const v of m)(adj[v]=adj[v]||[]).push(i)});const used=new Set();
+ for(const s0 in adj){const st=[+s0];const path=[];const ptr={};while(st.length){const v=st[st.length-1];const l=adj[v];ptr[v]=ptr[v]||0;while(ptr[v]<l.length&&used.has(l[ptr[v]]))ptr[v]++;
+  if(ptr[v]<l.length){const e=l[ptr[v]];used.add(e);const m=ms[e];const w=m[0]===v?m[1]:m[0];m[0]=v;m[1]=w;st.push(w)}else st.pop()}}}
+function euDraw(ids,nPots,q,NR){
+ const pot={};const sz=ids.length/nPots;ids.forEach((id,i)=>pot[id]=Math.floor(i/sz));
+ for(let tries=0;tries<400;tries++){
+  const need={},opp={},home={},rounds=[];let strict=tries<300;ids.forEach(id=>{need[id]=Array(nPots).fill(q);opp[id]=new Set();home[id]=0});let ok=true;
+  for(let r=0;r<NR&&ok;r++){const free=new Set(ids);const m=[];
+   const cand=a=>[...free].filter(b=>b!==a&&!opp[a].has(b)&&need[a][pot[b]]>0&&need[b][pot[a]]>0&&(!strict||C(a).c!==C(b).c));
+   while(free.size){let best=null,bc=null;for(const a of free){const c=cand(a);if(!best||c.length<bc.length){best=a;bc=c}if(bc&&bc.length===0)break}
+    if(!bc.length){ok=false;break}const b=pick(bc);free.delete(best);free.delete(b);opp[best].add(b);opp[b].add(best);need[best][pot[b]]--;need[b][pot[best]]--;
+    let h=best,a=b;if(home[b]<home[best]||(home[b]===home[best]&&R()<.5)){h=b;a=best}home[h]++;m.push([h,a])}
+   rounds.push(m)}
+  if(ok){euOrient(rounds.flat());return rounds}
+ }
+ return roundRobin(ids,false).slice(0,NR);
+}
+function euSetup(lists){
+ G.eu={y:G.y,ev:0,bg:true,cp:{},comps:{}};
+ for(const k of['cl','el','ecl']){const ids=lists[k].slice(0,36);const nP=k==='ecl'?6:4,NR=k==='ecl'?6:8;
+  const comp={k,n:EU_NAMES[k],ids,rounds:euDraw(ids,nP,k==='ecl'?1:2,NR),r:0,tbl:{},res:[],ko:[],win:null};ids.forEach(id=>comp.tbl[id]=[0,0,0,0,0,0,0]);G.eu.comps[k]=comp}
+ const uk=euUserComp();if(uk){G.eu.bg=false;const pz=EU_PRIZE[uk];book('Europapokal',pz.p);news('Wir spielen in der '+EU_NAMES[uk]+'! Startprämie: '+fmtM(pz.p)+'.','cup')}
+}
+function euInitialLists(){const o={};for(const k in EU_START)o[k]=EU_START[k].map(n=>{const c=byReal(n.replace('*',''));return c?c.id:null}).filter(x=>x!=null);return o}
+function euUserComp(){if(!G.eu)return null;for(const k in G.eu.comps)if(G.eu.comps[k].ids.includes(G.uc))return k;return null}
+function euTable(comp){return comp.ids.slice().sort((a,b)=>{const x=comp.tbl[a],y=comp.tbl[b];return y[6]-x[6]||(y[4]-y[5])-(x[4]-x[5])||y[4]-x[4]||C(b).ts-C(a).ts})}
+function euCp(id,pts){const c=C(id).c;if(!EU_ALLOC[c])return;const cp=G.eu.cp;cp[c]=(cp[c]||0)+pts}
+// K.-o.-Runden aufbauen
+function euPrepare(i){
+ for(const k in G.eu.comps){const comp=G.eu.comps[k];
+  if(i>=8&&comp.ko.length===0){const tb=euTable(comp);comp.final=tb;const ties=[];
+   for(let g=0;g<4;g++){const s=shuffle([tb[14-2*g],tb[15-2*g]]),u=shuffle([tb[16+2*g],tb[17+2*g]]);for(let j=0;j<2;j++)ties.push({h:u[j],a:s[j],g,l1:null,l2:null,w:null})}
+   comp.ko.push({st:0,ties});
+   tb.slice(8,24).forEach(id=>{if(id===G.uc)book('Europapokal',EU_PRIZE[k].st[0])});
+   if(tb.slice(24).includes(G.uc))news('Aus in der Ligaphase der '+comp.n+' (Platz '+(tb.indexOf(G.uc)+1)+').','cup');}
+  const need=i>=16?4:i>=14?3:i>=12?2:i>=10?1:0;
+  while(comp.ko.length&&comp.ko.length-1<need){const last=comp.ko[comp.ko.length-1];if(last.ties.some(t=>t.w==null))break;const st=last.st+1;let ties=[];
+   if(st===1){const tb=comp.final;const W=g=>last.ties.filter(t=>t.g===g).map(t=>t.w);const seeds=[];
+    for(let g=0;g<4;g++){const w=shuffle(W(g));seeds.push([tb[2*g],w[0]],[tb[2*g+1],w[1]])}
+    const ord=[0,7,3,4,1,6,2,5];ties=ord.map(s=>({h:seeds[s][1],a:seeds[s][0],l1:null,l2:null,w:null}))}
+   else{const w=last.ties.map(t=>t.w);for(let j=0;j<w.length;j+=2){const[a,b]=R()<.5?[w[j],w[j+1]]:[w[j+1],w[j]];ties.push({h:a,a:b,l1:null,l2:null,w:null})}}
+   comp.ko.push({st,ties});
+   if(ties.some(t=>t.h===G.uc||t.a===G.uc))book('Europapokal',EU_PRIZE[k].st[st]||0);
+  }
+ }
+}
+function euLeg(i){return i<8?null:i===16?'F':(i%2===0?1:2)}
+function euUserFixture(i){
+ euPrepare(i);const k=euUserComp();if(!k)return null;const comp=G.eu.comps[k];
+ if(i<8){if(comp.r!==i||i>=comp.rounds.length)return null;const m=comp.rounds[i].find(m=>m[0]===G.uc||m[1]===G.uc);return m?{h:m[0],a:m[1],cup:false,eu:k}:null}
+ const stg=comp.ko[Math.min(4,Math.floor((i-8)/2))];if(!stg)return null;const t=stg.ties.find(t=>(t.h===G.uc||t.a===G.uc)&&t.w==null);if(!t)return null;
+ const lg=euLeg(i);if(lg==='F')return{h:t.h,a:t.a,cup:true,neutral:true,eu:k};if(lg===1)return{h:t.h,a:t.a,cup:false,eu:k};return{h:t.a,a:t.h,cup:true,agg:[t.l1[1],t.l1[0]],eu:k};
+}
+function euResult(k,h,a,gh,ga){const u=h===G.uc||a===G.uc;
+ if(gh>ga){euCp(h,2)}else if(ga>gh){euCp(a,2)}else{euCp(h,1);euCp(a,1)}
+ if(u){const me=h===G.uc?gh:ga,them=h===G.uc?ga:gh;const pz=EU_PRIZE[k];if(me>them)book('Europapokal',pz.w);else if(me===them)book('Europapokal',pz.d);
+  G.conf=clamp(G.conf+(me>them?2:me<them?-1:0),0,100);G.fan=clamp(G.fan+(me>them?3:me<them?-1:0),0,100)}}
+// Ein Europapokal-Termin für alle drei Wettbewerbe
+function euEvent(i,userRes){
+ euPrepare(i);const lg=euLeg(i);
+ for(const k in G.eu.comps){const comp=G.eu.comps[k];
+  if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];
+   for(const[h,a]of comp.rounds[i]){const r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a);const x=comp.tbl[h],y=comp.tbl[a];
+    x[0]++;y[0]++;x[4]+=r.gh;x[5]+=r.ga;y[4]+=r.ga;y[5]+=r.gh;if(r.gh>r.ga){x[1]++;y[3]++;x[6]+=3}else if(r.gh<r.ga){y[1]++;x[3]++;y[6]+=3}else{x[2]++;y[2]++;x[6]++;y[6]++}
+    euResult(k,h,a,r.gh,r.ga);out.push([h,a,r.gh,r.ga])}
+   comp.res.push(out);comp.r++;continue}
+  const stg=comp.ko[Math.min(4,Math.floor((i-8)/2))];if(!stg)continue;
+  for(const t of stg.ties){if(t.w!=null)continue;const mine=t.h===G.uc||t.a===G.uc;
+   if(lg===1){const r=(userRes&&mine)?userRes:simMatch(t.h,t.a);t.l1=[r.gh,r.ga];euResult(k,t.h,t.a,r.gh,r.ga)}
+   else if(lg===2){const r=(userRes&&mine)?userRes:simMatch(t.a,t.h,{cup:true,agg:[t.l1[1],t.l1[0]]});t.l2=[r.gh,r.ga,r.pens];euResult(k,t.a,t.h,r.gh,r.ga);
+    const ta=t.l1[1]+r.gh,th=t.l1[0]+r.ga;t.w=ta>th?t.a:th>ta?t.h:(r.pens&&r.pens[0]>r.pens[1]?t.a:t.h);euCp(t.w,1);
+    if(mine)news(t.w===G.uc?'Weiter in der '+comp.n+': '+EU_STAGE[stg.st]+' überstanden!':'Aus in der '+comp.n+' ('+EU_STAGE[stg.st]+').','cup')}
+   else if(lg==='F'){const r=(userRes&&mine)?userRes:simMatch(t.h,t.a,{cup:true,neutral:true});t.l1=[r.gh,r.ga,r.pens];t.w=r.gh>r.ga?t.h:r.ga>r.gh?t.a:(r.pens[0]>r.pens[1]?t.h:t.a);comp.win=t.w;euCp(t.w,2);
+    news(C(t.w).name+' gewinnt die '+comp.n+'!','cup');if(t.w===G.uc){book('Europapokal',EU_PRIZE[k].win);G.conf=clamp(G.conf+15,0,100);G.fan=clamp(G.fan+15,0,100);G.mrep=clamp(G.mrep+12,0,100)}}}
+ }
+ G.eu.ev=i+1;
+}
+function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.comps[k];if(G.eu.ev<8)return true;if(comp.win!=null||G.eu.ev>=EU_EV)return false;
+ euPrepare(G.eu.ev);const tb=comp.final||euTable(comp);
+ for(const st of comp.ko)for(const t of st.ties)if(t.h===G.uc||t.a===G.uc){if(t.w==null)return true;if(t.w!==G.uc)return false}
+ return tb.indexOf(G.uc)<8||comp.ko.some(st=>st.ties.some(t=>t.w===G.uc));
+}
+function euDropSteps(){G.eu.bg=true;for(let s=G.sched.length-1;s>=G.step;s--)if(G.sched[s].k==='E')G.sched.splice(s,1)}
+function euBackground(frac){if(!G.eu||!G.eu.bg)return;while(G.eu.ev<EU_EV&&EU_POS[G.eu.ev]<=frac+1e-9)euEvent(G.eu.ev,null)}
+function euFinish(){while(G.eu&&G.eu.ev<EU_EV)euEvent(G.eu.ev,null)}
+// Qualifikation für die nächste Saison nach der aktuellen Zugangsliste (inkl. zwei Zusatzplätzen für die besten Verbände)
+function euQualify(){
+ const taken=new Set(),L={cl:[],el:[],ecl:[]},Q=[];const put=(k,id)=>{if(id==null||taken.has(id))return;taken.add(id);L[k].push(id)};
+ const comps=G.eu?G.eu.comps:{};if(comps.cl&&comps.cl.win!=null)put('cl',comps.cl.win);if(comps.el&&comps.el.win!=null)put('cl',comps.el.win);if(comps.ecl&&comps.ecl.win!=null)put('el',comps.ecl.win);
+ const cp=G.eu?G.eu.cp:{};const nClubs=c=>Math.max(1,Object.values(comps).reduce((s,x)=>s+x.ids.filter(id=>C(id).c===c).length,0));
+ const eps=Object.keys(EU_ALLOC).sort((a,b)=>(cp[b]||0)/nClubs(b)-(cp[a]||0)/nClubs(a)).slice(0,2);
+ for(const c in EU_ALLOC){const L1=G.L.find(X=>X.c===c&&X.t===1);if(!L1)continue;let tb=table(L1);if(L1.split){autPlayoff(L1);if(L1.po){const w=L1.po.w;tb=tb.filter(id=>id!==w);tb.splice(2,0,w)}}let slots=EU_ALLOC[c].slice();
+  if(eps.includes(c)){const n=slots.filter(s=>s==='CL').length;slots.splice(n,0,'CL')}
+  let pi=0;const next=()=>{while(pi<tb.length&&taken.has(tb[pi]))pi++;return tb[pi++]};
+  for(const s of slots){let id;if(s.startsWith('cup:')){const cw=(G.cup&&G.cup.c===c&&G.cup.win!=null&&!taken.has(G.cup.win))?G.cup.win:null;id=cw!=null?cw:next();
+    const kind=s.slice(4);if(kind.endsWith('Q'))Q.push([id,kind]),taken.add(id);else put(kind.toLowerCase(),id);continue}
+   id=next();if(s.endsWith('Q')){Q.push([id,s]);taken.add(id)}else put(s.toLowerCase(),id)}}
+ const lvl={CLQ:70,ELQ:64,ECLQ:58};const down={CLQ:'el',ELQ:'ecl',ECLQ:null};
+ for(const[id,q]of Q){const win=R()<1/(1+Math.exp(-(C(id).ts-lvl[q])/3));const k=win?q.slice(0,-1).toLowerCase():down[q];if(k)L[k].push(id);
+  if(id===G.uc)news(win?'Qualifikation geschafft: Wir spielen nächste Saison in der '+EU_NAMES[k]+'!':(k?'Qualifikation verpasst – es geht in die '+EU_NAMES[k]+'.':'In der Qualifikation zur Conference League ausgeschieden.'),'cup')}
+ const guests=G.C.filter(c=>c.guest&&!taken.has(c.id)&&!Q.some(x=>x[0]===c.id)).sort((a,b)=>(b.ts+gauss()*3)-(a.ts+gauss()*3)).map(c=>c.id);
+ for(const k of['cl','el','ecl']){while(L[k].length>36){const w=L[k].sort((a,b)=>C(b).ts-C(a).ts).pop();if(k==='cl')L.el.unshift(w);else if(k==='el')L.ecl.unshift(w)}while(L[k].length<36&&guests.length)L[k].push(guests.shift())}
+ if(L.ecl.length<36){const extra=G.C.filter(c=>!c.guest&&EU_ALLOC[c.c]&&G.L[c.lg].t===1&&!L.cl.includes(c.id)&&!L.el.includes(c.id)&&!L.ecl.includes(c.id)).sort((a,b)=>b.ts-a.ts);while(L.ecl.length<36&&extra.length)L.ecl.push(extra.shift().id)}
+ for(const k of['cl','el','ecl']){const hold=k==='cl'&&comps.cl?comps.cl.win:null;L[k].sort((a,b)=>(b===hold)-(a===hold)||C(b).ts-C(a).ts)}
+ return L;
+}
+
+// ===== NATIONALMANNSCHAFTEN, EM- & WM-QUALIFIKATION, ENDRUNDEN =====
+const NT_ID=1e5;const NTQ={TW:3,AV:3,IV:4,DM:2,ZM:3,OM:2,FL:3,ST:3};
+const NTN=code=>G.ntx&&G.ntx[code]!=null?C(G.ntx[code]):null;
+function ntInit(){
+ G.NTA=[];G.NP={};G.ntx={};
+ NATIONS.split(';').forEach((s,i)=>{const[c,n,conf,rt]=s.split('|');const h=hash(n+'x');
+  const t={id:NT_ID+i,code:c,name:n,conf,rt:+rt,nat:1,col:[COLS[h%16],COLS[(h>>>5)%16]],form:pick(['4-3-3','4-2-3-1','4-4-2','3-5-2']),tac:{a:0,e:1,s:'kurz'},sq:[],xi:null,bench:null,ts:+rt};
+  if(t.col[0]===t.col[1])t.col[1]=t.col[0]==='#ffffff'?'#111111':'#ffffff';G.NTA.push(t);G.ntx[c]=t.id});
+ G.int={comp:{},hist:[{t:'WM 2026',w:G.ntx.ESP,f:G.ntx.ARG,s:'1:0 n.V.'}],last:null};
+ ntSelectAll();
+}
+function mkNP(code,pos,rt){const pool=NPS[NATPOOL[code]||NT_EXTRAPOOL[code]||'ENG'];
+ const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:code,p:pos,a:ri(21,32),s:clamp(Math.round(rt-3+gauss()*3-(pos==='TW'?1:0)),20,95),pt:0,fo:0,fi:100,mo:70,c:0,w:0,cl:-4,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0]};p.pt=p.s;G.NP[p.id]=p;return p}
+function ntSelectAll(){
+ const by={};for(const id in G.P){const p=G.P[id];if(p.cl<0)continue;(by[p.n]=by[p.n]||[]).push(p)}
+ for(const id in G.NP){const p=G.NP[id];(by[p.n]=by[p.n]||[]).push(p)}
+ for(const t of G.NTA){const pool=(by[t.code]||[]).filter(p=>p.inj<=0);const sq=[];
+  for(const pos in NTQ){const need=NTQ[pos];const c=pool.filter(p=>p.p===pos);const good=c.filter(p=>p.s>=t.rt-10).length;
+   for(let k=good;k<need;k++)c.push(mkNP(t.code,pos,t.rt));c.sort((a,b)=>b.s-a.s);sq.push(...c.slice(0,need).map(p=>p.id))}
+  t.sq=sq;t.ts=teamStr(t)}
+}
+function ntCalled(){return UC().sq.map(P).filter(p=>G.NTA.some(t=>t.sq.includes(p.id)))}
+const ntConf=c=>G.NTA.filter(t=>t.conf===c);
+// ---- Hilfen für Gruppen und K.-o.-Spiele
+function ntGroup(ids,dbl){const g={ids,fx:roundRobin(ids,dbl),tbl:{},res:[],r:0};ids.forEach(id=>g.tbl[id]=[0,0,0,0,0,0,0]);return g}
+function ntPlayRound(g,r,o){if(r>=g.fx.length)return;const out=[];for(const[h,a]of g.fx[r]){const m=simMatch(h,a,Object.assign({nat:1},o||{}));addRes(g,h,a,m.gh,m.ga);out.push([h,a,m.gh,m.ga])}g.res[r]=out}
+function ntTie(a,b,o){const m=simMatch(a,b,Object.assign({nat:1,cup:true},o||{}));const w=m.gh!==m.ga?(m.gh>m.ga?a:b):(m.pens[0]>m.pens[1]?a:b);return{a,b,s:[m.gh,m.ga,m.pens],w}}
+function ntTwoLeg(h,a){const l1=simMatch(h,a,{nat:1});const l2=simMatch(a,h,{nat:1,cup:true,agg:[l1.ga,l1.gh]});const ta=l1.ga+l2.gh,th=l1.gh+l2.ga;const w=ta>th?a:th>ta?h:(l2.pens[0]>l2.pens[1]?a:h);return{a:h,b:a,s:[l1.gh,l1.ga],s2:[l2.gh,l2.ga,l2.pens],w}}
+function ntDrawGroups(teams,sizes,sep){
+ // teams nach Stärke sortiert; Töpfe der Reihe nach auf Gruppen verteilen; sep = Teams, die getrennt sein müssen
+ const nG=sizes.length;
+ for(let tries=0;tries<300;tries++){const gs=sizes.map(()=>[]);let ok=true;let i=0;
+  for(let pot=0;i<teams.length&&ok;pot++){const take=sizes.filter(s=>s>pot).length;const potT=shuffle(teams.slice(i,i+take));i+=take;
+   const slots=shuffle([...sizes.keys()].filter(g=>sizes[g]>pot));
+   for(const t of potT){const gi=slots.findIndex(g=>gs[g].every(x=>!NT_BAN.some(([p,q])=>(C(x).code===p&&C(t).code===q)||(C(x).code===q&&C(t).code===p)))&&!(sep&&sep(t)&&gs[g].some(sep)));
+    if(gi<0){ok=false;break}gs[slots[gi]].push(t);slots.splice(gi,1)}}
+  if(ok)return gs}
+ const gs=sizes.map(()=>[]);teams.forEach((t,i)=>gs[i%nG].push(t));return gs;
+}
+const byTs=(a,b)=>C(b).ts-C(a).ts;
+// ---- Gruppenqualifikation (EM und UEFA-WM): 12 Gruppen zu 4/5 Teams, Hin- und Rückspiel
+function ntQualiGroups(teams,hostSep){const n=teams.length;const n5=Math.max(0,n-48);const sizes=[...Array(12)].map((_,i)=>i>=12-n5?5:4);
+ teams.sort(byTs);return ntDrawGroups(teams,sizes,hostSep?(id=>hostSep.includes(C(id).code)):null).map(ids=>ntGroup(ids,true))}
+function ntRunnersUp(groups){return groups.map(g=>{const tb=table(g);const ru=tb[1];const fifth=g.ids.length===5?tb[4]:null;let pts=0,gf=0,ga=0;
+ g.res.flat().forEach(m=>{if(!m)return;const[h,a,x,y]=m;if(fifth!=null&&(h===fifth||a===fifth))return;if(h===ru){gf+=x;ga+=y;pts+=x>y?3:x===y?1:0}else if(a===ru){gf+=y;ga+=x;pts+=y>x?3:x===y?1:0}});return{id:ru,pts,gd:gf-ga,gf}}).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf).map(x=>x.id)}
+// ---- Endrunde: Gruppen + K.-o.
+function ntTournament(kind,year,teams,hosts){
+ const nG=kind==='WM'?12:6;const sz=[...Array(nG)].fill(4);
+ teams.sort((a,b)=>(hosts.includes(C(b).code)-hosts.includes(C(a).code))||byTs(a,b));
+ let gs;if(kind==='WM'){for(let t=0;t<200;t++){gs=ntDrawGroups(teams,sz,null);if(gs.every(g=>{const c={};g.forEach(id=>c[C(id).conf]=(c[C(id).conf]||0)+1);return Object.entries(c).every(([k,v])=>v<=(k==='UEFA'?2:1))}))break}}
+ else gs=ntDrawGroups(teams,sz,null);
+ return{k:kind.toLowerCase(),t:kind+' '+year,y:year,groups:gs.map(ids=>ntGroup(ids,false)),ko:[],md:0,win:null,hosts};
+}
+function ntBest3(groups,n){return groups.map((g,gi)=>{const tb=table(g);const id=tb[2];const x=g.tbl[id];return{id,gi,p:x[6],d:x[4]-x[5],f:x[4]}}).sort((a,b)=>b.p-a.p||b.d-a.d||b.f-a.f).slice(0,n)}
+function ntPair(A,B,gof){// A gegen B paaren, möglichst nicht aus derselben Gruppe
+ for(let t=0;t<200;t++){const b=shuffle(B.slice());if(A.every((a,i)=>gof(a)!==gof(b[i])))return A.map((a,i)=>[a,b[i]])}return A.map((a,i)=>[a,B[i]])}
+function ntKOStart(T){
+ const gof={};T.groups.forEach((g,gi)=>g.ids.forEach(id=>gof[id]=gi));const g=id=>gof[id];
+ const W=T.groups.map(x=>table(x)[0]),RU=T.groups.map(x=>table(x)[1]);
+ const sortW=arr=>arr.slice().sort((a,b)=>{const x=T.groups[g(a)].tbl[a],y=T.groups[g(b)].tbl[b];return y[6]-x[6]||(y[4]-y[5])-(x[4]-x[5])||y[4]-x[4]});
+ let pairs;
+ if(T.k==='wm'){const th=ntBest3(T.groups,8).map(x=>x.id);const w=sortW(W),ru=sortW(RU);
+  pairs=ntPair(w.slice(0,8),th,g).concat(ntPair(w.slice(8),ru.slice(0,4),g));const rest=ru.slice(4);pairs=pairs.concat(ntPair(rest.slice(0,4),rest.slice(4),g))}
+ else{const th=ntBest3(T.groups,4).map(x=>x.id);const w=sortW(W),ru=sortW(RU);
+  pairs=ntPair(w.slice(0,4),th,g).concat(ntPair(w.slice(4),ru.slice(0,2),g)).concat(ntPair(ru.slice(2,4),ru.slice(4),g))}
+ // in Turnierbaum-Reihenfolge bringen: starke Seeds verteilen
+ const order=[];const n=pairs.length;const L=[],Rr=[];pairs.forEach((p,i)=>(i%2?Rr:L).push(p));order.push(...L,...Rr.reverse());
+ T.ko.push({nm:T.k==='wm'?'Sechzehntelfinale':'Achtelfinale',ties:order.map(([a,b])=>({a,b,s:null,w:null}))});
+}
+function ntKONext(T){const last=T.ko[T.ko.length-1];const w=last.ties.map(t=>t.w);const ties=[];for(let i=0;i<w.length;i+=2)ties.push({a:w[i],b:w[i+1],s:null,w:null});
+ const names={16:'Achtelfinale',8:'Viertelfinale',4:'Halbfinale',2:'Finale'};T.ko.push({nm:names[w.length]||'Runde',ties})}
+function ntPlayKO(T){const st=T.ko[T.ko.length-1];for(const t of st.ties){if(t.w!=null)continue;const r=ntTie(t.a,t.b,{neutral:true});t.s=r.s;t.w=r.w}
+ if(st.nm==='Halbfinale'&&T.k==='wm'){const lo=st.ties.map(t=>t.w===t.a?t.b:t.a);T.p3={a:lo[0],b:lo[1],s:null,w:null}}
+ if(st.nm==='Finale'){T.win=st.ties[0].w;const f=st.ties[0];const lo=f.w===f.a?f.b:f.a;G.int.hist.unshift({t:T.t,w:T.win,f:lo,s:(f.w===f.a?f.s[0]+':'+f.s[1]:f.s[1]+':'+f.s[0])+(f.s[2]?' i.E.':'')});
+  news((T.k==='wm'?'Weltmeister':'Europameister')+': '+C(T.win).name+'!','cup')}}
+// Turnier-Ereignisse in der Sommervorbereitung
+function ntTournEvent(T,e){
+ if(e<3){T.groups.forEach(g=>ntPlayRound(g,e,{neutral:true}));T.md=e+1;if(e===2)ntKOStart(T);return}
+ const st=T.ko[T.ko.length-1];if(st.ties.every(t=>t.w!=null)){if(st.nm==='Finale')return;ntKONext(T)}
+ ntPlayKO(T);if(T.p3&&T.ko[T.ko.length-1].nm==='Finale'&&T.p3.w==null){const r=ntTie(T.p3.a,T.p3.b,{neutral:true});T.p3.s=r.s;T.p3.w=r.w}
+}
+// ---- Qualifikationen anlegen
+function ntCreateEMQ(year){const hosts=EM_HOSTS[year]||[];const special=year===2028;
+ const teams=ntConf('UEFA').filter(t=>special||!hosts.includes(t.code)).map(t=>t.id);
+ G.int.comp.emq={k:'emq',t:'EM '+year+' – Qualifikation',y:year,groups:ntQualiGroups(teams,special?hosts.concat(['NIR']):null),md:0,q:null,po:null,hosts,special};
+ news('Die Gruppen der '+G.int.comp.emq.t+' wurden ausgelost.','info');
+}
+function ntCreateWMQ(year){const hosts=WM_HOSTS[year]||[];
+ const ue=ntConf('UEFA').filter(t=>!hosts.includes(t.code)).map(t=>t.id);const sa=ntConf('CONMEBOL').filter(t=>!hosts.includes(t.code)).map(t=>t.id);
+ const sag=ntGroup(sa,true);
+ G.int.comp.wmq={k:'wmq',t:'WM '+year+' – Qualifikation',y:year,groups:ntQualiGroups(ue,null),sa:sag,slot:0,q:null,po:null,hosts};
+ news('Die Gruppen der '+G.int.comp.wmq.t+' wurden ausgelost.','info');
+}
+// EM-Quali: Spieltag md (1..10); 5er-Gruppen ab MD1, 4er-Gruppen ab MD5
+function ntEMQmd(md){const c=G.int.comp.emq;if(!c)return;c.groups.forEach(g=>{const r=g.ids.length===5?md-1:md-5;if(r>=0)ntPlayRound(g,r)});c.md=md}
+function ntEMQfinish(){const c=G.int.comp.emq;const W=c.groups.map(g=>table(g)[0]);const RU=ntRunnersUp(c.groups);const direct=W.concat(RU.slice(0,8));
+ let hostSpots=[];if(c.special){hostSpots=c.hosts.map(h=>G.ntx[h]).filter(id=>!direct.includes(id)).sort(byTs).slice(0,2)}
+ const left=24-20-hostSpots.length-(c.special?0:c.hosts.length);const ru=RU.slice(8).filter(id=>!hostSpots.includes(id));
+ const taken=new Set(direct.concat(hostSpots));const nl=ntConf('UEFA').map(t=>t.id).filter(id=>!taken.has(id)&&!ru.includes(id)&&!c.hosts.includes(C(id).code)).sort(byTs);
+ c.q=direct.concat(hostSpots).concat(c.special?[]:c.hosts.map(h=>G.ntx[h]));
+ let po;if(left===4){const r4=ru.slice(-4);const n4=nl.slice(0,8-r4.length);po={two:true,ties:r4.map((r,i)=>({h:n4[i],a:r,s:null,w:null}))}}
+ else{const need=left*4;const tm=ru.slice(0,need).concat(nl).slice(0,need).sort(byTs);po={two:false,paths:[...Array(left)].map((_,p)=>{const t=[tm[p],tm[need-1-p],tm[left+p],tm[need-1-left-p]];return{t,sf:null,f:null,w:null}})}}
+ c.po=po;news('EM-Qualifikation beendet: '+c.q.length+' Teams direkt bei der Endrunde, '+left+' Plätze über die Play-offs im März.','info');
+}
+function ntEMPO(){const c=G.int.comp.emq;if(!c||!c.po)return;const po=c.po;
+ if(po.two){po.ties.forEach(t=>{const r=ntTwoLeg(t.h,t.a);t.s=r.s;t.s2=r.s2;t.w=r.w;c.q.push(r.w)})}
+ else po.paths.forEach(p=>{const s1=ntTie(p.t[0],p.t[1]),s2=ntTie(p.t[2],p.t[3]);p.sf=[s1,s2];const f=ntTie(s1.w,s2.w);p.f=f;p.w=f.w;c.q.push(f.w)});
+ news('EM-Play-offs gespielt. Das Teilnehmerfeld der Endrunde steht.','info');
+}
+// WM-Quali: Spieltags-Slots 0..15
+function ntWMQslot(s){const c=G.int.comp.wmq;if(!c)return;const slot=(r,R)=>Math.floor(r*16/R);
+ c.groups.forEach(g=>{const R0=g.fx.length;for(let r=0;r<R0;r++)if(6+Math.floor(r*10/R0)===s)ntPlayRound(g,r)});
+ const R1=c.sa.fx.length;for(let r=0;r<R1;r++)if(slot(r,R1)===s)ntPlayRound(c.sa,r);c.slot=s+1}
+function ntWMQfinish(){const c=G.int.comp.wmq;const hosts=c.hosts;const hid=hosts.map(h=>G.ntx[h]).filter(x=>x!=null);
+ const hostsBy=conf=>hosts.filter(h=>C(G.ntx[h])&&C(G.ntx[h]).conf===conf).length;
+ const W=c.groups.map(g=>table(g)[0]);const RU=ntRunnersUp(c.groups);
+ const uePO=WM_SLOTS.UEFA-hostsBy('UEFA')-12;const taken=new Set(W.concat(hid));
+ const nl=ntConf('UEFA').map(t=>t.id).filter(id=>!taken.has(id)&&!RU.includes(id)).sort(byTs);
+ const need=uePO*4;const tm=RU.concat(nl).slice(0,need).sort(byTs);
+ const paths=[...Array(Math.max(0,uePO))].map((_,p)=>({t:[tm[p],tm[need-1-p],tm[uePO+p],tm[need-1-uePO-p]],sf:null,f:null,w:null}));
+ const q=W.concat(hid);const icp=[];
+ const saT=table(c.sa);const saD=WM_SLOTS.CONMEBOL-hostsBy('CONMEBOL');q.push(...saT.slice(0,saD));icp.push(...saT.slice(saD,saD+WM_ICP.CONMEBOL));
+ for(const conf of['CAF','AFC','CONCACAF','OFC']){const cand=ntConf(conf).filter(t=>!hosts.includes(t.code)).sort((a,b)=>(b.ts+gauss()*4)-(a.ts+gauss()*4)).map(t=>t.id);const d=WM_SLOTS[conf]-hostsBy(conf);q.push(...cand.slice(0,d));icp.push(...cand.slice(d,d+WM_ICP[conf]))}
+ c.q=q;c.po={paths,icp:icp.sort(byTs),icpRes:null};news('WM-Qualifikation beendet: '+q.length+' Teams direkt qualifiziert.','info');
+}
+function ntWMPO(){const c=G.int.comp.wmq;if(!c||!c.po)return;c.po.paths.forEach(p=>{const s1=ntTie(p.t[0],p.t[1]),s2=ntTie(p.t[2],p.t[3]);p.sf=[s1,s2];const f=ntTie(s1.w,s2.w);p.f=f;p.w=f.w;c.q.push(f.w)});
+ const ic=c.po.icp;if(ic.length>=6){const s1=ntTie(ic[2],ic[5],{neutral:true}),s2=ntTie(ic[3],ic[4],{neutral:true});const f1=ntTie(ic[0],s1.w,{neutral:true}),f2=ntTie(ic[1],s2.w,{neutral:true});c.po.icpRes=[s1,s2,f1,f2];c.q.push(f1.w,f2.w)}
+ news('WM-Play-offs gespielt. Das Teilnehmerfeld der Endrunde steht.','info');
+}
+// Testländerspiele (Herbst ohne Qualifikation)
+function ntFriendlies(ex){const ids=shuffle(G.NTA.filter(t=>!ex||!ex.has(t.id)).map(t=>t.id));const out=[];for(let i=0;i+1<ids.length;i+=2){const m=simMatch(ids[i],ids[i+1],{nat:1});out.push([ids[i],ids[i+1],m.gh,m.ga])}G.int.fr=out}
+// ---- Kalender: was passiert in welcher Länderspielpause / im Sommer
+function ntPhase(){return((G.y%4)+4)%4}
+function ntWindowLabel(w){const ph=ntPhase();const em=G.y+(ph===2?2:1),wm=G.y+(ph===0?2:1);const ed=G.y+'/'+String((G.y+1)%100).padStart(2,'0');
+ if(ph===2)return w==='mar'?'EM '+em+' – Qualifikation (1./2. Spieltag) · Nations League: Viertelfinale und Play-offs':'Nations League '+ed+' – Ligaphase';
+ if(ph===0&&w!=='mar')return 'Nations League '+ed+' – Ligaphase · WM '+wm+' – Qualifikation (Südamerika)';
+ if(ph===0)return 'WM '+wm+' – Qualifikation · Nations League: Viertelfinale und Play-offs';
+ if(ph===3)return w==='mar'?'EM '+em+' – Play-offs':'EM '+em+' – Qualifikation';
+ if(ph===0)return 'WM '+wm+' – Qualifikation';return w==='mar'?'WM '+wm+' – Play-offs':'WM '+wm+' – Qualifikation'}
+function ntWindow(w){ntSelectAll();const ph=ntPhase();const called=ntCalled();natBonus(called);
+ const nlW={sep:[1,2],oct:[3,4],nov:[5,6]}[w];
+ if((ph===2||ph===0)&&nlW){if(!G.int.comp.nl||G.int.comp.nl.y!==G.y)nlCreate(G.y);nlW.forEach(nlMd);if(w==='nov')nlFinishGroups();ntFriendlies(new Set(ntConf('UEFA').map(t=>t.id)))}
+ if((ph===2||ph===0)&&w==='mar')nlMarch();
+ if(ph===2){if(w==='mar')[1,2].forEach(ntEMQmd)}
+ else if(ph===3){if(w==='sep')[5,6].forEach(ntEMQmd);else if(w==='oct')[7,8].forEach(ntEMQmd);else if(w==='nov'){[9,10].forEach(ntEMQmd);ntEMQfinish()}else ntEMPO()}
+ else if(ph===0){const m={sep:[0,1],oct:[2,3],nov:[4,5],mar:[6,7]}[w];m.forEach(ntWMQslot)}
+ else{if(w==='sep')[10,11].forEach(ntWMQslot);else if(w==='oct')[12,13].forEach(ntWMQslot);else if(w==='nov'){[14,15].forEach(ntWMQslot);ntWMQfinish()}else ntWMPO()}
+ G.int.last={lbl:ntWindowLabel(w),called:called.map(p=>p.id)};
+ return G.int.last;
+}
+// Sommer (Vorbereitungswoche wk 0..5): Juni-Spieltage bzw. EM/WM-Endrunde
+function ntSummerSetup(){const ph=ntPhase();G.int.summer=null;
+ if(ph===2&&G.y>2026){const y=G.y;const c=G.int.comp.wmq;if(c&&c.q){ntSelectAll();G.int.comp.wm=ntTournament('WM',y,c.q.slice(0,48),WM_HOSTS[y]||[]);G.int.summer={k:'wm',plan:[[0,1],[2,3],[4],[5],[6],[7,8]]}}}
+ if(ph===0){const y=G.y;const c=G.int.comp.emq;if(c&&c.q){ntSelectAll();G.int.comp.em=ntTournament('EM',y,c.q.slice(0,24),EM_HOSTS[y]||[]);G.int.summer={k:'em',plan:[[0,1],[2],[3],[4],[5],[6]]}}}
+ if(ph===3)G.int.summer={k:'emq',plan:[[3,4],['nl:sf'],['nl:f']]};
+ if(ph===1)G.int.summer={k:'wmq',plan:[[8,9],['nl:sf'],['nl:f']]};
+ // neue Qualifikationen anlegen
+ if(ph===2)ntCreateEMQ(G.y+2);if(ph===0)ntCreateWMQ(G.y+2);
+}
+function ntSummerWeek(wk){const s=G.int.summer;if(!s||!s.plan[wk])return null;ntSelectAll();const called=ntCalled();natBonus(called);
+ for(const e of s.plan[wk]){if(typeof e==='string'){nlFinals(e.split(':')[1]);continue}if(s.k==='emq')ntEMQmd(e);else if(s.k==='wmq')ntWMQslot(e);else{const T=G.int.comp[s.k];if(s.k==='wm'){if(e<3)ntTournEvent(T,e);else if(e===8){if(T.p3&&T.p3.w==null){const r=ntTie(T.p3.a,T.p3.b,{neutral:true});T.p3.s=r.s;T.p3.w=r.w}ntTournEvent(T,8)}else ntTournEvent(T,e)}else ntTournEvent(T,e)}}
+ const nlE=s.plan[wk].find(e=>typeof e==='string');const lbl=nlE?(G.int.comp.nl?G.int.comp.nl.t:'Nations League')+(nlE==='nl:sf'?' – Halbfinale':' – Finale und Spiel um Platz 3'):s.k==='emq'?'EM-Qualifikation (Juni)':s.k==='wmq'?'WM-Qualifikation (Juni)':G.int.comp[s.k].t;
+ G.int.last={lbl,called:called.map(p=>p.id)};return G.int.last}
+function ntSeasonEnd(){for(const id in G.NP){const p=G.NP[id];p.a++;if(p.a>=31)p.s-=ri(0,2);if(p.a>=35)delete G.NP[id]}}
+
+if(typeof module!=='undefined')module.exports={};
+
+
+// ---------- Stadion: Tribünen, Preise, Flutlicht ----------
+// [Schlüssel, Name, Preisfaktor zum Ligaschnitt, Baukosten pro Platz, überdacht]
+const nfE=n=>Math.round(n).toLocaleString('de-DE');
+const STD_CAT=[['steh_o','Stehplätze, unüberdacht',.6,500,0],['steh_d','Stehplätze, überdacht',.75,800,1],['sitz_o','Sitzplätze, unüberdacht',.9,900,0],['sitz_d','Sitzplätze, überdacht',1.15,1300,1],['loge','Logenplätze (überdacht)',5,6000,1]];
+const STD_ROOF={steh_o:'steh_d',sitz_o:'sitz_d'};
+const FL_LVL=[{lux:0,c:0,w:0},{lux:400,c:200000,w:4},{lux:800,c:500000,w:5},{lux:1200,c:1100000,w:6},{lux:1600,c:2400000,w:7},{lux:2000,c:5000000,w:8}];
+const flNeed=()=>{const t=UL().t;return t===1?3:t===2?2:1};
+const FL_EURO=4;
+const flL=()=>G.std&&G.std.cl===G.uc?G.std.fl:2;
+function stdInit(){
+ const cl=UC(),t=UL().t,c=cl.c;const cap=cl.cap;
+ let sh;
+ if(['ENG','ESP','FRA','USA','KSA','ITA'].includes(c))sh=t===1?{steh_o:0,steh_d:0,sitz_o:.12,sitz_d:.85,loge:.03}:{steh_o:0,steh_d:.05,sitz_o:.4,sitz_d:.53,loge:.02};
+ else if(['BRA','ARG'].includes(c))sh=t===1?{steh_o:.15,steh_d:.05,sitz_o:.45,sitz_d:.33,loge:.02}:{steh_o:.35,steh_d:0,sitz_o:.45,sitz_d:.19,loge:.01};
+ else sh=t===1?{steh_o:.03,steh_d:.25,sitz_o:.08,sitz_d:.62,loge:.02}:t===2?{steh_o:.12,steh_d:.2,sitz_o:.2,sitz_d:.47,loge:.01}:{steh_o:.3,steh_d:.15,sitz_o:.25,sitz_d:.3,loge:0};
+ const cap0={};let sum=0;for(const[k]of STD_CAT){cap0[k]=k==='loge'?Math.round(cap*sh[k]/10)*10:Math.round(cap*sh[k]/50)*50;sum+=cap0[k]}
+ cap0.sitz_d+=cap-sum;
+ const pr={};const L=UL();for(const[k,,m]of STD_CAT)pr[k]=Math.max(3,Math.round(L.pr*m));
+ G.std={cl:G.uc,c:cap0,pr,fl:clamp(flNeed()+(cl.ts>75?1:0),1,5),b:null,fb:null,last:null};
+ if(G.build){G.std.b={k:'sitz_d',s:G.build.s,w:G.build.w};G.build=null}
+ stdSync();
+}
+function std(){if(!G.std||G.std.cl!==G.uc)stdInit();return G.std}
+function stdSync(){const s=G.std,cl=UC();let cap=0,rv=0;for(const[k]of STD_CAT){cap+=s.c[k];rv+=s.c[k]*s.pr[k]}cl.cap=cap;cl.price=cap?Math.max(1,Math.round(rv/cap)):10}
+const stdCold=()=>{const f=G.step/Math.max(1,G.sched.length);return f>.3&&f<.72};
+// Zuschauer je Block. mult: Pokal/Europa-Zuschlag
+function stdGate(opp,mult){
+ const s=std(),cl=UC(),L=UL();const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
+ const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1);const cold=stdCold();
+ const out={by:{},tot:0,rev:0};
+ for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
+  const ref=L.pr*m;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?.5+cl.ts/120:1;
+  const a=Math.round(clamp(D*(cp/cl.cap)*Math.pow(ref/s.pr[k],el)*w*pres,0,cp));out.by[k]=a;out.tot+=a;out.rev+=a*s.pr[k]}
+ return out}
+function stdSeatCost(k){const c=STD_CAT.find(x=>x[0]===k)[3];return Math.round(c*(1+UC().cap/150000))}
+function stdRoofCost(k){return Math.round((k==='steh_o'?450:550)*(1+UC().cap/150000))}
+const stdWeeks=(k,s)=>Math.round(k==='loge'?3+s/60:3+s/700);
+function stdBuild(k,s,roof){const st=std();if(st.b)return 'Es läuft schon ein Tribünenausbau.';
+ if(roof&&st.c[k]<s)s=st.c[k];if(s<=0)return 'Hier gibt es nichts zu überdachen.';
+ const cost=s*(roof?stdRoofCost(k):stdSeatCost(k));if(UC().money<cost)return 'Dafür fehlt das Geld. Vielleicht ein Kredit?';
+ book('Stadionausbau',-cost);st.b={k,s,w:roof?Math.round(2+s/1500):stdWeeks(k,s),roof:!!roof};return ''}
+function flBuild(){const st=std();if(st.fl>=5)return 'Das Flutlicht ist schon voll ausgebaut.';if(st.fb)return 'Am Flutlicht wird schon gebaut.';
+ const n=FL_LVL[st.fl+1];if(UC().money<n.c)return 'Dafür fehlt das Geld. Vielleicht ein Kredit?';book('Stadionausbau',-n.c);st.fb={w:n.w};return ''}
+function stdWeek(homeKind){const st=std(),cl=UC();const nm=k=>STD_CAT.find(x=>x[0]===k)[1];
+ if(st.b){st.b.w--;if(st.b.w<=0){const b=st.b;st.b=null;
+   if(b.roof){const s=Math.min(b.s,st.c[b.k]);st.c[b.k]-=s;st.c[STD_ROOF[b.k]]+=s;cl.fb+=s*.05;news('Überdachung fertig: '+nfE(s)+' '+nm(b.k).split(',')[0]+' sind jetzt überdacht.','stadium')}
+   else{st.c[b.k]+=b.s;cl.fb+=b.s*.6;news('Stadionausbau abgeschlossen: '+nfE(b.s)+' neue '+nm(b.k)+'!','stadium')}
+   stdSync()}}
+ if(st.fb){st.fb.w--;if(st.fb.w<=0){st.fb=null;st.fl++;news('Das neue Flutlicht strahlt mit '+nfE(FL_LVL[st.fl].lux)+' Lux!','stadium')}}
+ book('Stadionunterhalt',-Math.round(cl.cap*1.2+st.c.loge*4));if(st.fl)book('Flutlicht',-Math.round(st.fl*1500));
+ if(homeKind){const need=homeKind==='E'?Math.max(FL_EURO,flNeed()):flNeed();
+  if(st.fl<need){const fine=niceRound((UL().tv*1e6*.01+20000)*(need-st.fl));book('Lizenzauflagen',-fine);G.conf=clamp(G.conf-1,0,100);
+   if(!st.warn||st.warn!==G.y){st.warn=G.y;news('Unser Flutlicht erfüllt die Auflagen nicht ('+nfE(FL_LVL[st.fl].lux)+' statt '+nfE(FL_LVL[need].lux)+' Lux). Bei jedem Heimspiel wird eine Strafe fällig.','board')}}}}
+
+// ---------- Vertragsboni ----------
+const BONI=[['hg','Handgeld','einmalig bei Unterschrift'],['se','Startelfprämie','je Spiel in der Startelf'],['pkt','Punkteprämie','je Punkt, wenn im Spieltagskader'],['tor','Torbonus','je Tor'],['vor','Vorlagenbonus','je Vorlage'],['zn','Zu-null-Bonus','je Spiel ohne Gegentor (Torwart und Abwehr)'],['meist','Meisterschaftsprämie','bei Meistertitel'],['pok','Pokalprämie','bei Pokalsieg'],['int','Prämie internationale Plätze','bei Qualifikation für den Europapokal'],['nat','Nationalspieler-Prämie','einmalig bei der ersten Einberufung']];
+const BON_G={ST:[.38,.14],FL:[.2,.2],OM:[.2,.24],ZM:[.08,.12],DM:[.04,.07],AV:[.03,.09],IV:[.04,.02],TW:[0,0]};
+// Erwartete Werte pro Saison für einen Spieler (für die Bewertung durch den Berater)
+function bonusExp(p){const n=Math.max(20,(UL().fx||[]).length||34)+4;const cl=UC();const xi=p.s>=cl.ts-3?.8:p.s>=cl.ts-8?.5:.2;const g=BON_G[p.p]||[0,0];
+ const o=spOdds();const nt=NTN(p.n);const natP=p.natp?0:nt&&p.s>=nt.rt-6?.4:nt&&p.s>=nt.rt-12?.1:.01;
+ return{se:n*xi,pkt:n*(xi+(1-xi)*.6)*1.4,tor:n*xi*g[0],vor:n*xi*g[1],zn:['TW','IV','AV'].includes(p.p)?n*xi*.3:0,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl,nat:natP}}
+function bonusVal(p,bo,yrs){if(!bo)return 0;const ex=bonusExp(p);let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
+function cleanBo(bo,p){const o={};if(!bo)return o;for(const[k]of BONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v&&!(k==='zn'&&!['TW','IV','AV'].includes(p.p)))o[k]=v}return o}
+function bonusSeason(kind){let tot=0;for(const id of UC().sq){const p=P(id);if(!p||!p.bo||!p.bo[kind])continue;tot+=p.bo[kind];p.bp=(p.bp||0)+p.bo[kind]}if(tot){book('Spielerprämien',-tot);news({meist:'Meisterschaftsprämien',pok:'Pokalprämien',int:'Prämien für den Europapokal'}[kind]+' an die Spieler ausgezahlt: '+fmtM(tot)+'.','board')}}
+function signBonus(p,bo){p.bo=cleanBo(bo,p);delete p.bo.hg;if(bo&&bo.hg>0){book('Handgelder',-Math.round(bo.hg))}}
+// Auszahlung nach einem Pflichtspiel des eigenen Vereins
+function payBonuses(res,isLeague){if(!res||!res.det)return 0;const i=res.h===G.uc?0:1;const d=res.det[i];const gf=i?res.ga:res.gh,ga=i?res.gh:res.ga;
+ const pts=gf>ga?3:gf===ga?1:0;const sq=new Set(d.pl.concat(d.bn));let tot=0;
+ for(const id of sq){const p=P(id);if(!p||p.cl!==G.uc||!p.bo)continue;const b=p.bo;const played=d.pl.includes(id),sub=d.sin.includes(id),start=played&&!sub;
+  let v=0;if(start)v+=b.se||0;if(sub)v+=b.ein||0;if(isLeague)v+=(b.pkt||0)*pts;v+=(b.tor||0)*(d.gl[id]||0)+(b.vor||0)*(d.as[id]||0);if(played&&ga===0)v+=b.zn||0;
+  if(v){tot+=v;p.bp=(p.bp||0)+v}}
+ if(tot)book('Spielerprämien',-tot);return tot}
+
+// ---------- UEFA Nations League ----------
+// Echte Gruppen der Ligaphase 2026/27 (Auslosung 12.02.2026)
+const NL26={A:[['BEL','FRA','TUR','ITA'],['NED','GRE','GER','SRB'],['ESP','CRO','ENG','CZE'],['NOR','POR','DEN','WAL']],
+ B:[['SUI','SCO','SVN','MKD'],['NIR','UKR','GEO','HUN'],['AUT','KOS','IRL','ISR'],['SWE','POL','BIH','ROU']],
+ C:[['FIN','ALB','BLR','SMR'],['ARM','MNE','CYP','LVA'],['SVK','KAZ','FRO','MDA'],['LUX','EST','ISL','BUL']],
+ D:[['MLT','GIB','AND'],['LTU','AZE','LIE']]};
+const NLL=['A','B','C','D'];
+const nlRank=(g,pos)=>g.map((gr,gi)=>{const id=table(gr)[pos];if(id==null)return null;const x=gr.tbl[id];return{id,gi,p:x[6],d:x[4]-x[5],f:x[4]}}).filter(Boolean).sort((a,b)=>b.p-a.p||b.d-a.d||b.f-a.f);
+// Gruppe zu sechs Teams (ab 2028/29): je zwei Teams aus drei Töpfen; Hin- und Rückspiel gegen den Topfpartner, je ein Spiel gegen die vier anderen
+function nl6Group(ids){// ids: [p0a,p0b,p1a,p1b,p2a,p2b]
+ const same=[[0,1],[2,3],[4,5]];const cross=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(Math.floor(i/2)!==Math.floor(j/2))cross.push([i,j]);
+ const ms=[];const used=new Set();
+ function rec(){if(ms.length===4)return true;const rest=cross.filter(e=>!used.has(e+''));// eine perfekte Paarung aus den freien Kanten
+  const pm=[];const cov=new Set();(function f(k){if(pm.length===3)return true;for(const e of rest){if(cov.has(e[0])||cov.has(e[1]))continue;if(pm.length&&rest.indexOf(e)<rest.indexOf(pm[pm.length-1]))continue;pm.push(e);cov.add(e[0]);cov.add(e[1]);if(f())return true;pm.pop();cov.delete(e[0]);cov.delete(e[1])}return false})();
+  if(pm.length<3)return false;pm.forEach(e=>used.add(e+''));ms.push(pm.slice());if(rec())return true;ms.pop();pm.forEach(e=>used.delete(e+''));return false}
+ rec();const home={};const fx=[];
+ const pair=([i,j])=>{const a=ids[i],b=ids[j];const ha=home[a]||0,hb=home[b]||0;const h=ha<=hb?a:b;home[h]=(home[h]||0)+1;return h===a?[a,b]:[b,a]};
+ fx.push(same.map(([i,j])=>{home[ids[i]]=(home[ids[i]]||0)+1;return[ids[i],ids[j]]}));
+ ms.forEach(m=>fx.push(m.map(pair)));fx.push(same.map(([i,j])=>[ids[j],ids[i]]));
+ const g={ids:ids.slice(),fx:[fx[0],...shuffle(fx.slice(1,5)),fx[5]],tbl:{},res:[],r:0};ids.forEach(id=>g.tbl[id]=[0,0,0,0,0,0,0]);return g}
+function nlCreate(year){const n=G.int;const ed=year+'/'+String((year+1)%100).padStart(2,'0');
+ const nl={y:year,ed,t:'Nations League '+ed,old:year===2026,groups:{},md:0,ko:null,po:null,fin:null,win:null,moves:null};
+ if(year===2026){for(const L in NL26)nl.groups[L]=NL26[L].map(g=>ntGroup(g.map(c=>G.ntx[c]),true))}
+ else{const next=n.nlNext||{A:[],B:[],C:[]};
+  for(const L of['A','B','C']){const ids=(next[L]||[]).map(c=>G.ntx[c]).filter(x=>x!=null).sort(byTs);if(!ids.length)continue;
+   const pots=[ids.slice(0,6),ids.slice(6,12),ids.slice(12)].map(shuffle);const gs=[0,1,2].map(gi=>[pots[0][gi*2],pots[0][gi*2+1],pots[1][gi*2],pots[1][gi*2+1],pots[2][gi*2],pots[2][gi*2+1]]);
+   nl.groups[L]=gs.map(g=>nl6Group(g.filter(x=>x!=null)))}}
+ n.comp.nl=nl;news('Die '+nl.t+' beginnt.','info');}
+function nlMd(md){const nl=G.int.comp.nl;if(!nl)return;for(const L in nl.groups)nl.groups[L].forEach(g=>ntPlayRound(g,md-1));nl.md=md}
+function nlPairQF(list){// list: [{id,gi,seed}] 8 Teams; 1–8, 2–7 ... möglichst nicht aus derselben Gruppe
+ const s=list.slice();const ties=[];while(s.length){const a=s.shift();let k=s.length-1;while(k>0&&s[k].gi===a.gi)k--;const b=s.splice(k,1)[0];ties.push({h:b.id,a:a.id,s:null,s2:null,w:null})}return ties}
+function nlFinishGroups(){const nl=G.int.comp.nl;const G_=nl.groups;const code=id=>C(id).code;const mv={A:[],B:[],C:[]};const po=[];
+ const pos=(L,p)=>nlRank(G_[L]||[],p);
+ if(nl.old){
+  const w=pos('A',0),r=pos('A',1),t3=pos('A',2),f4=pos('A',3);
+  nl.ko={qf:nlPairQF(w.concat(r)),done:false};
+  mv.A.push(...w.concat(r).map(x=>x.id),...t3.slice(0,2).map(x=>x.id));
+  const abA=t3.slice(2).concat(f4.slice(0,2)).map(x=>x.id);mv.B.push(...f4.slice(2).map(x=>x.id));
+  const bW=pos('B',0),bR=pos('B',1),b3=pos('B',2),b4=pos('B',3);mv.A.push(...bW.map(x=>x.id));mv.B.push(...b3.map(x=>x.id));
+  bR.forEach((x,i)=>po.push({k:'A/B',h:x.id,a:abA[i],up:'A',dn:'B'}));
+  const cW=pos('C',0),cR=pos('C',1),c3=pos('C',2),c4=pos('C',3);mv.B.push(...cW.map(x=>x.id));mv.C.push(...c3.concat(c4).map(x=>x.id));
+  cR.forEach((x,i)=>po.push({k:'B/C',h:x.id,a:b4[i].id,up:'B',dn:'C'}));
+  (G_.D||[]).forEach(g=>mv.C.push(...g.ids));
+ }else{
+  const w=pos('A',0),r=pos('A',1),t3=pos('A',2);const seeds=w.concat(r).concat(t3.slice(0,2));nl.ko={qf:nlPairQF(seeds),done:false};
+  const keep=L=>[2,3].flatMap(p=>pos(L,p)).map(x=>x.id);
+  mv.A.push(...w.concat(r).map(x=>x.id),...keep('A'));
+  const a5=pos('A',4),a6=pos('A',5);mv.B.push(...a6.map(x=>x.id));
+  const bW=pos('B',0),bR=pos('B',1),b5=pos('B',4),b6=pos('B',5);mv.A.push(...bW.map(x=>x.id));mv.B.push(...keep('B'));mv.C.push(...b6.map(x=>x.id));
+  bR.forEach((x,i)=>a5[i]&&po.push({k:'A/B',h:x.id,a:a5[i].id,up:'A',dn:'B'}));
+  const cW=pos('C',0),cR=pos('C',1);mv.B.push(...cW.map(x=>x.id));mv.C.push(...keep('C'),...pos('C',4).concat(pos('C',5),pos('C',6)).map(x=>x.id));
+  cR.forEach((x,i)=>b5[i]&&po.push({k:'B/C',h:x.id,a:b5[i].id,up:'B',dn:'C'}));
+ }
+ nl.po=po.map(p=>Object.assign(p,{s:null,s2:null,w:null}));nl.moves=mv;
+ news(nl.t+': Ligaphase beendet. Viertelfinale und Auf-/Abstiegs-Play-offs folgen im März.','info');}
+function nlMarch(){const nl=G.int.comp.nl;if(!nl||!nl.ko)return;
+ nl.ko.qf.forEach(t=>{const r=ntTwoLeg(t.h,t.a);t.s=r.s;t.s2=r.s2;t.w=r.w});
+ const mv=nl.moves;nl.po.forEach(p=>{const r=ntTwoLeg(p.h,p.a);p.s=r.s;p.s2=r.s2;p.w=r.w;const l=r.w===p.h?p.a:p.h;mv[p.up].push(r.w);mv[p.dn].push(l)});
+ G.int.nlNext={A:mv.A.map(id=>C(id).code),B:mv.B.map(id=>C(id).code),C:mv.C.map(id=>C(id).code)};
+ const w=shuffle(nl.ko.qf.map(t=>t.w));nl.fin={sf:[{a:w[0],b:w[1],s:null,w:null},{a:w[2],b:w[3],s:null,w:null}],p3:null,f:null};
+ news(nl.t+': Das Final Four steht – '+w.map(id=>C(id).name).join(', ')+'.','info');}
+function nlFinals(e){const nl=G.int.comp.nl;if(!nl||!nl.fin)return;const F=nl.fin;
+ if(e==='sf'){F.sf.forEach(t=>{const r=ntTie(t.a,t.b,{neutral:true});t.s=r.s;t.w=r.w});const l=F.sf.map(t=>t.w===t.a?t.b:t.a);F.p3={a:l[0],b:l[1],s:null,w:null};F.f={a:F.sf[0].w,b:F.sf[1].w,s:null,w:null}}
+ else if(F.f&&F.f.w==null){const r3=ntTie(F.p3.a,F.p3.b,{neutral:true});F.p3.s=r3.s;F.p3.w=r3.w;const r=ntTie(F.f.a,F.f.b,{neutral:true});F.f.s=r.s;F.f.w=r.w;nl.win=r.w;
+  const fl=r.w===F.f.a?F.f.b:F.f.a;const sc=r.w===F.f.a?r.s[0]+':'+r.s[1]:r.s[1]+':'+r.s[0];G.int.hist.unshift({t:'Nations League '+nl.ed,w:r.w,f:fl,s:sc+(r.s[2]?' i.E.':'')});
+  news(C(r.w).name+' gewinnt die '+nl.t+'!','info')}}
+
+// ---------- Kalender: Termine, Trainingslager, Testspiele, Aktivitäten ----------
+const CAMP_T={kond:['Kondition','Volle Fitness, die Spieler halten ihr Niveau länger und bauen weniger ab.'],tech:['Technik','Deutlich schnellere Entwicklung, besonders bei jungen Spielern.'],fit:['Fitness','Volle Fitness, Verletzungen heilen schneller, bessere Form.'],takt:['Taktik','+3 % Teamstärke in den nächsten drei Pflichtspielen.'],erh:['Erholung','Viel Moral und Erholung, kaum Trainingsfortschritt.']};
+// [Schlüssel, Ort, Kosten pro Spieler und Woche, Wirkung Sommer, Wirkung Winter]
+const CAMP_L=[['home','Heimisches Trainingsgelände',1200,.9,.75],['alp','Alpen (Tirol)',3500,1.15,.85],['tur','Türkei (Belek)',3000,1.05,1.1],['esp','Spanien (Marbella)',5500,1.1,1.2],['uae','Vereinigte Arabische Emirate (Dubai)',8500,1.0,1.3]];
+const ACTS=[['kh','Besuch im Kinderkrankenhaus',3000,'Fans +3, Moral +3'],['auto','Autogrammstunde im Fanshop',1500,'Fans +2, Extra-Umsatz im Fanshop'],['schule','Schulbesuch mit Kindertraining',1500,'Fans +2, Moral +2'],['fan','Fan-Stammtisch mit Mannschaft',2000,'Fans +3'],['odt','Tag der offenen Tür im Stadion',10000,'Fans +4, Extra-Umsatz im Fanshop'],['medien','Medientag mit Interviews',2000,'Vorstand +2, Fans +1'],['social','Social-Media-Kampagne',8000,'Fans +2, Extra-Sponsorengeld'],['amateur','Besuch bei einem Amateurverein',1000,'Fans +2, Ruf +1'],['spons','Sponsorenabend',12000,'Extra-Sponsorengeld, Moral −2'],['team','Teamabend mit Grillfeier',8000,'Moral +6'],['ausflug','Mannschaftsausflug',25000,'Moral +8, Form +1'],['benefiz','Benefizspiel',5000,'Fans +5, Fitness −8 (nicht direkt vor oder nach Pflichtspielen)'],['xmas','Weihnachtsfeier',15000,'Moral +8 (nur im Dezember)']];
+const CAL_MAX=40;
+// ===== Kalender: taggenaue Termine =====
+// Jeder Spielplanschritt hat ein echtes Datum (Liga meist Samstag, Pokal Dienstag/Mittwoch, Europapokal Di–Do, Länderspielpausen Donnerstag, Vorbereitung ab Montag).
+// Ein Schritt umfasst die Tage von seinem Datum bis zum Tag vor dem nächsten Schritt; Termine an diesen Tagen werden mit ihm abgearbeitet.
+const addD=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);d.setHours(0,0,0,0);return d.getTime()};
+const day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const wday=t=>(new Date(t).getDay()+6)%7; // Mo=0 … So=6
+const dDiff=(a,b)=>Math.round((day0(a)-day0(b))/864e5);
+const WD=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+function calInit(){if(!G.cal||G.cal.y!==G.y)G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};
+ if(!G.cal.ev){G.cal.ev=[];G.cal.n=G.cal.n||0}
+ if(G.cal.dv!==5||!G.cal.dates||G.cal.dn!==G.sched.length)calDates();
+ if(G.cal.b&&Object.keys(G.cal.b).length)calMigrate()}
+const calB=i=>{calInit();return G.cal.b[i]||(G.cal.b[i]={})};
+function stepDate(i){if(!G.sched[i])return null;calInit();return new Date(G.cal.dates[i])}
+const stepT=i=>{calInit();return G.cal.dates[Math.max(0,Math.min(i,G.sched.length-1))]};
+const stepEnd=i=>{calInit();return i+1<G.sched.length?G.cal.dates[i+1]:addD(G.cal.dates[i],7)};
+function stepOfDay(t){calInit();t=day0(t);const D=G.cal.dates;if(t<D[0]||t>=stepEnd(D.length-1))return -1;let i=0;while(i+1<D.length&&D[i+1]<=t)i++;return i}
+function calDates(){if(!G.cal)G.cal={y:G.y,b:{},ev:[],n:0,auto:true};const y=G.y,S=G.sched,N=S.length;const out=new Array(N);
+ const mon=t=>addD(t,-wday(t));const isP=i=>S[i]&&(S[i].k==='V'||S[i].k==='W');const VD=mon(new Date(y,6,1).getTime()),WD0=mon(new Date(y,11,15).getTime());
+ const NW={sep:new Date(y,8,24),oct:new Date(y,9,8),nov:new Date(y,10,12),mar:new Date(y+1,2,25)};
+ // Spiele eines Abschnitts auf Wochenend- und Mittwochstermine verteilen (bei Bedarf drei Termine pro Woche)
+ function place(st,t0,t1){const nW=Math.max(1,dDiff(t1,t0)/7);const nN=st.filter(k=>S[k].k==='N').length;const R=nW-nN;const M=st.length-nN;
+  const extra=Math.max(0,M-2*R);const tri=new Set();for(let e=0;e<extra;e++)tri.add(Math.floor((e+.5)*nW/Math.max(1,extra)));
+  const slots=[];for(let w=0;w<nW+20;w++){const m=addD(t0,7*w);if(tri.has(w))slots.push({w,ty:'mid',t:addD(m,1)},{w,ty:'mid',t:addD(m,3)},{w,ty:'we',t:addD(m,6)});else slots.push({w,ty:'mid',t:addD(m,2)},{w,ty:'we',t:addD(m,5)})}
+  const lim=slots.findIndex(s=>s.w>=nW);let p=0;
+  st.forEach((k,n)=>{const s=S[k];const needAfter=st.slice(n+1).reduce((x,q)=>x+(S[q].k==='N'?2:1),0);const tg=t0+(t1-t0)*n/st.length-2*864e5;const ok=c=>lim-1-c>=needAfter;
+   if(s.k==='N'){let q=p;while(q<slots.length&&slots[q].w===(p>0?slots[p-1].w:-1))q++;let q2=q;while(q2<lim&&!(slots[q2].t>=tg-864e5&&ok(slots.findIndex(x=>x.w>slots[q2].w)-1)))q2++;if(q2<lim&&slots[q2].w<nW)q=q2;const w=slots[q].w;out[k]=addD(t0,7*w+3);p=slots.findIndex(x=>x.w>w);return}
+   const pref=s.k==='L'?'we':'mid';let q=-1;
+   for(let c=p;c<lim&&q<0;c++)if(slots[c].ty===pref&&slots[c].t>=tg&&ok(c))q=c;
+   for(let c=p;c<lim&&q<0;c++)if(slots[c].ty===pref&&ok(c))q=c;
+   if(q<0)q=p;const sl=slots[q];let t=sl.t;if(sl.ty==='mid'&&s.k==='E'&&wday(t)===2)t=addD(t,-1);out[k]=t;p=q+1})}
+ let i=0,cur=VD;
+ while(i<N){if(isP(i)){const k=S[i].k;let t=k==='V'?VD:WD0;if(t<cur)t=cur;while(i<N&&S[i].k===k){out[i]=t;t=addD(t,7);i++}cur=t;continue}
+  let j=i;while(j<N&&!isP(j))j++;let end;if(j<N)end=S[j].k==='V'?VD:WD0;else{const sat=new Date(y+1,4,25).getTime();end=addD(mon(addD(sat,-((wday(sat)+2)%7))),7)}
+  if(end<=cur)end=addD(cur,7);
+  // Länderspielpausen zu den echten Terminen, wenn es der Spielplan erlaubt
+  const st=[];for(let k=i;k<j;k++)st.push(k);const runs=[];let a=cur,run=[],good=true;
+  for(const k of st){if(S[k].k==='N'&&NW[S[k].w]){const m=mon(NW[S[k].w].getTime());if(m<=a&&run.length||m<a||m>=end){good=false;break}runs.push([run,a,m]);out[k]=addD(m,3);a=addD(m,7);run=[]}else run.push(k)}
+  if(good){runs.push([run,a,end]);if(runs.some(([r,x,z])=>r.length>3*Math.max(0,dDiff(z,x)/7)||(r.length&&z<=x)))good=false}
+  if(good)for(const[r,x,z]of runs){if(r.length)place(r,x,z)}else place(st,cur,end);
+  cur=end;i=j}
+ for(let k=0;k<N;k++)if(out[k]==null)out[k]=k?addD(out[k-1],7):VD;
+ G.cal.dates=out;G.cal.dn=N;G.cal.dv=5}
+// hat der eigene Verein an diesem Schritt ein Pflichtspiel?
+function stepGame(i){const st=G.sched[i];if(!st)return false;if(st.k==='L')return true;
+ if(st.k==='P'){if(!G.cup)return false;if(st.r<G.cup.r){const rd=G.cup.rounds[st.r];return !!(rd&&rd.out.some(x=>x[0]===G.uc||x[1]===G.uc))}return G.cup.alive.includes(G.uc)}
+ if(st.k==='E')return !!euUserComp();return false}
+const gameDays=()=>{calInit();const o=[];for(let i=0;i<G.sched.length;i++)if(stepGame(i))o.push(G.cal.dates[i]);return o};
+const isPrepDay=t=>{const i=stepOfDay(t);return i>=0&&(G.sched[i].k==='V'||G.sched[i].k==='W')};
+const calOn=t=>{calInit();t=day0(t);return G.cal.ev.filter(e=>e.t==='camp'?t>=e.d&&t<addD(e.d,e.days):e.d===t)};
+const campOn=t=>calOn(t).find(e=>e.t==='camp');
+function calDayCheck(t){calInit();t=day0(t);if(stepOfDay(t)<0)return 'Dieser Tag liegt außerhalb der Saison.';if(t<G.cal.dates[Math.min(G.step,G.sched.length-1)]||G.step>=G.sched.length)return 'Dieser Tag ist schon vorbei.';return ''}
+const nearGame=(t,r)=>gameDays().some(g=>Math.abs(dDiff(t,g))<=r);
+function calCanFr(t){const e=calDayCheck(t);if(e)return e;if(nearGame(t,0))return 'An diesem Tag ist ein Pflichtspiel.';if(nearGame(t,1))return 'Zu nah an einem Pflichtspiel (mindestens ein freier Tag dazwischen).';
+ if(campOn(t))return 'Die Mannschaft ist im Trainingslager – dort ist ein Testspiel inbegriffen.';if(G.cal.ev.some(e=>e.t==='fr'&&Math.abs(dDiff(e.d,t))<=1))return 'Direkt daneben ist schon ein Testspiel.';return ''}
+function calCanAct(t,k){const e=calDayCheck(t);if(e)return e;if(nearGame(t,0))return 'An diesem Tag ist ein Pflichtspiel.';if(campOn(t))return 'Die Mannschaft ist im Trainingslager.';if(calOn(t).some(e=>e.t==='act'))return 'An diesem Tag ist schon ein Termin.';
+ if(k==='benefiz'){if(nearGame(t,1))return 'Ein Benefizspiel braucht einen freien Tag vor und nach Pflichtspielen.';if(calOn(t).some(e=>e.t==='fr'))return 'An diesem Tag ist schon ein Testspiel.'}
+ if(k==='xmas'&&new Date(t).getMonth()!==11)return 'Die Weihnachtsfeier gibt es nur im Dezember.';return ''}
+function calCanCamp(t,days){const e=calDayCheck(t);if(e)return e;t=day0(t);if(!isPrepDay(t))return 'Trainingslager gibt es nur in der Vorbereitung.';const blk=G.sched[stepOfDay(t)].k;
+ for(let k=0;k<days;k++){const d=addD(t,k);if(!isPrepDay(d)||G.sched[stepOfDay(d)].k!==blk)return 'So viele Tage hat die Vorbereitung ab hier nicht mehr.';if(nearGame(d,0))return 'In diesem Zeitraum liegt ein Pflichtspiel.';if(calOn(d).some(x=>x.t!=='camp'))return 'In diesem Zeitraum sind schon andere Termine eingetragen.'}
+ if(G.cal.ev.some(x=>x.t==='camp'&&isPrepDay(x.d)&&G.sched[stepOfDay(x.d)].k===blk))return 'In dieser Vorbereitung ist schon ein Trainingslager gebucht.';return ''}
+function campCost(loc,n,weeks){const L=CAMP_L.find(x=>x[0]===loc)||CAMP_L[0];return Math.round(L[2]*n*weeks*(1+Math.max(0,UC().ts-60)/60)*(1-.15*stf('tm')))}
+const calAdd=o=>{o.id=++G.cal.n;G.cal.ev.push(o);G.cal.ev.sort((a,b)=>a.d-b.d);return o};
+function calBookCamp(t,type,loc,days,ids,yids){calInit();t=day0(t);const e=calCanCamp(t,days);if(e)return e;
+ const n=ids.length+yids.length;if(!n)return 'Wähle mindestens einen Spieler aus.';if(n>CAL_MAX)return 'Höchstens '+CAL_MAX+' Spieler dürfen mit.';
+ if(yids.some(id=>!G.Y[id]||G.Y[id].a<16))return 'Aus der Jugend dürfen nur Spieler ab 16 Jahren mit.';
+ const cost=campCost(loc,n,days/7);if(UC().money<cost)return 'Dafür reicht das Geld nicht ('+fmtM(cost)+').';
+ book('Trainingslager',-cost);calAdd({t:'camp',d:t,days,type,loc,ids:ids.slice(),yids:yids.slice(),cost});
+ news('Trainingslager gebucht: '+CAMP_T[type][0]+' in '+CAMP_L.find(x=>x[0]===loc)[1]+', '+fmtDay(t)+' bis '+fmtDay(addD(t,days-1))+', '+n+' Spieler.','info');return ''}
+const fmtDay=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+function friendlyTerms(opp,home=true){const cl=UC(),o=C(opp);const att=clamp(.6+(o.ts-cl.ts)/30,.4,2.2);const g=(a,b)=>a.ts>b.ts+8?niceRound((a.ts-b.ts-8)*25000*Math.pow(1.1,Math.max(0,a.ts-70)/3)):0;
+ if(home){const inc=niceRound((15000+cl.fb*1.2)*att);return{inc,gage:g(o,cl),net:inc-g(o,cl)}}
+ const fee=niceRound(Math.min(g(cl,o),(o.fb||3000)*4)+5000+cl.ts*120);const trav=niceRound(6000+(o.c!==cl.c?14000:0));return{inc:fee,gage:trav,net:fee-trav}}
+function friendlySuggest(){const cl=UC();calInit();const all=G.C.filter(c=>c.id!==G.uc&&!c.guest&&!c.nat);const busy=new Set(G.cal.ev.filter(e=>e.t==='fr').map(e=>e.opp));const ok=all.filter(c=>!busy.has(c.id));
+ const big=shuffle(ok.filter(c=>c.ts>cl.ts+6).sort((a,b)=>a.ts-b.ts).slice(0,12))[0];const sim=shuffle(ok.filter(c=>Math.abs(c.ts-cl.ts)<5)).slice(0,2);const small=shuffle(ok.filter(c=>c.c===cl.c&&c.ts<cl.ts-6))[0]||shuffle(ok.filter(c=>c.ts<cl.ts-6))[0];
+ return[big,...sim,small].filter(Boolean).map(c=>c.id)}
+function calBookFriendly(t,opp,home=true){calInit();t=day0(t);const e=calCanFr(t);if(e)return e;
+ const o=C(opp);if(!o||o.id===G.uc)return 'Ungültiger Gegner.';if(o.ts>UC().ts+15&&R()<.5)return o.name+' hat an diesem Tag keine Zeit.';
+ calAdd({t:'fr',d:t,opp,home,...friendlyTerms(opp,home)});return ''}
+function calBookAct(t,k){calInit();t=day0(t);const a=ACTS.find(x=>x[0]===k);if(!a)return 'Unbekannt.';const e=calCanAct(t,k);if(e)return e;calAdd({t:'act',d:t,k});return ''}
+function calCancel(id){calInit();const e=G.cal.ev.find(x=>x.id===id);if(!e)return '';if(e.t==='camp'){if(e.d<stepT(G.step))return 'Das Trainingslager läuft schon.';book('Trainingslager',Math.round(e.cost*.5))}else if(e.d<stepT(G.step))return 'Dieser Termin ist schon vorbei.';
+ G.cal.ev=G.cal.ev.filter(x=>x.id!==id);return e.t==='camp'?'Storniert. Die Hälfte der Kosten wird erstattet.':'Storniert.'}
+// freier Tag in einem Schritt (für Mitarbeiter-Aufgaben)
+function calFreeDay(i,kind){calInit();const a=G.cal.dates[i],b=stepEnd(i);const pref=kind==='fr'?[5,2,6,3]:[2,3,1,4,0,5,6];const days=[];for(let t=a;t<b;t=addD(t,1))days.push(t);
+ days.sort((x,y)=>pref.indexOf(wday(x))-pref.indexOf(wday(y)));for(const t of days)if(!(kind==='fr'?calCanFr(t):calCanAct(t,'')))return t;return null}
+// alte, wochenweise Buchungen übernehmen
+function calMigrate(){const D=G.cal.dates;for(const[k,b]of Object.entries(G.cal.b)){const i=+k;if(!D[i])continue;
+  if(b.camp&&b.camp.wk===0)G.cal.ev.push({id:++G.cal.n,t:'camp',d:D[i],days:b.camp.weeks*7,type:b.camp.type,loc:b.camp.loc,ids:b.camp.ids,yids:b.camp.yids,cost:b.camp.cost});
+  if(b.fr)G.cal.ev.push({id:++G.cal.n,t:'fr',d:addD(D[i],Math.min(5,dDiff(stepEnd(i),D[i])-1)),...b.fr});
+  if(b.act)G.cal.ev.push({id:++G.cal.n,t:'act',d:addD(D[i],Math.min(2,dDiff(stepEnd(i),D[i])-1)),k:b.act})}
+ G.cal.b={};G.cal.ev.sort((a,b)=>a.d-b.d)}
+// Termine des aktuellen Schritts abarbeiten (in finishStep)
+function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.dates[G.step],z=stepEnd(G.step);const sq=cl.sq.map(P);
+ for(const e of G.cal.ev.filter(e=>e.t==='act'&&e.d>=a&&e.d<z)){const ac=ACTS.find(x=>x[0]===e.k);book('Aktivitäten',-ac[2]);const mo=d=>sq.forEach(p=>p.mo=clamp(p.mo+d,0,100));
+  ({kh:()=>{G.fan=clamp(G.fan+3,0,100);mo(3)},auto:()=>{G.fan=clamp(G.fan+2,0,100);book('Fanshop',niceRound(cl.fb*(.6+facL('shop','shop')*.25)))},schule:()=>{G.fan=clamp(G.fan+2,0,100);mo(2)},
+   spons:()=>{book('Sponsor-Events',niceRound(spBase()*.03));mo(-2)},fan:()=>{G.fan=clamp(G.fan+3,0,100)},odt:()=>{G.fan=clamp(G.fan+4,0,100);book('Fanshop',niceRound(cl.fb*(.4+facL('shop','shop')*.2)))},medien:()=>{G.conf=clamp(G.conf+2,0,100);G.fan=clamp(G.fan+1,0,100)},social:()=>{G.fan=clamp(G.fan+2,0,100);book('Sponsor-Events',niceRound(spBase()*.01))},amateur:()=>{G.fan=clamp(G.fan+2,0,100);G.mrep=clamp((G.mrep||30)+1,0,100)},team:()=>mo(6),ausflug:()=>{mo(8);sq.forEach(p=>p.fo=clamp(p.fo+1,-10,10))},benefiz:()=>{G.fan=clamp(G.fan+5,0,100);sq.forEach(p=>p.fi=clamp(p.fi-8,20,100))},xmas:()=>mo(8)})[e.k]();
+  out.push(ac[1]);news('Termin am '+fmtDay(e.d)+': '+ac[1]+'.','info')}
+ for(const c of G.cal.ev.filter(e=>e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)){const s0=Math.max(c.d,a),s1=Math.min(addD(c.d,c.days),z);const ov=dDiff(s1,s0);if(ov<=0)continue;
+  const L=CAMP_L.find(x=>x[0]===c.loc);const m=G.sched[stepOfDay(c.d)].k==='W'?L[4]:L[3];const gm={kond:1,tech:2,fit:.8,takt:.8,erh:.3}[c.type]*m*ov/7;const first=c.d>=a;const last=addD(c.d,c.days)<=z;
+  const ids=new Set(c.ids);for(const p of sq){if(!ids.has(p.id)){if(first)p.mo=clamp(p.mo-3,0,100);continue}
+   if(p.a<=26&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.012*gm*(.6+R()*.8));
+   if(c.type==='kond'||c.type==='fit'||c.type==='erh')p.fi=100;if(c.type==='fit'||c.type==='erh')p.inj=Math.max(0,p.inj-1);
+   if(c.type==='fit')p.fo=clamp(p.fo+2,-10,10);if(c.type==='kond')p.fo=clamp(p.fo+1,-10,10);p.mo=clamp(p.mo+(c.type==='erh'?12:4)*ov/7,0,100)}
+  for(const id of c.yids){const p=G.Y[id];if(!p)continue;p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.03*gm*(.7+R()*.6));p.mo=clamp((p.mo||70)+6,0,100)}
+  if(c.type==='takt'&&last){G.tkn=3;G.tkv=.03*m}
+  out.push('Trainingslager ('+CAMP_T[c.type][0]+', '+L[1]+', '+ov+' '+(ov>1?'Tage':'Tag')+')');
+  const mid=addD(c.d,Math.floor(c.days/2));if(mid>=a&&mid<z&&!rep.fr){const opp=pick(G.C.filter(o=>o.id!==G.uc&&!o.guest&&o.c!==cl.c&&Math.abs(o.ts-cl.ts)<10));if(opp){const r=simMatch(G.uc,opp.id,{nat:1});rep.fr=[G.uc,opp.id,r.gh,r.ga]}}}
+ for(const f of G.cal.ev.filter(e=>e.t==='fr'&&e.d>=a&&e.d<z)){const hm=f.home!==false;const r=hm?simMatch(G.uc,f.opp,{nat:1}):simMatch(f.opp,G.uc,{nat:1});const res=hm?[G.uc,f.opp,r.gh,r.ga]:[f.opp,G.uc,r.gh,r.ga];
+  if(!rep.fr)rep.fr=res;else news('Testspiel am '+fmtDay(f.d)+': '+C(res[0]).name+' '+res[2]+':'+res[3]+' '+C(res[1]).name+'.','info');f.res=res.slice(2);book('Testspiele',f.inc-f.gage);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name)}
+ rep.cal=out;return out}
+
+
+// ---------- Bilanz je Geschäftsjahr ----------
+function bilClose(){if(G.finY==null||!G.fin||!Object.keys(G.fin).length)return;G.bil=G.bil||[];if(G.bil.some(b=>b.y===G.finY))return;
+ G.bil.unshift({y:G.finY,club:UC().name,fin:Object.assign({},G.fin),open:G.finOpen,close:UC().money,loan:G.loan,wages:wageBill()});if(G.bil.length>30)G.bil.length=30}
+
+// ---------- Nachwuchsmeisterschaften U15 / U17 / U19 ----------
+const YC_GR=[['U15',14,15,-15],['U17',16,17,-8],['U19',18,18,0]];
+function pois(l){let k=0,p=1;const L=Math.exp(-l);do{k++;p*=R()}while(p>L);return k-1}
+const ycAiStr=(cl,off)=>clamp(cl.ts*.62+off+(cl.ts>70?4:2)+gauss()*3,10,80);
+function ycUserStr(gr){const[k,a0,a1,off]=YC_GR.find(x=>x[0]===gr);const cl=UC();
+ const base=cl.ts*.62+off+(facL('yc','pitch')*.8+facL('yc','gym')*.5+facL('yc','hall')*.5)*.6+(G.yl||0)+(typeof stf==='function'?stf('jt')*3:0);
+ const tal=Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1).map(p=>p.s).sort((a,b)=>b-a).slice(0,11);
+ const v=tal.concat(Array(11-tal.length).fill(base));return v.reduce((s,x)=>s+x,0)/11}
+function ycSetup(){const cl=UC();const L=UL();const R0=L.fx.length;const n=clamp(Math.floor(R0/2)+1,6,12);
+ const pool=G.C.filter(c=>c.c===cl.c&&!c.nat&&!c.guest&&c.id!==G.uc&&G.L[c.lg]&&G.L[c.lg].t<=2).sort((a,b)=>b.ts-a.ts);
+ const ids=[G.uc,...pool.slice(0,n-1).map(c=>c.id)];
+ G.ycomp={y:G.y,lg:{},top:{}};
+ for(const[k,,,off]of YC_GR){const g={ids:ids.slice(),fx:roundRobin(ids,true),tbl:{},res:[],r:0,str:{}};ids.forEach(id=>{g.tbl[id]=[0,0,0,0,0,0,0];if(id!==G.uc)g.str[id]=ycAiStr(C(id),off)});G.ycomp.lg[k]=g}}
+function ycPlayRound(k){const g=G.ycomp.lg[k];if(g.r>=g.fx.length)return;const out=[];const us=ycUserStr(k);
+ for(const[h,a]of g.fx[g.r]){const sh=h===G.uc?us:g.str[h],sa=a===G.uc?us:g.str[a];const gh=pois(1.25*Math.exp((sh-sa)/16)+.2),ga=pois(1.25*Math.exp((sa-sh)/16));
+  addRes(g,h,a,gh,ga);out.push([h,a,gh,ga]);if(h===G.uc||a===G.uc)ycScorers(k,h===G.uc?gh:ga)}
+ g.res.push(out);g.r++}
+function ycScorers(k,goals){const[,a0,a1]=YC_GR.find(x=>x[0]===k);const tal=Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1);
+ const W={ST:5,FL:3.5,OM:3,ZM:1.5,DM:.7,AV:.5,IV:.5,TW:0};
+ tal.sort((a,b)=>b.s-a.s).slice(0,11).forEach(p=>{p.yst=p.yst||[0,0,G.y];if(p.yst[2]!==G.y)p.yst=[0,0,G.y];p.yst[0]++;if(p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.003)});
+ for(let i=0;i<goals;i++){const ws=tal.map(p=>(W[p.p]||1)*Math.max(.2,p.s/40));const tot=ws.reduce((s,x)=>s+x,0);if(!tot||R()<.35)continue;let r=R()*tot,j=0;while(r>ws[j]){r-=ws[j];j++}const p=tal[j];p.yst[1]++;G.ycomp.top[p.id]=(G.ycomp.top[p.id]||0)+1}}
+function ycWeek(st){if(st.k!=='L')return;if(!G.ycomp||G.ycomp.y!==G.y||G.ycomp.lg.U15.ids[0]!==G.uc)ycSetup();const R0=UL().fx.length;
+ for(const k in G.ycomp.lg){const g=G.ycomp.lg[k];const target=Math.min(g.fx.length,Math.floor((st.r+1)*g.fx.length/R0));while(g.r<target)ycPlayRound(k)}}
+function ycFinish(){const c=G.ycomp;if(!c||c.done)return;c.done=1;G.ychist=G.ychist||[];
+ for(const k in c.lg){const g=c.lg[k];while(g.r<g.fx.length)ycPlayRound(k);const ch=table(g)[0];const pos=table(g).indexOf(G.uc)+1;
+  G.ychist.unshift({y:c.y,k,ch,pos});if(ch===G.uc){G.fan=clamp(G.fan+2,0,100);G.conf=clamp(G.conf+1,0,100);news('Unsere '+k+' ist Meister!','youth')}else news(k+'-Meisterschaft: Meister '+C(ch).name+', wir wurden '+pos+'.','youth')}
+ if(G.ychist.length>45)G.ychist.length=45}
+
+// ---------- Mitarbeiter (Staff) ----------
+// [Schlüssel, Bezeichnung, Bereich, Wirkung, Grundgehalt/Jahr]
+const STAFF=[
+ ['sd','Sportdirektor','Sportliche Leitung','Bessere Transferverhandlungen: niedrigere Ablösen beim Kauf, höhere Angebote beim Verkauf.',400000],
+ ['co','Co-Trainer','Sportliche Leitung','Mehr Trainingsfortschritt für alle Profis.',250000],
+ ['tw','Torwarttrainer','Sportliche Leitung','Torhüter entwickeln sich deutlich schneller.',120000],
+ ['ath','Athletiktrainer','Sportliche Leitung','Die Fitness erholt sich schneller.',120000],
+ ['ana','Spielanalyst','Sportliche Leitung','Bessere Spielvorbereitung: bis zu +2 % Teamstärke.',90000],
+ ['psy','Sportpsychologe','Sportliche Leitung','Höhere und stabilere Moral.',80000],
+ ['arzt','Mannschaftsarzt','Medizin','Weniger Verletzungen im Training.',150000],
+ ['phy','Physiotherapeut','Medizin','Verletzungen heilen schneller.',70000],
+ ['ern','Ernährungsberater','Medizin','Bessere Regeneration.',60000],
+ ['cs','Chefscout','Scouting & Nachwuchs','Findet günstigere Transfers und bessere Jugendtalente.',120000],
+ ['nlz','Nachwuchsleiter','Scouting & Nachwuchs','Mehr und talentiertere Spieler in jedem neuen Jahrgang.',150000],
+ ['jt','Jugendcheftrainer','Scouting & Nachwuchs','Nachwuchs entwickelt sich schneller, stärkere Jugendteams.',70000],
+ ['tm','Teammanager','Organisation','Trainingslager werden günstiger, die Mannschaft ist zufriedener.',70000],
+ ['zw','Zeugwart','Organisation','Kleiner Moralbonus.',35000],
+ ['gk','Greenkeeper','Organisation','Perfekter Rasen: kleiner Heimvorteil.',40000],
+ ['pr','Pressesprecher','Verwaltung','Bessere Stimmung bei Fans und Vorstand.',70000],
+ ['mkt','Marketingleiter','Verwaltung','Bessere Sponsorenangebote, mehr Fanshop-Umsatz.',110000],
+ ['fb','Fanbeauftragter','Verwaltung','Die Fans sind zufriedener, etwas mehr Zuschauer.',45000],
+ ['tix','Ticketing-Leiter','Verwaltung','Mehr Zuschauer bei den Heimspielen.',60000],
+ ['fin','Finanzchef','Verwaltung','Günstigere Kreditzinsen.',120000]];
+const stf=k=>G.staff&&G.staff[k]&&G.staff[k].cl===G.uc?G.staff[k].q/100:0;
+const staffLf=()=>clamp(wageBill()/25e6,.12,3);// Mitarbeitergehälter orientieren sich am Gehaltsniveau des Kaders
+function staffWage(k,q){const r=STAFF.find(x=>x[0]===k);return niceRound(r[4]*(.2+Math.pow(q/100,2)*1.1)*staffLf())}
+function mkStaff(k,q){const cl=UC();const pool=NPS[NATPOOL[cl.c]||'ENG'];q=clamp(Math.round(q),15,99);return{k,n:pick(pool[0])+' '+pick(pool[1]),a:ri(28,63),q,w:staffWage(k,q),c:G.y+ri(1,3),cl:G.uc}}
+function staffInit(){const cl=UC();G.staff={};const lvl=cl.ts;
+ for(const[k]of STAFF){const must=['co','tw','ath','arzt','phy','zw','gk','jt'].includes(k);if(!must&&R()>clamp((lvl-45)/35,.15,1))continue;G.staff[k]=mkStaff(k,lvl*.85+gauss()*9-10)}
+ staffMarket()}
+function staffMarket(){const cl=UC();G.stm={};for(const[k]of STAFF){G.stm[k]=[0,1,2].map(i=>{const q=clamp(cl.ts*.8+gauss()*14+(i-1)*8,20,97);const s=mkStaff(k,q);s.c=0;s.dem=Math.round(s.w*(q>cl.ts+12?1.3:1));return s})}}
+function staffBill(){let s=0;for(const k in G.staff||{}){const x=G.staff[k];if(x&&x.cl===G.uc)s+=x.w}return s}
+function staffHire(k,i,yrs){const c=(G.stm[k]||[])[i];if(!c)return 'Bewerber nicht gefunden.';const old=G.staff[k];
+ if(old&&old.cl===G.uc){const sev=niceRound(Math.max(0,old.c-G.y+1)*old.w*.5);book('Abfindungen',-sev);news(STAFF.find(x=>x[0]===k)[1]+' '+old.n+' wurde freigestellt (Abfindung '+fmtM(sev)+').','board')}
+ G.staff[k]={k,n:c.n,a:c.a,q:c.q,w:c.dem,c:G.y+yrs-1,cl:G.uc};G.stm[k].splice(i,1);G.stm[k].push(Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0}));const nx=G.stm[k][G.stm[k].length-1];nx.dem=nx.w;
+ news('Neuer '+STAFF.find(x=>x[0]===k)[1]+': '+c.n+' (Qualität '+c.q+').','board');return ''}
+function staffFire(k){const o=G.staff[k];if(!o)return;const sev=niceRound(Math.max(0,o.c-G.y+1)*o.w*.5);book('Abfindungen',-sev);delete G.staff[k];news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' wurde entlassen (Abfindung '+fmtM(sev)+').','board')}
+function staffExtend(k,yrs){const o=G.staff[k];if(!o)return;o.w=niceRound(o.w*(1.03+o.q/1000));o.c=Math.max(o.c,G.y)+yrs;news('Vertrag mit '+o.n+' verlängert bis '+o.c+'.','board')}
+function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();
+ for(const k in G.staff){const o=G.staff[k];if(o.c<G.y){news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' hat den Verein verlassen (Vertrag ausgelaufen).','board');delete G.staff[k]}else{o.a++;if(o.a<50&&R()<.5)o.q=Math.min(99,o.q+1)}}
+ staffMarket()}
+
+// ---------- Hauptsponsor: Prämienmodell ----------
+// Felder: fix, win (je Sieg), eq{cl,el,ecl} (Teilnahme Europapokal), u20 (je Einsatz U20-Spieler), me (Meister), po (Pokalsieg), et{cl,el,ecl} (Europapokalsieg)
+const SP_EU=['cl','el','ecl'];const SP_EUN={cl:'Champions League',el:'Europa League',ecl:'Conference League'};
+function spOdds(){const L=UL(),cl=UC();const n=L.ids.length;const ep=(G.goal&&G.goal.ep)||Math.ceil(n/2);const top=L.t===1;const eu=!!EU_ALLOC[cl.c]&&top;
+ const games=(L.fx||[]).length||30;const pw=clamp(.62-(ep-1)/n*.5,.12,.78);
+ const q=!eu?{cl:0,el:0,ecl:0}:ep<=2?{cl:.65,el:.2,ecl:.08}:ep<=5?{cl:.12,el:.3,ecl:.3}:ep<=8?{cl:.02,el:.08,ecl:.2}:{cl:0,el:.02,ecl:.05};
+ const lvl=clamp((cl.ts-70)/20,0,1);const w={cl:q.cl*.05*lvl,el:(q.el+q.cl*.3)*.12*(.4+lvl),ecl:(q.ecl+q.el*.3)*.2*(.5+lvl)};
+ const u20=cl.sq.map(P).filter(p=>p.a<20).length*10+3;
+ return{wins:games*pw+2,me:top?(ep===1?.45:ep<=3?.12:.02):0,po:ep===1?.25:ep<=3?.1:.03,q,w,u20}}
+function spValM(o){const d=spOdds(),c=.75;let v=(o.fix||0)+(o.win||0)*d.wins;
+ if(o.eq)for(const k of SP_EU)v+=(o.eq[k]||0)*d.q[k]*c;if(o.et)for(const k of SP_EU)v+=(o.et[k]||0)*d.w[k]*c;
+ v+=(o.u20||0)*d.u20*c+(o.me||0)*d.me*c+(o.po||0)*d.po*c;return v}
+function mkMainX(n,b){return{n,fix:niceRound(b*.85),win:niceRound(b*.012),eq:{cl:niceRound(b*.25),el:niceRound(b*.12),ecl:niceRound(b*.06)},u20:niceRound(b*.0015),me:niceRound(b*.2),po:niceRound(b*.08),et:{cl:niceRound(b*.5),el:niceRound(b*.2),ecl:niceRound(b*.1)}}}
+function spPay(kind,k){const m=G.sp&&G.sp.main;if(!m||m.y<G.y)return;let v=0,t='';
+ if(kind==='me'){v=m.me||0;t='Meisterprämie'}else if(kind==='po'){v=m.po||0;t='Pokalprämie'}else if(kind==='eq'){v=(m.eq||{})[k]||0;t='Prämie für die '+SP_EUN[k]}else if(kind==='et'){v=(m.et||{})[k]||0;t='Prämie für den Sieg in der '+SP_EUN[k]}
+ if(v>0){book('Sponsor-Prämien',v);news(m.n+' zahlt die '+t+': '+fmtM(v)+'.','board')}}
+function spU20(res){const m=G.sp&&G.sp.main;if(!m||!m.u20||!res||!res.det)return;const d=res.det[res.h===G.uc?0:1];const n=d.pl.filter(id=>P(id)&&P(id).a<20).length;if(n)book('Sponsor-Prämien',n*m.u20)}
+// Verhandlung mit vollständiger Forderung req (gleiche Felder wie das Angebot)
+function negotiateX(kind,i,req,yrs){const list=spList(kind);const o=list[i];if(!o)return{ok:0};
+ const clean=x=>Math.max(0,Math.round(+x||0));const r={fix:clean(req.fix)};
+ if(kind==='m'){r.win=clean(req.win);r.u20=clean(req.u20);r.me=clean(req.me);r.po=clean(req.po);r.eq={};r.et={};for(const k of SP_EU){r.eq[k]=clean(req.eq&&req.eq[k]);r.et[k]=clean(req.et&&req.et[k])}}
+ const val=kind==='m'?spValM:(x=>x.fix);const want=val(r),cur=val(o);const max=o.max*(1+(yrs-o.yrs)*.04);
+ const sign=()=>{Object.assign(o,r);return signSp(kind,i,r.fix,r.win||0,yrs)};
+ if(want<=cur*1.001)return sign();
+ if(want<=max&&R()<.3+(max-want)/max*5)return sign();
+ const mix=f=>{const m=(a,b)=>niceRound(a+(b-a)*f);o.fix=m(o.fix,r.fix);if(kind==='m'){o.win=m(o.win,r.win);o.u20=m(o.u20,r.u20);o.me=m(o.me,r.me);o.po=m(o.po,r.po);for(const k of SP_EU){o.eq[k]=m(o.eq[k],r.eq[k]);o.et[k]=m(o.et[k],r.et[k])}}
+  // nicht über den Höchstwert hinaus
+  let g=0;while(val(o)>max&&g++<20){const s=.95;o.fix=niceRound(o.fix*s);if(kind==='m'){o.win=niceRound(o.win*s);o.u20=niceRound(o.u20*s);o.me=niceRound(o.me*s);o.po=niceRound(o.po*s);for(const k of SP_EU){o.eq[k]=niceRound(o.eq[k]*s);o.et[k]=niceRound(o.et[k]*s)}}}};
+ if(want<=max){o.pat--;mix(.5);o.yrs=yrs;o.msg='„Da kommen wir Ihnen entgegen.“ Neues Angebot siehe oben.'}
+ else if(want<=max*1.3){o.pat--;mix(.35);o.yrs=yrs;o.msg='„Das ist deutlich zu viel. Mehr als das ist kaum drin.“'}
+ else{o.pat-=2;o.msg='„Das ist ja unverschämt!“ Der Sponsor ist verärgert.'}
+ if(o.pat<=0){list.splice(i,1);news(o.n+' hat die Verhandlungen abgebrochen.','board');return{ok:0,gone:1,msg:o.n+' bricht die Verhandlungen ab.'}}
+ return{ok:0,msg:o.msg}}
+
+// ---------- Nationalspieler-Prämie, Versprechen ----------
+function natBonus(called){for(const p of called){if(p.natp)continue;p.natp=1;if(p.bo&&p.bo.nat){book('Spielerprämien',-p.bo.nat);p.bp=(p.bp||0)+p.bo.nat;news(pname(p)+' wird erstmals Nationalspieler – Prämie '+fmtM(p.bo.nat)+' ausgezahlt.','board')}}}
+const PROMS={stamm:['Stammplatz-Garantie','Er soll in mindestens der Hälfte der Ligaspiele spielen. Sonst ist er enttäuscht und will weg.',.9,p=>true],
+ sprung:['Sprungbrett (Ausstiegsklausel)','Kommt ein deutlich größerer Verein, darf er für eine festgelegte Ablöse wechseln.',.88,p=>p.a<=23],
+ karr:['Posten nach der Karriere','Nach dem Karriereende bekommt er eine Stelle im Trainerteam.',.9,p=>p.a>=30],
+ kap:['Kapitänsamt','Er wird Kapitän der Mannschaft. Ein bisheriger Kapitän ist darüber nicht glücklich.',.94,p=>p.a>=25]};
+function applyProm(p,k){if(!k||!PROMS[k])return;p.prom={k,y:G.y};
+ if(k==='sprung')p.ak=niceRound(pval(p)*1.6);
+ if(k==='kap'){if(G.capt&&G.capt!==p.id&&P(G.capt)&&P(G.capt).cl===G.uc){const o=P(G.capt);o.mo=clamp(o.mo-15,0,100);news(pname(o)+' ist enttäuscht, dass er die Kapitänsbinde abgeben muss.','board')}G.capt=p.id}}
+function promSeasonCheck(){const L=UL();const n=Math.max(1,(L.fx||[]).length);
+ for(const id of UC().sq){const p=P(id);if(!p||!p.prom||p.prom.k!=='stamm'||p.prom.y>=G.y)continue;
+  if(p.st[0]<n*.5){p.mo=clamp(p.mo-30,0,100);p.tl=1;news(pname(p)+' fühlt sich betrogen: Ihm wurde ein Stammplatz versprochen ('+p.st[0]+' Einsätze). Er will den Verein verlassen.','board')}}}
+function promRetire(p){if(!p.prom||p.prom.k!=='karr')return;const role=!G.staff.jt?'jt':!G.staff.co?'co':'jt';const s=mkStaff(role,clamp(p.s*.75+gauss()*6,35,85));s.n=pname(p);s.a=p.a;
+ G.staff[role]=Object.assign(s,{c:G.y+2,cl:G.uc});news(pname(p)+' beendet seine Karriere und wird wie versprochen '+STAFF.find(x=>x[0]===role)[1]+'.','board')}
+function promSprung(){for(const id of UC().sq){const p=P(id);if(!p||!p.ak||p.ln)continue;if(R()>.06)continue;
+ const b=pick(G.C.filter(c=>c.id!==G.uc&&!c.nat&&!c.guest&&c.ts>=UC().ts+6&&c.money>=p.ak));if(!b)continue;
+ const fee=p.ak;sellTo(p.id,b.id,fee);p.ak=0;p.prom=null;news(pname(p)+' zieht die Ausstiegsklausel: Wechsel zu '+b.name+' für '+fmtM(fee)+'.','transfer')}}
+
+// ---------- Trainervertrag ----------
+const mcWage=()=>niceRound(staffLf()*250000*(1+((G.mrep||30)-30)/200));
+function mcNew(yrs){G.mc={y:G.y+(yrs||ri(2,3))-1,w:mcWage(),off:null,ask:0}}
+function mcWeek(){if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
+ if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}}
+function mcOffer(){G.mc.off={yrs:G.conf>=75?3:2,w:niceRound(G.mc.w*(1+(G.conf-50)/150))}}
+function mcAsk(){const m=G.mc;if(m.off)return 'Es liegt schon ein Angebot vor.';if(m.ask===G.y)return 'Du hast in dieser Saison schon nachgefragt.';m.ask=G.y;
+ if(G.conf>=55){mcOffer();return 'Der Vorstand ist einverstanden und legt ein Angebot vor.'}return 'Der Vorstand will erst die weitere Entwicklung abwarten.'}
+function mcAccept(){const m=G.mc;if(!m.off)return;m.y=Math.max(m.y,G.y)+m.off.yrs;m.w=m.off.w;m.off=null;news('Du hast deinen Vertrag bis '+seasonLbl(m.y)+' verlängert.','board')}
+
+// ---------- Transferliste der KI-Vereine ----------
+function aiListPlayers(){let n=0;for(const cl of G.C){if(cl.id===G.uc||cl.nat||cl.guest)continue;const sq=cl.sq.map(P).filter(Boolean);
+  sq.forEach(p=>{p.tl=0});
+  const sorted=sq.slice().sort((a,b)=>b.s-a.s);const surplus=sorted.slice(22);
+  for(const p of sq){if(p.tl)continue;let pr=.03;if(surplus.includes(p))pr=.45;if(p.s<cl.ts-10)pr+=.2;if(p.a>=31)pr+=.08;if(p.c<=G.y)pr+=.15;if(R()<pr){p.tl=1;p.tp=niceRound(pval(p)*(.8+R()*.5));n++}}}
+ return n}
+
+// ---------- Vertragsverhandlungen mit Mitarbeitern ----------
+function staffNegTarget(kind,k,i){if(kind==='hire'){const c=(G.stm[k]||[])[i];if(c&&c.pat==null)c.pat=3;return c}const o=G.staff[k];if(o){if(o.edem==null||o.ey!==G.y){o.edem=niceRound(o.w*(1.04+o.q/800));o.epat=3;o.ey=G.y}}return o}
+function staffNeg(kind,k,i,wage,yrs){const o=staffNegTarget(kind,k,i);if(!o)return{ok:0,end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===k)[1];
+ if(kind==='ext'&&o.noExt===G.y)return{ok:0,end:1,msg:o.n+' will in dieser Saison nicht mehr verhandeln.'};
+ const dem=Math.round((kind==='hire'?o.dem:o.edem)*(1+Math.max(0,yrs-2)*.02));const patK=kind==='hire'?'pat':'epat';
+ if(wage>=dem*(.96+R()*.04)){if(kind==='hire'){o.dem=wage;const r=staffHire(k,i,yrs);return{ok:!r,end:1,msg:r||o.n+' unterschreibt als '+role+' für '+fmtM(wage)+' pro Jahr bis '+(G.y+yrs-1)+'.'}}
+  o.w=wage;o.c=Math.max(o.c,G.y)+yrs;o.edem=null;news('Vertrag mit '+o.n+' ('+role+') verlängert bis '+o.c+'.','board');return{ok:1,end:1,msg:o.n+' verlängert bis '+o.c+' für '+fmtM(wage)+' pro Jahr.'}}
+ if(wage>=dem*.82){o[patK]--;if(o[patK]<=0)return staffNegEnd(kind,k,i,o);const nd=niceRound(dem-(dem-wage)*(.25+R()*.25));if(kind==='hire')o.dem=nd;else o.edem=nd;return{ok:0,msg:'„Da müssen Sie noch etwas drauflegen.“ Neue Forderung: '+fmtM(nd)+' pro Jahr.'}}
+ o[patK]-=2;if(o[patK]<=0)return staffNegEnd(kind,k,i,o);return{ok:0,msg:'„Das ist weit unter meinem Wert.“ Forderung bleibt bei '+fmtM(dem)+' pro Jahr.'}}
+function staffNegEnd(kind,k,i,o){if(kind==='hire'){G.stm[k].splice(i,1);const nx=Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0});nx.dem=nx.w;G.stm[k].push(nx);return{ok:0,end:1,msg:o.n+' bricht die Gespräche ab und sagt ab.'}}
+ o.noExt=G.y;return{ok:0,end:1,msg:o.n+' ist verärgert und will in dieser Saison nicht mehr über eine Verlängerung reden.'}}
+
+// ---------- Scouting ----------
+function scInit(){if(!G.sc)G.sc={k:{},m:[],rep:[],n:0}}
+const scQ=()=>Math.max(.2,stf('cs'));
+const scSlots=()=>1+(stf('cs')>0?1:0)+(stf('cs')>=.7?1:0);
+function scEst(p){const q=scQ();const e=clamp(Math.round((stars(p)+gauss()*(1-q)*1.3)*2)/2,.5,5);return e}
+function scStart(o){scInit();if(G.sc.m.length>=scSlots())return 'Alle Scouts sind unterwegs (max. '+scSlots()+' Aufträge gleichzeitig).';
+ const world=!o.reg;const wk=Math.max(1,(world?4:2)-(stf('cs')>=.6?1:0));const cost=niceRound((world?15000:6000)*clamp(staffLf(),.3,2));
+ G.sc.m.push({id:++G.sc.n,reg:o.reg||'',pos:o.pos||'',age:+o.age||40,price:+o.price||0,focus:o.focus||'now',wl:wk,wk,cost,auto:!!o.auto});return ''}
+function scWeek(){scInit();const done=[];for(const m of G.sc.m){m.wl--;book('Scouting',-m.cost);if(m.wl<=0)done.push(m)}
+ for(const m of done){G.sc.m=G.sc.m.filter(x=>x!==m);scReport(m)}}
+function scReport(m){const cl=UC();const q=scQ();
+ let pool=Object.values(G.P).filter(p=>p.cl!==G.uc&&(p.cl<0||!C(p.cl).nat)&&(!m.reg||(p.cl>=0&&C(p.cl).c===m.reg))&&(!m.pos||p.p===m.pos)&&p.a<=m.age&&(!m.price||askOrFree(p)<=m.price));
+ const sc={tal:p=>p.pt*1.2-p.a*2+p.s*.3,now:p=>p.s*2-Math.log10(Math.max(1e4,askOrFree(p)))*4,bar:p=>p.s/Math.max(1,Math.log10(Math.max(1e4,askOrFree(p))))*10-p.a*.3}[m.focus]||(p=>p.s);
+ pool=pool.map(p=>({p,v:sc(p)+gauss()*(1-q)*8})).sort((a,b)=>b.v-a.v).slice(0,8).map(x=>x.p);
+ const list=pool.map(p=>{const est=scEst(p);G.sc.k[p.id]=est;const es=clamp(Math.round(p.s+gauss()*(1-q)*4),1,99);return{pid:p.id,s:es,t:est,v:askOrFree(p),gr:q>.75?'genau':q>.45?'ordentlich':'grob'}});
+ G.sc.rep.unshift({id:m.id,y:G.y,w:G.step,m,list});if(G.sc.rep.length>8)G.sc.rep.length=8;
+ news('Scoutingbericht: '+list.length+' Spieler gefunden'+(m.reg?' in '+(COUNTRIES.find(c=>c.c===m.reg)||{n:m.reg}).n:' weltweit')+(m.pos?' ('+m.pos+')':'')+'.','transfer')}
+const askOrFree=p=>p.cl<0?0:askPrice(p);
+
+// ---------- Aufgaben an Mitarbeiter übertragen ----------
+const TASKS=[['train','co','Trainingsplanung','Wählt jede Woche Schwerpunkt und Intensität.'],['lineup','co','Aufstellung','Stellt vor jedem Spiel die Mannschaft auf.'],['friendly','tm','Testspiele','Vereinbart in freien Vorbereitungswochen Testspiele.'],['pr','pr','Öffentlichkeitsarbeit','Plant regelmäßig Termine mit Fans und Presse.'],['ext','sd','Vertragsverlängerungen','Verlängert auslaufende Verträge wichtiger Spieler.'],['sponsor','mkt','Sponsorenverträge','Schließt offene Sponsorenverträge ab.'],['scout','cs','Scouting','Schickt Scouts dorthin, wo der Kader Verstärkung braucht.'],['youth','nlz','Nachwuchs','Holt reife Talente ab 16 in die Kampfmannschaft.']];
+const taskOn=k=>G.tasks&&G.tasks[k]&&stf(TASKS.find(t=>t[0]===k)[1])>0;
+function tasksWeek(st){if(!G.tasks)return;const cl=UC();const sq=cl.sq.map(P);
+ if(taskOn('train')){const q=stf('co');const fit=sq.reduce((s,p)=>s+p.fi,0)/sq.length;let f,i;
+  if(R()>q*.9+.1){f=pick(['kond','tech','takt','schuss','regen']);i=ri(0,2)}else if(fit<72){f='regen';i=0}else if(st.k==='V'||st.k==='W'){f=fit>88?'kond':'tech';i=2}else{f=fit>85?'takt':'tech';i=1}
+  G.trainFocus=f;G.trainInt=i}
+ if(taskOn('friendly')&&(st.k==='V'||st.k==='W')){calInit();const nx=G.step+1;const s2=G.sched[nx];if(s2&&(s2.k==='V'||s2.k==='W')){const a=G.cal.dates[nx],z=stepEnd(nx);if(!G.cal.ev.some(e=>(e.t==='fr'&&e.d>=a&&e.d<z)||(e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a))){const t=calFreeDay(nx,'fr');const ids=friendlySuggest();const q=stf('tm');const best=ids.map(id=>[id,friendlyTerms(id,true).net]).sort((a,b)=>b[1]-a[1]);const pickId=best.length?(R()<q?best[0][0]:pick(ids)):null;if(t!=null&&pickId!=null&&!calBookFriendly(t,pickId,true))news('Teammanager: Testspiel gegen '+C(pickId).name+' am '+fmtDay(t)+' vereinbart.','info')}}}
+ if(taskOn('pr')&&G.step%4===0){calInit();const nx=G.step+1;const s2=G.sched[nx];if(s2){const a=G.cal.dates[nx],z=stepEnd(nx);if(!G.cal.ev.some(e=>e.t==='act'&&e.d>=a&&e.d<z)){const t=calFreeDay(nx,'act');const q=stf('pr');const opts=['kh','auto','schule','fan','medien','amateur'];const k=R()<q?pick(['kh','fan','auto','medien']):pick(opts);if(t!=null&&!calBookAct(t,k))news('Pressesprecher: Termin „'+ACTS.find(a=>a[0]===k)[1]+'“ am '+fmtDay(t)+' eingeplant.','info')}}}
+ if(taskOn('ext')&&G.step%3===0){const q=stf('sd');const key=sq.slice().sort((a,b)=>b.s-a.s).slice(0,16);for(const p of key){if(p.c>G.y||p.a>=33||p.prom)continue;const dem=playerDemand(p,G.uc);const w=niceRound(dem*(1.02-.08*q));if(R()<.4+q*.5&&p.mo>=30){p.w=w;p.c=G.y+(p.a<28?3:2);p.mo=clamp(p.mo+5,0,100);news('Sportdirektor: '+pname(p)+' verlängert bis '+p.c+' ('+fmtM(w)+'/Jahr).','transfer')}}}
+ if(taskOn('sponsor')){const s=G.sp;const q=stf('mkt');const up=o=>{const f=1+q*.08;o.fix=niceRound(o.fix*f);return o};
+  if(!s.main&&s.offers.length){const i=s.offers.map((o,i)=>[i,spValM(o)]).sort((a,b)=>b[1]-a[1])[0][0];up(s.offers[i]);const o=s.offers[i];signSp('m',i,o.fix,o.win,o.yrs);news('Marketingleiter: Hauptsponsor '+o.n+' unter Vertrag genommen.','board')}
+  if(!s.stad&&(s.so||[]).length){const i=s.so.map((o,i)=>[i,o.fix]).sort((a,b)=>b[1]-a[1])[0][0];up(s.so[i]);const o=s.so[i];signSp('s',i,o.fix,0,o.yrs);news('Marketingleiter: Stadionname an '+o.n+' verkauft.','board')}
+  let g=0;while(s.ban.includes(null)&&s.bo.length&&g++<10){up(s.bo[0]);const o=s.bo[0];const r=signSp('b',0,o.fix,0,o.yrs);if(!r.ok)break}}
+ if(taskOn('scout')){scInit();if(!G.sc.m.some(m=>m.auto)&&G.sc.m.length<scSlots()){const need=['TW','IV','AV','DM','ZM','OM','FL','ST'].map(p=>[p,sq.filter(x=>x.p===p).sort((a,b)=>b.s-a.s)[0]]).sort((a,b)=>(a[1]?a[1].s:0)-(b[1]?b[1].s:0))[0][0];scStart({pos:need,age:30,price:niceRound(Math.max(1e5,cl.money*.4)),focus:'now',auto:1})}}
+ if(taskOn('youth')&&(st.k==='V'&&st.w===0||st.k==='W'&&st.w===0)){const q=stf('nlz');const avg=sq.reduce((s,p)=>s+p.s,0)/sq.length;for(const y of Object.values(G.Y).filter(p=>p.a>=16).sort((a,b)=>b.s-a.s)){if(cl.sq.length>=28)break;if(y.s>=avg-12+(1-q)*4||(y.a>=18&&y.pt>=avg+5)){const n=pname(y);if(!promoteYouth(y.id))news('Nachwuchsleiter: '+n+' rückt in die Kampfmannschaft auf.','youth')}}}}
+function tasksAfter(){if(taskOn('lineup')){const cl=UC();const q=stf('co');const a=autoLineupBy(cl,R()<(1-q)*.5?'str':'best');cl.xi=a.xi;cl.bench=a.bench}}
