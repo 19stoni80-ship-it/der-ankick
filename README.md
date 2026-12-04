@@ -10,7 +10,7 @@ Fußballmanager im Stil von Anstoss 2005, als einzelne HTML-Datei im Browser spi
 - Kalender mit taggenauen Terminen (Testspiele, Trainingslager, Öffentlichkeitsarbeit)
 
 ## Spielen
-Live: **https://ankick.tonisteiner.com** – oder `site/index.html` direkt im Browser öffnen. Spielstände werden im Browser gespeichert.
+Live: **https://ankick.tonisteiner.com** – Startseite mit Anmeldung; Zugänge vergibt der Admin. Ohne Server (Datei `site/spiel.html` direkt öffnen) läuft das Spiel mit Browser-Speicher.
 
 ## Aufbau
 | Datei | Inhalt |
@@ -26,7 +26,7 @@ Live: **https://ankick.tonisteiner.com** – oder `site/index.html` direkt im Br
 ```
 python3 build.py
 ```
-setzt alles zu `site/index.html` zusammen.
+setzt alles zu `site/spiel.html` zusammen.
 
 ## Tests
 ```
@@ -38,7 +38,10 @@ simuliert ganze Saisons ohne Browser.
 
 | Pfad | Zweck |
 |---|---|
-| `Dockerfile`, `compose.yml` | Kleiner Caddy-Container `der-ankick` im Docker-Netz `web`, ohne Port nach außen |
+| `site/index.html` | Startseite mit Spielvorstellung und Anmeldung |
+| `site/verwaltung.html` | Zugangsverwaltung (nur Admin) |
+| `site/_server/server.js` | Spielserver: Anmeldung, Zugänge, Spielstände (SQLite im Volume `ankick-data`) |
+| `Dockerfile`, `compose.yml` | Node-Container `der-ankick` im Docker-Netz `web`, ohne Port nach außen |
 | `deploy/caddy-add.sh` | Trägt `ankick.tonisteiner.com` einmalig in `/opt/caddy/conf/Caddyfile` ein |
 | `deploy/server-deploy.sh` | Empfangsskript am Server (`/opt/apps/der-ankick/`) |
 | `.github/workflows/deploy.yml` | Automatischer Deploy bei jedem Push auf `main` |
@@ -47,3 +50,11 @@ simuliert ganze Saisons ohne Browser.
 Einmalig: `powershell -ExecutionPolicy Bypass -File .\einrichten.ps1` im Repo-Ordner ausführen.
 Danach im GitHub-Repository die Secrets `DEPLOY_KEY` und `KNOWN_HOSTS` speichern (das Skript legt sie in die Zwischenablage).
 Deploy-Zugang sperren: am Server in `~/.ssh/authorized_keys` die Zeile mit `der-ankick-deploy` löschen.
+
+## Zugänge
+
+- **Admin:** `thomas`. Beim allerersten Start wird ein Erst-Passwort erzeugt:
+  `ssh tonisteiner "docker exec der-ankick cat /data/admin-erstpasswort.txt"`
+  Beim ersten Login muss es geändert werden – danach wird die Datei automatisch gelöscht.
+- **Neue Zugänge:** nach dem Anmelden unter **Verwaltung** (https://ankick.tonisteiner.com/verwaltung). Das Erst-Passwort wird einmal angezeigt.
+- Jeder Zugang hat 5 Speicherplätze und eine automatische Sicherung auf dem Server.

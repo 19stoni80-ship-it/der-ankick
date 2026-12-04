@@ -3,9 +3,14 @@ services:
     build: .
     container_name: der-ankick
     restart: unless-stopped
+    volumes:
+      - ankick-data:/data        # Datenbank: Zugänge und Spielstände
     networks:
       - web
     # Keine ports: – der Zugriff läuft ausschließlich über den Caddy-Container (Netzwerk "web").
+
+volumes:
+  ankick-data:
 
 networks:
   web:

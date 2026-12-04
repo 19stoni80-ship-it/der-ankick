@@ -22,8 +22,20 @@ const num=s=>{const el=typeof s==='string'?$(s):s;if(!el)return 0;return +String
 function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
-function save(){const s=JSON.stringify({G,NEXTP});IDB.tx('readwrite',st=>st.put(s,'save')).catch(()=>{try{localStorage.setItem(SAVEKEY,s)}catch(e){}});return true}
-async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get('save'));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY)}catch(e){return null}}
+// ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
+const SRV={on:false,user:null,last:0,busy:false};
+const AKEY=()=>SRV.user?'save_'+SRV.user.username:'save';
+async function srvApi(path,opt={}){const r=await fetch(path,{method:opt.method||'GET',credentials:'same-origin',headers:opt.body?{'Content-Type':'application/json'}:{},body:opt.body?JSON.stringify(opt.body):undefined});let j={};try{j=await r.json()}catch(_){}
+ if(r.status===401||(r.status===403&&j.mustChange)){location.href=j.mustChange?'/?passwort=1':'/?anmelden=1';throw new Error('abgemeldet')}if(!r.ok)throw new Error(j.error||'Der Spielserver ist gerade nicht erreichbar.');return j}
+async function srvInit(){if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/me',{credentials:'same-origin'});if(!/json/.test(r.headers.get('content-type')||''))return;const j=await r.json().catch(()=>({}));if(r.status===401&&j.error==='Bitte anmelden.'){location.href='/?anmelden=1';return}if(!r.ok)return;if(j&&j.user){SRV.on=true;SRV.user=j.user;if(j.user.mustChange)location.href='/?passwort=1'}}catch(e){}}
+async function gz64(str){const blob=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();return await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)})}
+async function ungz64(b64){const bl=await (await fetch('data:application/octet-stream;base64,'+b64)).blob();return await new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+async function srvPut(n,str,meta){return srvApi('/api/slots/'+n,{method:'PUT',body:{data:await gz64(str),meta}})}
+function srvAutosave(force){if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
+ srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch')).catch(()=>{}).finally(()=>{SRV.busy=false})}
+function save(){const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
+async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
+async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
 function hasSave(){return !!UI.hasSave}
 function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('kein Spielstand');if(!o.G.fac||!o.G.sp)throw new Error('alt');G=o.G;NEXTP=o.NEXTP;const s=G.sp;if(!s.sx3){s.sx3=1;(s.so||[]).forEach(o=>{o.fix*=3;o.max*=3});if(s.stad)s.stad.fix*=3}}
 
@@ -61,7 +73,7 @@ function renderStart(){
   return `<button data-a="pickClub" data-v="${i}" class="${s.cid===i?'sel':''}">${badge(fake,30)}<span><b>${esc(fake.name)}</b><br><span class="small mu">Stärke ~${Math.round(t)} · Ziel: ${exp}</span></span></button>`}).join('');
  $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
  <div class="form"><div class="grid" style="align-content:start">
-  ${hasSave()?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">Ein gespeicherter Spielstand wurde gefunden.</p><button class="btn red" data-a="continue">Spielstand laden</button></div>`:''}
+  ${SRV.on?`<div class="card row" style="justify-content:space-between"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span><span class="row">${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></span></div>`:''}${hasSave()||UI.svAny?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">${hasSave()?'Der zuletzt automatisch gespeicherte Stand wurde gefunden.':'Es gibt gespeicherte Spielstände.'}</p><div class="row">${hasSave()?'<button class="btn red" data-a="continue">Weiterspielen</button>':''}${UI.svAny?'<button class="btn" data-a="slots">Spielstand laden …</button>':''}</div></div>`:''}
   <div class="card grid"><h3>Neue Karriere</h3>
   <label>Dein Name<br><input type="text" id="mname" value="${esc(s.name)}" placeholder="z. B. Werner Lorant" maxlength="30" style="width:100%"></label>
   <label>Land<br><select id="sc" data-ch="startC" style="width:100%">${COUNTRIES.map((c,i)=>`<option value="${i}" ${i===s.c?'selected':''}>${c.n}</option>`).join('')}</select></label>
@@ -77,7 +89,7 @@ function renderAll(){
  if(!G||G.uc==null){renderStart();return}
  const cl=UC(),L=UL();const ended=G.step>=G.sched.length;
  $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}</div></div></div>
- <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div><button class="btn red" data-a="weiter" style="min-width:110px">${ended?'Saisonabschluss':'Weiter ▸'}</button></header>
+ <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div><button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button><button class="btn red" data-a="weiter" style="min-width:110px">${ended?'Saisonabschluss':'Weiter ▸'}</button></header>
  ${calStripHTML()}<div class="wrap"><nav class="side" aria-label="Menü">${NAV.map(([k,t])=>`<button data-a="nav" data-v="${k}" class="${UI.scr===k?'cur':''}">${t}</button>`).join('')}</nav><main id="main"></main></div>`;
  const f=SCR[UI.scr]||SCR.buero;$('#main').innerHTML=f();
 }
@@ -243,11 +255,11 @@ SCR.historie=()=>{
  <div class="card scroll"><h3>Meister ${last?seasonLbl(last.y):''}</h3>${last&&last.eu?`<p>${['cl','el','ecl'].map(k=>last.eu[k]!=null?EU_NAMES[k]+': <b>'+esc(C(last.eu[k]).name)+'</b>':'').filter(Boolean).join('<br>')}</p>`:''}${last?`<table><tbody>${G.L.map(L=>`<tr><td>${esc(lgName(L))}</td><td><b>${esc(C(last.champs[L.id]).name)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu">Erscheint nach der ersten Saison.</p>'}</div></div>`;
 };
 SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">
- <div class="card"><h3>Spielstand</h3><p class="small mu" style="margin:0 0 10px">Das Spiel speichert nach jeder Woche automatisch in diesem Browser.</p><div class="row"><button class="btn" data-a="save">Jetzt speichern</button><button class="btn" data-a="export">Spielstand kopieren</button></div>
+ <div class="card"><h3>Spielstand</h3><p class="small mu" style="margin:0 0 10px">Bis zu 5 Spielstände speichern, laden und löschen. Zusätzlich speichert das Spiel nach jeder Woche automatisch${SRV.on?' (alle paar Minuten auch auf dem Server)':' in diesem Browser'}.</p><div class="row"><button class="btn red" data-a="slots">Spielstände …</button><button class="btn" data-a="export">Spielstand kopieren</button></div>
  <details style="margin-top:12px"><summary>Spielstand einfügen</summary><textarea id="imp" placeholder="Kopierten Spielstand hier einfügen"></textarea><button class="btn sm" data-a="import" style="margin-top:6px">Laden</button></details></div>
- <div class="card"><h3>Vereinseditor</h3><label>Name deines Vereins<br><input type="text" id="rn" value="${esc(UC().name)}" maxlength="40" style="width:100%"></label><button class="btn" data-a="rename" style="margin-top:8px">Übernehmen</button></div>
+ ${SRV.on?`<div class="card"><h3>Konto</h3><p class="small mu" style="margin:0 0 10px">Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b> (${esc(SRV.user.username)}). Deine Spielstände liegen auf dem Server.</p><div class="row"><a class="btn" href="/?passwort=1">Passwort ändern</a>${SRV.user.admin?'<a class="btn" href="/verwaltung">Verwaltung · Zugänge</a>':''}<button class="btn" data-a="logout">Abmelden</button></div></div>`:''}<div class="card"><h3>Vereinseditor</h3><label>Name deines Vereins<br><input type="text" id="rn" value="${esc(UC().name)}" maxlength="40" style="width:100%"></label><button class="btn" data-a="rename" style="margin-top:8px">Übernehmen</button></div>
  <div class="card"><h3>Spieler-Avatare</h3><p class="small mu" style="margin:0 0 10px">Darstellung der Gesichter im Spielerfenster.</p><div class="chips"><button class="btn sm ${(G.avs||'foto')==='foto'?'on':''}" data-a="avs" data-v="foto">Fotos (${typeof PHOTO_AV!=='undefined'?PHOTO_AV.n:0} Gesichter)</button><button class="btn sm ${G.avs==='comic'?'on':''}" data-a="avs" data-v="comic">Gezeichnet (jeder Spieler einzigartig)</button></div></div>
- <div class="card"><h3>Neues Spiel</h3><p class="small mu" style="margin:0 0 10px">Beendet die aktuelle Karriere.</p><button class="btn red" data-a="newgame">${UI.confirmNew?'Wirklich? Nochmal klicken':'Neue Karriere starten'}</button></div></div>`;
+ <div class="card"><h3>Neues Spiel</h3><p class="small mu" style="margin:0 0 10px">Beendet die aktuelle Karriere. Deine 5 Speicherplätze bleiben erhalten.</p><button class="btn red" data-a="newgame">${UI.confirmNew?'Wirklich? Nochmal klicken':'Neue Karriere starten'}</button></div></div>`;
 
 // ---------- Spielerkarte ----------
 function boForm(p,pre){const b=p.bo||{};const ex=bonusExp(p);return `<details class="boni" ${Object.keys(b).length?'open':''}><summary>Bonuszahlungen <span class="small mu">(zählen zur Gehaltsforderung)</span></summary><div class="grid g3" style="gap:8px;margin-top:8px">${BONI.filter(([k])=>k!=='zn'||['TW','IV','AV'].includes(p.p)).map(([k,n,d])=>`<label class="small"><b>${n}</b> <span class="mu">${d}</span><br><input type="text" inputmode="numeric" class="money" id="${pre}_${k}" value="${fmtN(k==='hg'?0:(b[k]||0))}" style="width:120px"> €${k!=='hg'&&ex[k]?` <span class="mu">· erw. ${Math.round(ex[k])}×/Saison</span>`:''}</label>`).join('')}</div></details>`}
@@ -440,7 +452,7 @@ const ACT={
    // Vereins-ID = Summe aller Vereine vor dieser Liga + Index
    let id=0;for(let ci=0;ci<COUNTRIES.length;ci++)for(let li=0;li<COUNTRIES[ci].lg.length;li++){if(ci===s.c&&li===s.l){id+=s.cid;ci=99;break}id+=COUNTRIES[ci].lg[li].clubs.split('|').length}
    newGame(name.slice(0,30),id);ensureXI();UI.scr='sponsoren';save();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.')},30)},
- continue:async()=>{try{loadStr(await readSave());UI.scr='buero';renderAll()}catch(e){toast(e.message==='alt'?'Der Spielstand stammt aus einer älteren Version. Bitte starte eine neue Karriere.':'Spielstand konnte nicht geladen werden.')}},
+ continue:async()=>{try{let str=null;if(SRV.on&&UI.srvAuto&&UI.srvAuto.updated>(await readSaveAt())){toast('Spielstand wird vom Server geladen …');const j=await srvApi('/api/slots/0');str=await ungz64(j.data)}if(!str)str=await readSave();loadStr(str);UI.scr='buero';renderAll()}catch(e){toast(e.message==='alt'?'Der Spielstand stammt aus einer älteren Version. Bitte starte eine neue Karriere.':'Spielstand konnte nicht geladen werden.')}},
  weiter,
  close:()=>closeModal(),
  player:v=>playerModal(+v),
@@ -908,5 +920,39 @@ Object.assign(ACT,{avs:v=>{G.avs=v;save();renderAll()}});
 Object.assign(ACT,{mcAsk:()=>{toast(mcAsk());save();renderAll()},mcYes:()=>{mcAccept();save();toast('Vertrag verlängert!');renderAll()},mcNo:()=>{G.mc.off=null;G.mc.ask=G.y;save();renderAll()}});
 Object.assign(ACT,{ctOpen:v=>contractModal(+v),ctClose:()=>closeModal2(),ctOk:()=>{closeModal2();closeModal()},
  ctGo:v=>{const p=P(+v);const bo={};for(const[k]of BONI){const el=$('#ct_'+k);if(el)bo[k]=num(el)}contractModal(p.id,tryExtend(p,num('#ct_w'),+$('#ct_y').value,bo,$('#ct_p').value))}});
-G=null;renderStart();readSave().then(v=>{UI.hasSave=!!v;if(!G)renderStart()});
+// ---------- Spielstände: 5 Speicherplätze (Speichern, Laden, Löschen) ----------
+const SLOTS=5;
+const slotKey=n=>'slot'+n,slotMetaKey=n=>'meta'+n,slotLS=n=>'flutlicht_slot'+n+'_v1',slotLSM=n=>'flutlicht_meta'+n+'_v1';
+function slotMeta(label){const cl=UC(),L=UL();return{label:(label||'').trim().slice(0,40),mgr:G.mgr,club:cl.name,col:cl.col,lg:lgName(L),season:seasonLbl(G.y),week:G.step>=G.sched.length?'Saisonende':stepLbl(G.step),date:fmtDay(todayT()),money:cl.money,pos:table(L).indexOf(G.uc)+1,at:Date.now()}}
+async function slotsRead(){if(SRV.on){try{const j=await srvApi('/api/slots');const out=new Array(SLOTS).fill(null);UI.srvAuto=null;for(const x of j.slots){if(x.n===0)UI.srvAuto=x;else if(x.n<=SLOTS)out[x.n-1]={...x.meta,at:x.updated}}return out}catch(e){return new Array(SLOTS).fill(null)}}const out=[];try{const v=await IDB.tx('readonly',st=>{const r=[];for(let n=1;n<=SLOTS;n++)r.push(st.get(slotMetaKey(n)));return{get result(){return r.map(q=>q.result)}}});for(const m of v)out.push(m?JSON.parse(m):null)}catch(e){for(let n=1;n<=SLOTS;n++){let m=null;try{m=JSON.parse(localStorage.getItem(slotLSM(n))||'null')}catch(_){}out.push(m)}}return out}
+async function slotWrite(n,label){const s=JSON.stringify({G,NEXTP});if(SRV.on){try{await srvPut(n,s,slotMeta(label));return true}catch(e){toast(e.message);return false}}const m=JSON.stringify(slotMeta(label));
+ try{await IDB.tx('readwrite',st=>{st.put(s,slotKey(n));return st.put(m,slotMetaKey(n))});return true}catch(e){try{localStorage.setItem(slotLS(n),s);localStorage.setItem(slotLSM(n),m);return true}catch(_){return false}}}
+async function slotReadData(n){if(SRV.on){const j=await srvApi('/api/slots/'+n);return await ungz64(j.data)}try{const v=await IDB.tx('readonly',st=>st.get(slotKey(n)));if(v)return v}catch(e){}try{return localStorage.getItem(slotLS(n))}catch(e){return null}}
+async function slotDelete(n){if(SRV.on){try{await srvApi('/api/slots/'+n,{method:'DELETE'})}catch(e){toast(e.message)}return}try{await IDB.tx('readwrite',st=>{st.delete(slotKey(n));return st.delete(slotMetaKey(n))})}catch(e){}try{localStorage.removeItem(slotLS(n));localStorage.removeItem(slotLSM(n))}catch(e){}}
+async function slotsModal(){UI.svm=await slotsRead();slotsRender()}
+function slotsRender(){const ms=UI.svm||[];const inGame=!!(G&&G.uc!=null);const cf=UI.svc||'';
+ const ago=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ const rows=ms.map((m,i)=>{const n=i+1;
+  if(!m)return `<div class="svrow empty"><div class="svn">${n}</div><div class="svi"><b class="mu">Leerer Speicherplatz</b>${inGame?`<input type="text" id="svl${n}" maxlength="40" placeholder="Name (optional), z. B. Vor dem Derby" style="width:100%;margin-top:6px">`:''}</div><div class="svb">${inGame?`<button class="btn red sm" data-a="svSave" data-v="${n}">Hier speichern</button>`:''}</div></div>`;
+  const fake={name:m.club,col:m.col||['#888','#fff']};
+  return `<div class="svrow"><div class="svn">${n}</div><div class="svi"><div class="row" style="gap:8px;flex-wrap:nowrap">${badge(fake,30)}<div style="min-width:0"><b>${esc(m.label||m.club)}</b><div class="small mu">${m.label?esc(m.club)+' · ':''}${esc(m.lg)} · Saison ${esc(m.season)}</div></div></div>
+   <div class="small" style="margin-top:4px">${esc(m.week)} · ${esc(m.date)}${m.pos?' · Platz '+m.pos:''} · Kontostand ${fmtM(m.money)}</div><div class="small mu">Manager ${esc(m.mgr||'')} · gespeichert am ${ago(m.at)}</div>
+   ${inGame&&cf==='s'+n?`<input type="text" id="svl${n}" maxlength="40" value="${esc(m.label||'')}" placeholder="Name (optional)" style="width:100%;margin-top:6px">`:''}</div>
+   <div class="svb">${inGame?`<button class="btn sm ${cf==='s'+n?'red':''}" data-a="svSave" data-v="${n}">${cf==='s'+n?'Überschreiben bestätigen':'Überschreiben'}</button>`:''}
+   <button class="btn sm ${cf==='l'+n?'red':'on'}" data-a="svLoad" data-v="${n}">${cf==='l'+n?'Wirklich laden?':'Laden'}</button>
+   <button class="btn sm ${cf==='d'+n?'red':''}" data-a="svDel" data-v="${n}">${cf==='d'+n?'Wirklich löschen?':'Löschen'}</button></div></div>`}).join('');
+ modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Spielstände</h2><button class="btn sm" data-a="close">✕</button></div>
+ <p class="small mu" style="margin:4px 0 12px">Bis zu ${SLOTS} Spielstände ${SRV.on?'auf dem Server – auf jedem Gerät abrufbar, auf dem du dich anmeldest':'in diesem Browser'}. ${inGame?'Zusätzlich speichert das Spiel nach jeder Woche automatisch.':''}${inGame?' Beim Laden geht der Fortschritt seit dem letzten Speichern verloren.':''}</p>
+ <div class="grid" style="gap:8px">${rows}</div>`,true)}
+Object.assign(ACT,{
+ slots:()=>{UI.svc='';slotsModal()},
+ logout:async()=>{try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}location.href='/'},
+ svSave:async v=>{const n=+v;const m=UI.svm&&UI.svm[n-1];const inp=$('#svl'+n);const label=inp?inp.value:(m&&m.label)||'';
+  if(m&&UI.svc!=='s'+n){UI.svc='s'+n;return slotsRender()}UI.svc='';save();const ok=await slotWrite(n,label);toast(ok?'In Speicherplatz '+n+' gespeichert.':'Speichern nicht möglich (Browser-Speicher voll?).');slotsModal()},
+ svLoad:async v=>{const n=+v;if(G&&G.uc!=null&&UI.svc!=='l'+n){UI.svc='l'+n;return slotsRender()}UI.svc='';
+  try{const str=await slotReadData(n);if(!str)throw new Error('leer');loadStr(str);save();UI.hasSave=true;UI.scr='buero';UI.stw=null;UI.calm=null;$('#modal').innerHTML='';$('#modal2').innerHTML='';renderAll();toast('Spielstand '+n+' geladen.')}
+  catch(e){toast(e.message==='alt'?'Dieser Spielstand stammt aus einer älteren Version.':'Spielstand konnte nicht geladen werden.')}},
+ svDel:async v=>{const n=+v;if(UI.svc!=='d'+n){UI.svc='d'+n;return slotsRender()}UI.svc='';await slotDelete(n);toast('Speicherplatz '+n+' gelöscht.');UI.svAny=(await slotsRead()).some(Boolean);slotsModal()}});
+
+G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

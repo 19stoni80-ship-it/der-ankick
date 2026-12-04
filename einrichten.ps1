@@ -30,7 +30,7 @@ ssh $HostAlias "mkdir -p $App/site"
 Check 'Ordner anlegen'
 scp "$Here\Dockerfile" "$Here\compose.yml" "$Here\deploy\caddy-add.sh" "$Here\deploy\server-deploy.sh" "${HostAlias}:$App/"
 Check 'Dateien hochladen'
-scp "$Here\site\index.html" "${HostAlias}:$App/site/"
+scp -r "$Here\site" "${HostAlias}:$App/"
 Check 'Spiel hochladen'
 ssh $HostAlias "cd $App && sed -i 's/\r$//' caddy-add.sh server-deploy.sh && chmod 755 caddy-add.sh server-deploy.sh && docker compose up -d --build && docker compose ps"
 Check 'Container bauen und starten'
