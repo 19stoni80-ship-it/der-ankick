@@ -149,13 +149,14 @@ SCR.aufst=()=>{
   <label>Abseitsfalle ${sel('tacO',[[0,'aus'],[1,'an']],cl.tac.ab?1:0)}</label></div>
  <div class="card row" style="margin-bottom:14px"><label>Automatisch aufstellen: ${sel('luMode',Object.entries(LU_MODES).map(([k,v])=>[k,v[0]]),UI.lum||'best')}</label><button class="btn on" data-a="autoXI">Aufstellen</button>
   <span class="small mu">Hohes Pressing stärkt das Mittelfeld, kostet aber Kraft. Die Abseitsfalle stoppt viele Angriffe – geht sie schief, ist der Gegner frei durch. Sie lohnt sich mit einer schnellen, starken Abwehr.</span></div>
- <div class="grid g2"><div class="card"><div class="pitch"><div class="box t"></div><div class="box b"></div>${slots}</div>
+ <div class="grid g2"><div class="card"><div class="pitchrow"><div class="pitch"><div class="box t"></div><div class="box b"></div>${slots}</div>
+  <div class="benchcol" data-drop="list"><div class="small mu" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Ersatzbank (${cl.bench.length}/9)</div>${cl.bench.map(id=>{const p=P(id);return p?`<div class="bnch ddrow" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen">${faceSVG(p,34)}<div style="min-width:0"><b>${esc(p.l)}</b><div class="small" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">${posTag(p.p)} <b>${Math.round(p.s)}</b>${!avail(p)?' '+statusTxt(p):''}</div></div></div>`:''}).join('')||'<p class="small mu">Noch keine Ersatzspieler. Spieler aus der Liste anklicken oder hierher ziehen.</p>'}</div></div>
   <div class="grid g3" style="margin-top:12px;gap:8px">${['D','M','A'].map((k,i)=>`<div><div class="small mu">${['Abwehr','Mittelfeld','Angriff'][i]}</div>${sbar(r[k])}</div>`).join('')}</div>
   <p class="small mu" style="margin:8px 0 0"><b>Positionen frei wählen:</b> Spieler mit gedrückter linker Maustaste (oder mit dem Finger) über das Feld ziehen – die Rolle ergibt sich aus dem Bereich. <b>Drag &amp; Drop:</b> Spieler aus der Liste auf eine Position ziehen, Spieler im Feld auf einen anderen Spieler ziehen (tauscht beide) oder zurück in die Liste ziehen (auf die Bank). Alternativ: Position anklicken, dann Spieler in der Liste anklicken. Ohne gewählte Position kommt der Spieler auf die Bank oder wieder herunter (max. 9).</p></div>
  <div class="card scroll" data-drop="list"><h3>Spieler ${UI.slot!=null?'<span class="tag y">wähle für '+sl[UI.slot][0]+'</span>':''}</h3><table><thead><tr><th>Pos</th><th>Name</th><th>Stärke</th><th class="num">Fit</th><th>Rolle</th></tr></thead><tbody>
  ${ps.map((p,n)=>{const i=cl.xi.indexOf(p.id);const b=cl.bench.includes(p.id);const g=grp(p);const head=(n===0||grp(ps[n-1])!==g)?`<tr class="lugrp"><td colspan="5">${['Startelf','Ersatzbank','Nicht im Kader'][g]} <span class="mu">(${ps.filter(x=>grp(x)===g).length})</span></td></tr>`:'';const role=i>=0?`<span class="tag g">Startelf ${sl[i][0]}</span>`:b?'<span class="tag">Bank</span>':'';
   const v=UI.slot!=null?Math.round(peff(p,sl[UI.slot][0])):null;
-  return head+`<tr class="click ddrow ${g===2?'lunot':''}" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen"><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td>${sbar(p.s)}${v!=null&&v!==Math.round(p.s)?`<span class="small mu">als ${sl[UI.slot][0]}: ${v}</span>`:''}</td><td class="num">${Math.round(p.fi)}%</td><td>${role} ${statusTxt(p)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  return head+`<tr class="click ddrow ${g===2?'lunot':''}" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen"><td>${posTag(p.p)}</td><td><div class="kname">${faceSVG(p,28)}<span>${esc(pname(p))}</span></div></td><td>${sbar(p.s)}${v!=null&&v!==Math.round(p.s)?`<span class="small mu">als ${sl[UI.slot][0]}: ${v}</span>`:''}</td><td class="num">${Math.round(p.fi)}%</td><td>${role} ${statusTxt(p)}</td></tr>`}).join('')}</tbody></table></div></div>`;
 };
 SCR.training=()=>{trInit();calInit();
  const cl=UC();const ps=cl.sq.map(P);const av=k=>ps.reduce((s,p)=>s+p[k],0)/ps.length;
@@ -341,13 +342,19 @@ function weiter(){
  if(G.ended){startSeason();save();if(!G.sp.main){UI.scr='sponsoren'}return renderAll()}
  if(G.step>=G.sched.length)return seasonEndFlow();
  if(!G.sp.main){UI.scr='sponsoren';renderAll();return toast('Ohne Hauptsponsor geht es nicht weiter – verhandle zuerst einen Vertrag.')}
- const f=userFixture();if(!f)return doFinish(null);
+ if(UI.mainRes&&UI.mainResStep===G.step){UI.frq=pendingFriendlies();return UI.frq.length?nextFriendly():doFinish(UI.mainRes)}
+ UI.frq=pendingFriendlies();UI.mainRes=null;
+ const f=userFixture();if(!f)return UI.frq.length?nextFriendly():doFinish(null);
  const h=C(f.h),a=C(f.a);
  modal(`<h2>${esc(stepLbl(G.step))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>
  <p class="mu small">${f.agg?'Rückspiel – Hinspiel '+f.agg[1]+':'+f.agg[0]+' aus unserer Sicht '+(f.h===G.uc?f.agg[0]+':'+f.agg[1]:f.agg[1]+':'+f.agg[0])+'. ':''}${f.neutral?'Endspiel auf neutralem Platz.':f.h===G.uc?'Heimspiel vor erwartet '+fmtN(attendance(UC(),f.a))+' Zuschauern.':'Auswärtsspiel.'}${f.neutral?'':''} Formation ${UC().form}, ${ALIGN[UC().tac.a+2]}.</p>
  <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`);
  UI.fx=f;
 }
+function nextFriendly(){const e=UI.frq.shift();if(!e)return doFinish(UI.mainRes);const hm=e.home!==false;const f={h:hm?G.uc:e.opp,a:hm?e.opp:G.uc,fr:e};UI.fx=f;const h=C(f.h),a=C(f.a);
+ modal(`<h2>Testspiel · ${esc(fmtWD(e.d))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>
+ <p class="mu small">Freundschaftsspiel ${hm?'im eigenen Stadion':'auswärts'} – zählt nicht für Tabelle und Statistik. ${hm?'Zuschauereinnahmen ca. '+fmtM(e.inc):'Antrittsgage '+fmtM(e.inc)}. Gut, um Spieler zu testen: Aufstellung und Wechsel wie im Pflichtspiel.</p>
+ <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`)}
 const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const cdist=(a,b)=>{const x=hx(a),y=hx(b);return Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])+Math.abs(x[2]-y[2])};
 function liveCols(m){const h=C(m.s[0].cid).col,a=C(m.s[1].cid).col;let ac=a[0];if(cdist(h[0],ac)<160)ac=cdist(h[0],a[1])>=160?a[1]:(cdist(h[0],'#ffffff')>200?'#ffffff':'#ffd100');return[h[0],ac]}
 function liveModal(){
@@ -509,15 +516,17 @@ const ACT={
  looff:v=>{const p=P(+v);p.lo=0;save();playerModal(p.id,'Nicht mehr auf der Leihliste.')},
  release:v=>{const p=P(+v);if(UI.confirmRel!==p.id){UI.confirmRel=p.id;return playerModal(p.id)}const rel=niceRound(Math.max(0,p.c-G.y+1)*p.w*.5);book('Abfindungen',-rel);moveP(p,-1);UI.confirmRel=null;news(pname(p)+' wurde entlassen.','transfer');save();closeModal()},
  buy:v=>{const p=P(+v);const fee=p.cl>=0?num('#bf'):0;const r=tryBuy(p.id,fee,num('#bw'),+$('#by').value,readBo('bb'));if(r.ok)save();playerModal(p.id,r.msg)},
- live:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});liveModal()},
- instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral}).run();reportModal()},
+ live:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
+ instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();reportModal()},
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
  lend:()=>{clearTimeout(UI.timer);UI.m.run();UI.paused=false;drawLive();endLiveUI()},
  lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
  report:()=>reportModal(),
- afterMatch:()=>{const res=UI.m.finalize();UI.m=null;$('#modal').innerHTML='';doFinish(res)},
+ afterMatch:()=>{const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
+  if(m.fr){const e=m.fr;e.played=1;e.res=[res.gh,res.ga];book('Testspiele',e.inc-e.gage);news('Testspiel: '+C(res.h).name+' '+res.gh+':'+res.ga+' '+C(res.a).name+'.','info');save()}else{UI.mainRes=res;UI.mainResStep=G.step}
+  if(UI.frq&&UI.frq.length)return nextFriendly();doFinish(UI.mainRes)},
  evc:v=>{const e=UI.evo;const r=e.ch[+v][1]();G.ev=null;save();modal(`<h2>Entscheidung gefragt</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  job:v=>{const fired=UI.jobFired;takeJob(+v);if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');ensureXI();save();closeModal()}
 };
@@ -533,7 +542,10 @@ const CH={
  lgsel:v=>{UI.lg=+v;UI.rd=null;renderAll()},
  ltA:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.a=+v;m.rate()},ltE:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.e=+v;m.rate()},ltS:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.s=v;m.rate()}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();f(b.dataset.v)}});
+// Kontostand in der Kopfzeile immer aktuell halten (auch wenn nur ein Fenster neu gezeichnet wird)
+function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();const r=f(b.dataset.v);if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
+document.addEventListener('change',()=>setTimeout(cashSync,0));
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(!t)return;const f=CH[t.dataset.ch];if(f&&t.dataset.ch!=='tfq')f(t.value,t)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('money'))return;const fromEnd=t.value.length-(t.selectionStart||0);const v=num(t);t.value=v?fmtN(v):'';try{const p=Math.max(0,t.value.length-fromEnd);t.setSelectionRange(p,p)}catch(_){}const h=t.id&&t.id.startsWith('sn_')&&document.getElementById('snh_'+t.id.slice(3));if(h)h.textContent='= '+fmtM(v)});
 let tq;document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&(t.dataset.ch==='scAmin'||t.dataset.ch==='scAmax')){const f=UI.scf;if(t.dataset.ch==='scAmin'){f.amin=+t.value;if(f.age<f.amin)f.age=f.amin}else{f.age=+t.value;if(f.amin>f.age)f.amin=f.age}const l=document.getElementById('scAgeLbl');if(l)l.textContent=f.amin+' bis '+f.age+' Jahre';return}if(t.dataset&&t.dataset.ch==='tfq'){clearTimeout(tq);tq=setTimeout(()=>CH.tfq(t.value),350)}else if(t.dataset&&t.dataset.ch==='price'){UC().price=+t.value;const b=t.parentNode.querySelector('b');if(b)b.textContent=t.value+' €'}});
@@ -593,7 +605,7 @@ document.addEventListener('pointermove',e=>{const d=DRAG;if(!d)return;if(!d.move
 // Drag & Drop: Spieler aus der Liste auf das Feld
 function dropHi(el){document.querySelectorAll('.drophi').forEach(x=>x.classList.remove('drophi'));if(el)el.classList.add('drophi')}
 let LDRAG=null,NOCLICK=0;
-document.addEventListener('pointerdown',e=>{const r=e.target.closest('tr[data-dd]');if(!r||e.pointerType==='touch'||e.button!==0)return;LDRAG={id:+r.dataset.dd,row:r,x0:e.clientX,y0:e.clientY,g:null}});
+document.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-dd]');if(!r||e.pointerType==='touch'||e.button!==0)return;LDRAG={id:+r.dataset.dd,row:r,x0:e.clientX,y0:e.clientY,g:null}});
 document.addEventListener('pointermove',e=>{const d=LDRAG;if(!d)return;if(!d.g){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<6)return;const p=P(d.id);d.g=document.createElement('div');d.g.className='ddghost';d.g.innerHTML=`${faceSVG(p,30)}<span class="disc" style="background:${UC().col[0]}">${Math.round(p.s)}</span><b>${esc(p.l)}</b> <span class="small">${p.p}</span>`;document.body.appendChild(d.g);d.row.classList.add('ddsrc');document.body.classList.add('dragging')}
  d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px';const un=document.elementFromPoint(e.clientX,e.clientY);const s=un&&un.closest('.pitch .slot');dropHi(s);
  if(s){const p=P(d.id);const pos=formOf(UC())[+s.dataset.slot][0];d.g.querySelector('.disc').textContent=Math.round(peff(p,pos))}});
@@ -641,7 +653,7 @@ const fmtD=d=>d?d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year
 function calFixture(i){const st=G.sched[i];const opp=(h,a)=>({h,a,o:h===G.uc?a:h,home:h===G.uc});
  if(st.k==='L'){const L=UL();const m=L.fx[st.r]&&L.fx[st.r].find(m=>m[0]===G.uc||m[1]===G.uc);if(!m)return{c:(st.r+1)+'. Spieltag',t:isAutSplit(L)&&st.r>=22&&!L.split?'Meister- oder Qualifikationsgruppe – Gegner offen':'spielfrei'};const r=L.res[st.r]&&L.res[st.r].find(x=>x[0]===m[0]&&x[1]===m[1]);return{c:(st.r+1)+'. Spieltag',...opp(m[0],m[1]),res:r?r[2]+':'+r[3]:null}}
  if(st.k==='P'){const co=COUNTRIES[UL().ci];const c='{0} – '.replace('{0}',co.cup)+cupRn(st.r);if(st.r<G.cup.r){const rd=G.cup.rounds[st.r];const m=rd&&rd.out.find(x=>x[0]===G.uc||x[1]===G.uc);return m?{c,...opp(m[0],m[1]),res:m[2]+':'+m[3]+(m[4]?' i.E.':'')}:{c,t:'nicht dabei'}}
-  if(!G.cup.alive.includes(G.uc))return{c,t:'ausgeschieden'};if(st.r===G.cup.r&&G.cup.draw){const m=G.cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);if(m)return{c,...opp(m[0],m[1])};return{c,t:'Freilos'}}return{c,t:'Auslosung offen'}}
+  if(!G.cup.alive.includes(G.uc))return{c,t:'ausgeschieden'};if(st.r===G.cup.r&&!G.cup.draw&&G.cup.alive.length>1)drawCup();if(st.r===G.cup.r&&G.cup.draw){const m=G.cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);if(m)return{c,...opp(m[0],m[1])};return{c,t:'Freilos'}}return{c,t:'Auslosung offen'}}
  if(st.k==='E'){const k=euUserComp();const comp=k&&G.eu.comps[k];const c=(comp?comp.n+' – ':'')+euLbl(st.e);if(comp&&st.e<8&&comp.rounds[st.e]){const m=comp.rounds[st.e].find(m=>m[0]===G.uc||m[1]===G.uc);const r=comp.res[st.e]&&comp.res[st.e].find(x=>x[0]===G.uc||x[1]===G.uc);if(m)return{c,...opp(m[0],m[1]),res:r?r[2]+':'+r[3]:null}}return{c,t:'Gegner offen'}}
  if(st.k==='N')return{c:'Länderspielpause',t:ntWindowLabel(st.w)};
  return{c:st.k==='V'?'Sommervorbereitung, Woche '+(st.w+1):'Wintervorbereitung, Woche '+(st.w+1),t:''}}
@@ -703,7 +715,7 @@ SCR.kalender=()=>{calInit();if((UI.calv||'m')==='m')return `<h2>Kalender <span c
   rows.push(`<tr class="cal-${kind} ${i===G.step?'me':''}"><td class="num small" style="white-space:nowrap">${WDS[wday(a)]} ${fmtD(new Date(a))}</td><td class="small">${esc(f.c)}</td><td>${game}</td><td>${bk.join(' ')}</td><td style="white-space:nowrap">${fut?`<button class="btn sm" data-a="calDay" data-v="${a}">Termine …</button>`:''}</td></tr>`)}
  return `<h2>Kalender <span class="small mu">Saison ${seasonLbl(G.y)}</span></h2>${subnav([['m','Monat'],['l','Liste']],'l','calv')}
  <div class="card row" style="margin:14px 0;justify-content:space-between"><span class="small mu">Alle Pflichtspiele und Termine. Testspiele, Trainingslager (max. ${CAL_MAX} Spieler, auch Jugendspieler ab 16) und Termine abseits des Platzes trägst du taggenau ein – über die Kalenderleiste oben, die Monatsansicht oder hier.</span>
- <span class="row"><label class="small"><input type="checkbox" data-ch="calAuto" ${G.cal.auto?'checked':''}> freie Vorbereitungswochen automatisch mit Testspielen füllen</label><button class="btn sm" data-a="calPast">${past?'Vergangene ausblenden':'Vergangene Wochen zeigen'}</button></span></div>
+ <span class="row"><button class="btn sm" data-a="calPast">${past?'Vergangene ausblenden':'Vergangene Wochen zeigen'}</button></span></div>
  <div class="card scroll"><table class="caltab"><thead><tr><th class="num">Datum</th><th>Wettbewerb</th><th>Spiel</th><th>Termine bis zum nächsten Spiel</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`};
 const CAMP_DAYS=[3,5,7,10,14];
 function calCampModal(t,msg){calInit();UI.ccT=t;const cl=UC();const blk=G.sched[stepOfDay(t)].k;const okD=CAMP_DAYS.filter(n=>!calCanCamp(t,n));
@@ -941,7 +953,7 @@ function ntSquadModal(code){const t=NTN(code);const ps=t.sq.map(P).sort((a,b)=>P
  <div class="scroll"><table><tbody>${ps.map(p=>`<tr class="${p.cl===G.uc?'me':''}"><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num">${p.a}</td><td>${sbar(p.s)}</td><td class="small mu">${p.cl>=0?esc(C(p.cl).name):'ohne Verein im Spiel'}</td></tr>`).join('')}</tbody></table></div>`,true)}
 // ---------- Wochenbericht für Vorbereitung / Länderspiele ----------
 function intWeekHTML(st,rep){let h='';
- if(st.k==='V'||st.k==='W')h+=`<h3>${st.k==='V'?'Sommervorbereitung':'Wintervorbereitung'} – Woche ${st.w+1}/${st.k==='V'?6:8}</h3><p class="small mu" style="margin:0 0 8px">Intensives Training: Die Spieler entwickeln sich in der Vorbereitung schneller.</p>`+(rep.fr?`<p>Testspiel: <b>${esc(C(rep.fr[0]).name)} ${rep.fr[2]}:${rep.fr[3]} ${esc(C(rep.fr[1]).name)}</b></p>`:'<p class="small mu">Kein Testspiel diese Woche.</p>');
+ if(st.k==='V'||st.k==='W')h+=`<h3>${st.k==='V'?'Sommervorbereitung':'Wintervorbereitung'} – Woche ${st.w+1}/${st.k==='V'?6:8}</h3><p class="small mu" style="margin:0 0 8px">Intensives Training: Die Spieler entwickeln sich in der Vorbereitung schneller.</p>`+(rep.fr?(rep.frs||[rep.fr]).map(f=>`<p>Testspiel: <b>${esc(C(f[0]).name)} ${f[2]}:${f[3]} ${esc(C(f[1]).name)}</b></p>`).join(''):'<p class="small mu">Kein Testspiel diese Woche.</p>');
  if(rep.nt){const code=UC().c;const mine=(rep.wl||[]).filter(m=>[m[0],m[1]].some(id=>id>=1e5&&C(id).code===code));
   h+=`<h3 style="margin-top:10px">${esc(rep.nt.lbl)}</h3>`+(mine.length?`<table><tbody>${mine.map(m=>`<tr class="me"><td style="text-align:right">${esc(C(m[0]).name)}</td><td class="num" style="text-align:center"><b>${m[2]}:${m[3]}</b>${m[4]?' i.E.':''}</td><td>${esc(C(m[1]).name)}</td></tr>`).join('')}</tbody></table>`:'')+
   `<p class="small">${rep.nt.called.length?'Abgestellt: '+rep.nt.called.map(id=>esc(pname(P(id)))).join(', '):'Keine Spieler aus deinem Kader abgestellt.'}</p>`}

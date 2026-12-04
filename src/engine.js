@@ -234,8 +234,13 @@ class Match{
  finalize(){
   if(this.res)return this.res;
   const gr={};
+  if(this.nat&&this.isFr){// Testspiel: Noten, Torschützen, Fitness und Form – keine Statistik, keine Sperren
+   this.s.forEach((S,i)=>{const gf=this.g[i],ga=this.g[1-i],res=Math.sign(gf-ga);const cl=C(S.cid);S.inj.forEach(id=>{P(id).inj=ri(1,3)});
+    for(const id of S.played){const p=P(id);let g=3.6+gauss()*.45-res*.4-(S.gl[id]||0)*.9-(S.as[id]||0)*.4;if(['TW','IV','AV'].includes(p.p))g+=ga===0?-.6:ga>1?(ga-1)*.3:0;g-=(p.s-cl.ts)/15;g=clamp(Math.round(g*2)/2,1,6);gr[id]=g;
+     p.fi=clamp(p.fi-ri(5,10),20,100);p.fo=clamp(p.fo*.85+(3.5-g),-10,10)}});
+   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:this.sc.map(x=>[x[0],x[1],x[2],x[3]]),gr,fr:1};return this.res}
   if(this.nat){this.s.forEach(S=>{S.inj.forEach(id=>{P(id).inj=ri(1,4)});for(const id of S.played){const p=P(id);p.fi=clamp(p.fi-ri(6,11),20,100)}});
-   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:[],gr};if(G.int&&G.int.wl)G.int.wl.push([this.s[0].cid,this.s[1].cid,this.g[0],this.g[1],this.pens]);return this.res}
+   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:[],gr};if(G.int&&G.int.wl&&this.s[0].cid>=1e5)G.int.wl.push([this.s[0].cid,this.s[1].cid,this.g[0],this.g[1],this.pens]);return this.res}
   this.s.forEach((S,i)=>{
    const gf=this.g[i],ga=this.g[1-i],res=Math.sign(gf-ga);const cl=C(S.cid);
    const newSus=new Set();
@@ -342,7 +347,7 @@ function finishStep(userRes){
  }else if(st.k==='E'){euEvent(st.e,userRes);if(!euUserAlive())euDropSteps()}else if(st.k==='P'){
   const cup=G.cup;if(cup.r===st.r&&cup.alive.length>1){if(!cup.draw)drawCup();const out=[];const nxt=cup.bye.slice();
    for(const[h,a]of cup.draw){let r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}
-   cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null;
+   cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null;if(cup.alive.length>1){drawCup();const m=cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);if(m)news(COUNTRIES[UL().ci].cup+' – Auslosung '+CUPRN(cup.n)(cup.r)+': '+C(m[0]).name+' gegen '+C(m[1]).name+'.','info');else if(cup.alive.includes(G.uc))news(COUNTRIES[UL().ci].cup+' – Auslosung '+CUPRN(cup.n)(cup.r)+': Wir haben ein Freilos.','info')}
    if(cup.alive.length===1){cup.win=cup.alive[0];news(C(cup.win).name+' gewinnt den '+COUNTRIES[L.ci].cup+'!','cup')}
    if(userRes&&!nxt.includes(G.uc)&&(userRes.h===G.uc||userRes.a===G.uc))news('Pokal-Aus! Wir sind ausgeschieden.','cup');
   }
@@ -715,8 +720,7 @@ function negotiate(kind,i,fix,win,yrs){
  return{ok:0,msg:o.msg};
 }
 // ---- Testspiele in der Vorbereitung ----
-function friendlyWeek(st){const cl=UC();calInit();const a=G.cal.dates[G.step],z=stepEnd(G.step);if(G.cal.ev.some(e=>(e.t==='fr'&&e.d>=a&&e.d<z)||(e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)))return null;if(!G.cal.auto||R()>.85)return null;const opp=pick(G.C.filter(c=>c.id!==G.uc&&!c.guest&&Math.abs(c.ts-cl.ts+3)<10));if(!opp)return null;
- const r=simMatch(G.uc,opp.id,{nat:1});book('Testspiele',niceRound(15000+cl.fb*1.2));return[G.uc,opp.id,r.gh,r.ga]}
+function friendlyWeek(st){return null}
 
 // ===== EUROPAPOKALE: Ligaphase (Schweizer Modell), K.-o.-Play-offs, Hin- und Rückspiel, Finale =====
 const EU_EV=17; // 8 Ligaphase-Spieltage, PO H/R, AF H/R, VF H/R, HF H/R, Finale
@@ -1206,12 +1210,12 @@ const campOn=t=>calOn(t).find(e=>e.t==='camp');
 function calDayCheck(t){calInit();t=day0(t);if(stepOfDay(t)<0)return 'Dieser Tag liegt außerhalb der Saison.';if(t<G.cal.dates[Math.min(G.step,G.sched.length-1)]||G.step>=G.sched.length)return 'Dieser Tag ist schon vorbei.';return ''}
 const nearGame=(t,r)=>gameDays().some(g=>Math.abs(dDiff(t,g))<=r);
 function calCanFr(t){const e=calDayCheck(t);if(e)return e;if(nearGame(t,0))return 'An diesem Tag ist ein Pflichtspiel.';if(nearGame(t,1))return 'Zu nah an einem Pflichtspiel (mindestens ein freier Tag dazwischen).';
- if(campOn(t))return 'Die Mannschaft ist im Trainingslager – dort ist ein Testspiel inbegriffen.';if(G.cal.ev.some(e=>e.t==='fr'&&Math.abs(dDiff(e.d,t))<=1))return 'Direkt daneben ist schon ein Testspiel.';return ''}
+ if(G.cal.ev.some(e=>e.t==='fr'&&Math.abs(dDiff(e.d,t))<=1))return 'Direkt daneben ist schon ein Testspiel.';return ''}
 function calCanAct(t,k){const e=calDayCheck(t);if(e)return e;if(nearGame(t,0))return 'An diesem Tag ist ein Pflichtspiel.';if(campOn(t))return 'Die Mannschaft ist im Trainingslager.';if(calOn(t).some(e=>e.t==='act'))return 'An diesem Tag ist schon ein Termin.';
  if(k==='benefiz'){if(nearGame(t,1))return 'Ein Benefizspiel braucht einen freien Tag vor und nach Pflichtspielen.';if(calOn(t).some(e=>e.t==='fr'))return 'An diesem Tag ist schon ein Testspiel.'}
  if(k==='xmas'&&new Date(t).getMonth()!==11)return 'Die Weihnachtsfeier gibt es nur im Dezember.';return ''}
 function calCanCamp(t,days){const e=calDayCheck(t);if(e)return e;t=day0(t);if(!isPrepDay(t))return 'Trainingslager gibt es nur in der Vorbereitung.';const blk=G.sched[stepOfDay(t)].k;
- for(let k=0;k<days;k++){const d=addD(t,k);if(!isPrepDay(d)||G.sched[stepOfDay(d)].k!==blk)return 'So viele Tage hat die Vorbereitung ab hier nicht mehr.';if(nearGame(d,0))return 'In diesem Zeitraum liegt ein Pflichtspiel.';if(calOn(d).some(x=>x.t!=='camp'))return 'In diesem Zeitraum sind schon andere Termine eingetragen.'}
+ for(let k=0;k<days;k++){const d=addD(t,k);if(!isPrepDay(d)||G.sched[stepOfDay(d)].k!==blk)return 'So viele Tage hat die Vorbereitung ab hier nicht mehr.';if(nearGame(d,0))return 'In diesem Zeitraum liegt ein Pflichtspiel.';if(calOn(d).some(x=>x.t==='act'))return 'In diesem Zeitraum sind schon andere Termine eingetragen.'}
  if(G.cal.ev.some(x=>x.t==='camp'&&isPrepDay(x.d)&&G.sched[stepOfDay(x.d)].k===blk))return 'In dieser Vorbereitung ist schon ein Trainingslager gebucht.';return ''}
 function campCost(loc,n,weeks){const L=CAMP_L.find(x=>x[0]===loc)||CAMP_L[0];return Math.round(L[2]*n*weeks*(1+Math.max(0,UC().ts-60)/60)*(1-.15*stf('tm')))}
 const calAdd=o=>{o.id=++G.cal.n;G.cal.ev.push(o);G.cal.ev.sort((a,b)=>a.d-b.d);return o};
@@ -1243,6 +1247,7 @@ function calMigrate(){const D=G.cal.dates;for(const[k,b]of Object.entries(G.cal.
   if(b.fr)G.cal.ev.push({id:++G.cal.n,t:'fr',d:addD(D[i],Math.min(5,dDiff(stepEnd(i),D[i])-1)),...b.fr});
   if(b.act)G.cal.ev.push({id:++G.cal.n,t:'act',d:addD(D[i],Math.min(2,dDiff(stepEnd(i),D[i])-1)),k:b.act})}
  G.cal.b={};G.cal.ev.sort((a,b)=>a.d-b.d)}
+function pendingFriendlies(){calInit();const i=Math.min(G.step,G.sched.length-1);const a=G.cal.dates[i],z=stepEnd(i);return G.cal.ev.filter(e=>e.t==='fr'&&e.d>=a&&e.d<z&&!e.played).sort((x,y)=>x.d-y.d)}
 // Termine des aktuellen Schritts abarbeiten (in finishStep)
 function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.dates[G.step],z=stepEnd(G.step);const sq=cl.sq.map(P);
  for(const e of G.cal.ev.filter(e=>e.t==='act'&&e.d>=a&&e.d<z)){const ac=ACTS.find(x=>x[0]===e.k);book('Aktivitäten',-ac[2]);const mo=d=>sq.forEach(p=>p.mo=clamp(p.mo+d,0,100));
@@ -1258,9 +1263,9 @@ function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.date
   for(const id of c.yids){const p=G.Y[id];if(!p)continue;p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.03*gm*(.7+R()*.6));p.mo=clamp((p.mo||70)+6,0,100)}
   if(c.type==='takt'&&last){G.tkn=3;G.tkv=.03*m}
   out.push('Trainingslager ('+CAMP_T[c.type][0]+', '+L[1]+', '+ov+' '+(ov>1?'Tage':'Tag')+')');
-  const mid=addD(c.d,Math.floor(c.days/2));if(mid>=a&&mid<z&&!rep.fr){const opp=pick(G.C.filter(o=>o.id!==G.uc&&!o.guest&&o.c!==cl.c&&Math.abs(o.ts-cl.ts)<10));if(opp){const r=simMatch(G.uc,opp.id,{nat:1});rep.fr=[G.uc,opp.id,r.gh,r.ga]}}}
- for(const f of G.cal.ev.filter(e=>e.t==='fr'&&e.d>=a&&e.d<z)){const hm=f.home!==false;const r=hm?simMatch(G.uc,f.opp,{nat:1}):simMatch(f.opp,G.uc,{nat:1});const res=hm?[G.uc,f.opp,r.gh,r.ga]:[f.opp,G.uc,r.gh,r.ga];
-  if(!rep.fr)rep.fr=res;else news('Testspiel am '+fmtDay(f.d)+': '+C(res[0]).name+' '+res[2]+':'+res[3]+' '+C(res[1]).name+'.','info');f.res=res.slice(2);book('Testspiele',f.inc-f.gage);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name)}
+}
+ for(const f of G.cal.ev.filter(e=>e.t==='fr'&&e.d>=a&&e.d<z)){const hm=f.home!==false;if(f.played){const rs=hm?[G.uc,f.opp,f.res[0],f.res[1]]:[f.opp,G.uc,f.res[0],f.res[1]];if(!rep.fr)rep.fr=rs;(rep.frs=rep.frs||[]).push(rs);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name);continue}const r=hm?simMatch(G.uc,f.opp,{nat:1}):simMatch(f.opp,G.uc,{nat:1});const res=hm?[G.uc,f.opp,r.gh,r.ga]:[f.opp,G.uc,r.gh,r.ga];
+  if(!rep.fr)rep.fr=res;(rep.frs=rep.frs||[]).push(res);f.played=1;f.res=res.slice(2);book('Testspiele',f.inc-f.gage);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name)}
  rep.cal=out;return out}
 
 
