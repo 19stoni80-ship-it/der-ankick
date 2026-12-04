@@ -127,6 +127,10 @@ async function api(req, res, url) {
     const t = cookies(req).sid; if (t) db.prepare('DELETE FROM sessions WHERE token=?').run(t);
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
   }
+  if (p === '/api/version' && m === 'GET') {
+    let build = ''; try { build = fs.readFileSync(path.join(SITE_DIR, '_build.txt'), 'utf8').trim(); } catch {}
+    return send(res, 200, { build });
+  }
   const u = currentUser(req);
   if (!u) return send(res, 401, { error: 'Bitte anmelden.' });
 

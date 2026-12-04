@@ -1,6 +1,7 @@
 # Hinweise für Claude
 
 - Das Spiel ist eine einzige Datei: `site/spiel.html`. Sie wird mit `python3 build.py` aus `src/` gebaut – nie direkt bearbeiten, sondern `src/` ändern und neu bauen.
+- `build.py` schreibt auch `site/_build.txt` (Versionskennung); das Spiel fragt `/api/version` ab und bietet bei neuer Version das Neuladen an.
 - `site/index.html` ist die Startseite (Vorstellung + Anmeldung), `site/verwaltung.html` die Zugangsverwaltung (nur Admin), Bilder in `site/img/`.
 - Der Spielserver `site/_server/server.js` (Node, SQLite in Volume `ankick-data`) regelt Anmeldung, Zugänge und Spielstände (5 Plätze + Autosave je Zugang). `/spiel` und `/verwaltung` liefert er nur angemeldet aus. Admin: `thomas`. Volume `ankick-data` nie löschen ohne Rückfrage.
 - Live unter https://ankick.tonisteiner.com (Server 194.164.203.140, `/opt/apps/der-ankick`, Container `der-ankick` im Docker-Netz `web` hinter Caddy).
