@@ -10,7 +10,7 @@ Fußballmanager im Stil von Anstoss 2005, als einzelne HTML-Datei im Browser spi
 - Kalender mit taggenauen Terminen (Testspiele, Trainingslager, Öffentlichkeitsarbeit)
 
 ## Spielen
-`index.html` im Browser öffnen. Spielstände werden im Browser gespeichert.
+Live: **https://ankick.tonisteiner.com** – oder `site/index.html` direkt im Browser öffnen. Spielstände werden im Browser gespeichert.
 
 ## Aufbau
 | Datei | Inhalt |
@@ -26,10 +26,24 @@ Fußballmanager im Stil von Anstoss 2005, als einzelne HTML-Datei im Browser spi
 ```
 python3 build.py
 ```
-setzt alles zu `index.html` zusammen.
+setzt alles zu `site/index.html` zusammen.
 
 ## Tests
 ```
 node tests/t11.js
 ```
 simuliert ganze Saisons ohne Browser.
+
+## Online-Betrieb (tonisteiner.com)
+
+| Pfad | Zweck |
+|---|---|
+| `Dockerfile`, `compose.yml` | Kleiner Caddy-Container `der-ankick` im Docker-Netz `web`, ohne Port nach außen |
+| `deploy/caddy-add.sh` | Trägt `ankick.tonisteiner.com` einmalig in `/opt/caddy/conf/Caddyfile` ein |
+| `deploy/server-deploy.sh` | Empfangsskript am Server (`/opt/apps/der-ankick/`) |
+| `.github/workflows/deploy.yml` | Automatischer Deploy bei jedem Push auf `main` |
+| `einrichten.ps1` | Einmalige Einrichtung vom eigenen Rechner (Windows), auch als manueller Deploy nutzbar |
+
+Einmalig: `powershell -ExecutionPolicy Bypass -File .\einrichten.ps1` im Repo-Ordner ausführen.
+Danach im GitHub-Repository die Secrets `DEPLOY_KEY` und `KNOWN_HOSTS` speichern (das Skript legt sie in die Zwischenablage).
+Deploy-Zugang sperren: am Server in `~/.ssh/authorized_keys` die Zeile mit `der-ankick-deploy` löschen.
