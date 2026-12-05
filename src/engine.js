@@ -379,7 +379,7 @@ function finishStep(userRes){
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
   if(st.k==='L'&&tvLive){const f=tvLiveFee(L);book('TV Live-Spiele',f);rep.tv='📺 Live im TV: +'+fmtM(f)}
   if(st.k==='P'){const r0=Math.max(0,G.cup.r-1);let tv=tvCupRound(r0);const lv=(G.cup.lvDone||[]).some(x=>x[0]===G.uc||x[1]===G.uc);if(lv)tv+=niceRound(tvCupRound(r0)*1.2*(1+Math.max(0,C(opp).ts-cl.ts)/20));if(G.cup.alive.length===1||G.cup.win!=null)tv+=niceRound(tvCupRound(r0)*3);book('TV Pokal',tv);rep.tv='📺 TV Pokal'+(lv?' (live)':'')+': +'+fmtM(tv)}
-  if(st.k==='E'&&euFx){const i=st.e;if(i<8){const f=tvEuLeague(euFx.eu);book('TV Europapokal',f);rep.tv='📺 TV Europapokal (Ligaphase): +'+fmtM(f)}else if(i===16){const f=niceRound(EU_TVB[euFx.eu]*4*tvMarketF());book('TV Europapokal',f);rep.tv='📺 TV Finale: +'+fmtM(f)}else if(euFx.h===G.uc){const r=tvEuPayHome(i,euFx.a,euFx.eu);rep.tv='📺 TV-Rechte ('+r.why+'): +'+fmtM(r.fee)}}
+  if(st.k==='E'&&euFx){const i=st.e;if(i<8){const f=tvEuLeague(euFx.eu);book('TV Europapokal',f);rep.tv='📺 TV Europapokal (Ligaphase): +'+fmtM(f)}else if(i===16){const f=tvEuFinal(euFx.eu);book('TV Europapokal',f);rep.tv='📺 TV Finale: +'+fmtM(f)}else if(euFx.h===G.uc){const r=tvEuPayHome(i,euFx.a,euFx.eu);rep.tv='📺 TV-Rechte ('+r.why+'): +'+fmtM(r.fee)}}
   if(won&&G.sp.main)book('Sponsor',G.sp.main.win);
   const pts=gf>ga?3:gf===ga?1:0;
   if(st.k==='L'){const e=expPts(G.uc,opp,home);G.conf=clamp(G.conf+(pts-e)*2.6-(ga-gf>=4?3:0),0,100);G.fan=clamp(G.fan+(pts-e)*2,0,100)}
@@ -908,7 +908,7 @@ function euEvent(i,userRes){
  euPrepare(i);const lg=euLeg(i);
  for(const k in G.eu.comps){const comp=G.eu.comps[k];EU_K=k;
   if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];
-   for(const[h,a]of comp.rounds[i]){const r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a);const x=comp.tbl[h],y=comp.tbl[a];
+   for(const[h,a]of comp.rounds[i]){const r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a);for(const x of [h,a])if(x!==G.uc&&C(x))C(x).money+=EU_TVL[k];const x=comp.tbl[h],y=comp.tbl[a];
     x[0]++;y[0]++;x[4]+=r.gh;x[5]+=r.ga;y[4]+=r.ga;y[5]+=r.gh;if(r.gh>r.ga){x[1]++;y[3]++;x[6]+=3}else if(r.gh<r.ga){y[1]++;x[3]++;y[6]+=3}else{x[2]++;y[2]++;x[6]++;y[6]++}
     euResult(k,h,a,r.gh,r.ga);out.push([h,a,r.gh,r.ga])}
    comp.res.push(out);comp.r++;continue}
@@ -1826,9 +1826,10 @@ function tvCupLive(){const cup=G.cup;if(!cup||!cup.draw)return;const all=cup.ali
  const m=cup.lv.find(x=>x[0]===G.uc||x[1]===G.uc);if(m&&!all)news('📺 Unser Pokalspiel '+C(m[0]).name+' – '+C(m[1]).name+' wird live im TV übertragen.','info')}
 function tvCupLiveFee(opp){return niceRound(tvCupRound(G.cup.r)*1.2*(1+Math.max(0,C(opp).ts-UC().ts)/20))}
 // Europapokal: Marktpool in der Ligaphase, danach Verhandlungen je Heimspiel
-const EU_TVB={cl:900000,el:350000,ecl:150000},EU_TVL={cl:500000,el:180000,ecl:80000};
+const EU_TVB={cl:900000,el:350000,ecl:150000},EU_TVL={cl:600000,el:220000,ecl:100000};
 function tvMarketF(){const top=G.L.filter(X=>X.ci===UL().ci).sort((a,b)=>a.t-b.t)[0];return clamp((top?top.tv:UL().tv)/40,.25,2.2)}
-const tvEuLeague=k=>niceRound(EU_TVL[k]*tvMarketF());
+const tvEuLeague=k=>EU_TVL[k];// Ligaphase: zentral vermarktet, für alle Vereine gleich
+const tvEuFinal=k=>EU_TVB[k]*4;
 function tvEuValue(k,stage,opp){return niceRound(EU_TVB[k]*[1,1.4,1.9,2.6,3.5][stage]*tvMarketF()*(1+(C(opp).ts-62)/80)*(1+(UC().ts-62)/120))}
 function tvEuInit(){if(!G.eutv||G.eutv.y!==G.y)G.eutv={y:G.y,deals:{},pkg:null,neg:{}};return G.eutv}
 // bekannte Heimspiele in der K.-o.-Phase (ohne Auslosung auszulösen)
