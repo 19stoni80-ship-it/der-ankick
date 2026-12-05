@@ -173,7 +173,7 @@ function rateSide(S,O,m){
  let D=d/nd*Math.pow(nd/3.6,.25),M=mm/nm*Math.pow(nm/3.2,.25),A=a/na*Math.pow(na/3.2,.25);
  const t=S.tac;A*=1+.04*t.a;D*=1-.03*t.a;M*=1+(t.e-1)*.03;const pr=t.pr==null?1:t.pr;M*=1+.03*(pr-1);D*=1+.01*(pr-1);
  if(t.s==='konter'){A*=O.tac.a>0?1.06:.98}else if(t.s==='kurz'){M*=1.03;A*=.99}else if(t.s==='lang'){A*=1.02;M*=.98}else if(t.s==='fluegel'){A*=1.02}
- const hb=S.home&&!m.neutral?1.035:1;
+ const hb=S.home&&!m.neutral?(S.cid===G.uc&&G.nb&&G.nb.away?1.015:1.035+(S.cid===G.uc&&G.std&&G.std.nbx?(G.std.nbx.pk.hybrid?.004:0)+(G.std.nbx.pk.heiz?.003:0):0)):1;
  const tb=S.cid===G.uc?1+(G.tb||0)+(G.tkn>0?G.tkv||0:0)+.02*stf('ana')+(S.home?.01*stf('gk'):0):1;
  return{G:g*hb*tb,D:D*hb*tb,M:M*hb*tb,A:A*hb*tb};
 }
@@ -322,7 +322,7 @@ function sponsorOffers(){
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
 function startSeason(){
- bilClose();ycFinish();if(G.fac)staffSeason();G.ended=0;G.fin={};G.finY=G.y;G.finOpen=UC().money;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int')}}
+ bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.ended=0;G.fin={};G.finY=G.y;G.finOpen=UC().money;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int')}}
  G.C.forEach(cl=>{cl.ts=teamStr(cl);if(cl.id!==G.uc)cl.money=Math.max(cl.money,niceRound(2e5+Math.pow(1.18,cl.ts-50)*2e5))});
  aiListPlayers();seasonGoal();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
@@ -395,7 +395,7 @@ function finishStep(userRes){
  const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
- tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
+ tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
  // Training & Erholung
  weeklyTraining(st.k);
  // KI-Transfers, Angebote
@@ -772,7 +772,7 @@ function mkMain(n){const b=spBase()*(.7+R()*.35);const o=Object.assign(mkMainX(n
 function mkBan(n){const b=spBase()*.015*(.7+R()*.6);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
 function mkStad(n){const b=spBase()*.66*(.7+R()*.5)*(.6+UC().cap/60000);return{n:n+' Arena',fix:niceRound(b*.85),win:0,yrs:ri(3,8),max:niceRound(b*(1.1+R()*.3)),pat:spPat(3),msg:''}}
 function mkTaf(n){const lv=TAF_LVL[(G.std&&G.std.tf)||0];const b=spBase()*.035*lv.v*(.7+R()*.5);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
-function stadName(){return G.sp&&G.sp.stad?G.sp.stad.n:(UC().stn||UC().name+' Stadion')}
+function stadName(){if(G.stLock&&G.y<G.stLock.until)return G.stLock.n;return G.sp&&G.sp.stad?G.sp.stad.n:(UC().stn||UC().name+' Stadion')}
 function sponsorSeason(){
  const s=G.sp;if(!s)return;if(!s.so)s.so=[];
  if(s.main&&s.main.y<G.y){news('Der Vertrag mit Hauptsponsor '+s.main.n+' ist ausgelaufen.','board');s.main=null}
@@ -811,7 +811,7 @@ function spWeek(){const s=G.sp;if(!s)return;const now=G.step;const prem=UC().ts>
  if(s.ban.includes(null)){const L=s.bo;let tries=L.length<3?2:L.length<7?1:0;while(tries--&&R()<(L.length<3?.7:.3)*window){const n=!L.some(o=>o.n===SP_ES)&&R()<.08?SP_ES:pickName(SPONSORS.concat(BANNAMES));if(!n)break;add('bo',mkBan(n),2.2)}}
 }
 const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:kind==='a'?(G.sp.ao||(G.sp.ao=[])):G.sp.bo;
-function signSp(kind,i,fix,win,yrs){const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
+function signSp(kind,i,fix,win,yrs){if(kind==='s'&&G.stLock&&G.y<G.stLock.until)return{ok:0,msg:'Die Namensrechte sind bis '+G.stLock.until+' an '+G.stLock.sp+' vergeben.'};const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
  if(kind==='b'){const slot=s.ban.indexOf(null);if(slot<0){o.msg='Alle Bandenflächen sind belegt. Baue das Stadion aus, um mehr Werbefläche zu bekommen.';return{ok:0}}
   s.ban[slot]={n:o.n,fix,y:until};s.bo.splice(i,1);news('Bandenwerbung: '+o.n+' zahlt '+fmtM(fix)+' pro Saison bis '+lbl+'.','board');return{ok:1}}
  if(kind==='a'){s.taf={n:o.n,fix,y:until};s.ao=[];news('Anzeigetafel: '+o.n+' wirbt ab sofort für '+fmtM(fix)+' pro Saison bis '+lbl+'.','board');return{ok:1}}
@@ -1156,11 +1156,11 @@ const STD_COMP={L:['Meisterschaft',1],P:['Pokal',1.1],E:['Europapokal',1.35]};
 function stdPr(c){const s=std();if(!c||c==='L'||!STD_COMP[c])return s.pr;if(!s.prc)s.prc={};if(!s.prc[c]){s.prc[c]={};for(const[k]of STD_CAT)s.prc[c][k]=Math.max(1,Math.round(s.pr[k]*STD_COMP[c][1]))}return s.prc[c]}
 function stdGate(opp,mult,comp){
  const s=std(),cl=UC(),L=UL();const PR=stdPr(comp),cf=STD_COMP[comp]?STD_COMP[comp][1]:1;const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
- const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1);const cold=stdCold();
+ const nx=s.nbx;const nov=nx?Math.max(0,.15-.05*(G.y-nx.y0)):0;const site=nx?(NB_SITE[nx.site]||[])[4]||0:0;const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1)*(1+nov+site)*(nx&&nx.mode==='fert'?.96:1);const cold=stdCold()&&!(nx&&nx.pk.heiz);const awF=G.nb&&G.nb.away?Math.min(1,nbAwayCap()/Math.max(1,cl.cap)):1;
  const out={by:{},tot:0,rev:0};
  for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
-  const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?.5+cl.ts/120:1;
-  const a=Math.round(clamp(D*(cp/cl.cap)*Math.pow(ref/PR[k],el)*w*pres,0,cp));out.by[k]=a;out.tot+=a;out.rev+=a*PR[k]}
+  const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?(.5+cl.ts/120)*(nx&&nx.pk.biz?1.2:1)*(1+site):1;
+  const a=Math.round(clamp(D*awF*(cp/cl.cap)*Math.pow(ref/PR[k],el)*w*pres,0,cp*awF));out.by[k]=a;out.tot+=a;out.rev+=a*PR[k]}
  return out}
 function stdSeatCost(k){const c=STD_CAT.find(x=>x[0]===k)[3];return Math.round(c*(1+UC().cap/150000))}
 function stdRoofCost(k){return Math.round((k==='steh_o'?450:550)*(1+UC().cap/150000))}
@@ -1179,7 +1179,7 @@ function stdWeek(homeKind){const st=std(),cl=UC();const nm=k=>STD_CAT.find(x=>x[
  if(st.fb){st.fb.w--;if(st.fb.w<=0){st.fb=null;st.fl++;news('Das neue Flutlicht strahlt mit '+nfE(FL_LVL[st.fl].lux)+' Lux!','stadium')}}
  if(st.tfb){st.tfb.w--;if(st.tfb.w<=0){st.tfb=null;st.tf=(st.tf||0)+1;news('Neue Anzeigetafel: '+TAF_LVL[st.tf].n+' ('+TAF_LVL[st.tf].m+' m²) ist in Betrieb!','stadium')}}
  if(st.tf)book('Anzeigetafel (Unterhalt)',-Math.round(TAF_LVL[st.tf].c*.0015));
- book('Stadionunterhalt',-Math.round(cl.cap*1.2+st.c.loge*4));if(st.fl)book('Flutlicht',-Math.round(st.fl*1500));
+ book('Stadionunterhalt',-Math.round((cl.cap*1.2+st.c.loge*4)*(st.nbx&&st.nbx.pk.solar?.7:1)));if(st.nbx&&st.nbx.pk.museum)book('Stadionmuseum',Math.round(cl.fb*.6+G.fan*150));if(homeKind&&G.nb&&G.nb.away)book('Ausweichstadion (Miete)',-niceRound(nbAwayCap()*3));if(st.fl)book('Flutlicht',-Math.round(st.fl*1500));
  if(homeKind){const need=homeKind==='E'?Math.max(FL_EURO,flNeed()):flNeed();
   if(st.fl<need){const fine=niceRound((UL().tv*1e6*.01+20000)*(need-st.fl));book('Lizenzauflagen',-fine);G.conf=clamp(G.conf-1,0,100);
    if(!st.warn||st.warn!==G.y){st.warn=G.y;news('Unser Flutlicht erfüllt die Auflagen nicht ('+nfE(FL_LVL[st.fl].lux)+' statt '+nfE(FL_LVL[need].lux)+' Lux). Bei jedem Heimspiel wird eine Strafe fällig.','board')}}}}
@@ -1933,3 +1933,61 @@ function crsStart(k,t){const s=G.staff[k];const c=CRS.find(x=>x[0]===t);if(!s||s
  news(STAFF.find(x=>x[0]===k)[1]+' '+s.n+' besucht den '+c[1]+' ('+c[3]+' '+(c[3]>1?'Wochen':'Woche')+', '+fmtM(cost)+').','board');return ''}
 function crsWeek(){for(const k in G.staff||{}){const s=G.staff[k];if(!s.crs||s.cl!==G.uc)continue;s.crs.wl--;if(s.crs.wl>0)continue;const c=CRS.find(x=>x[0]===s.crs.t);const q0=s.q;s.q=Math.min(99,s.q+s.crs.g);delete s.crs;s.sat=Math.min(2,stSat(s)+1);
  news(s.n+' hat den '+c[1]+' abgeschlossen: Qualität '+q0+' → '+s.q+'. Mit der besseren Qualifikation steigen auch seine Gehaltswünsche.','board')}}
+
+// ---------- Stadionneubau ----------
+const NB_SITE={alt:['Am alten Standort','Abriss und Neubau – günstig, aber während der Bauzeit spielen wir im Ausweichstadion.',1,0,0],rand:['Neues Grundstück am Stadtrand','Etwas teurer (Grundstück). Das alte Stadion bleibt bis zur Eröffnung in Betrieb und wird danach verkauft.',1.08,1,0],city:['Innenstadtlage','Am teuersten, dafür dauerhaft mehr Zuschauer und VIP-Umsatz. Das alte Stadion wird verkauft.',1.35,1,.08]};
+const NB_PK={dach:['Dach rundum','alle Plätze überdacht, bessere Akustik',220,0],heiz:['Rasenheizung','keine Spielausfälle im Winter, bester Rasen',0,1500000],video:['Videowürfel 360°','größte Anzeigetafel ab Eröffnung',0,5500000],biz:['Business-Seats','mehr VIP-Umsatz',0,2500000],museum:['Museum & Fanshop','eigene Einnahmen jede Woche',0,3000000],hybrid:['Hybridrasen','robuster Rasen, kleiner Heimvorteil',0,1000000],solar:['Solardach','30 % weniger Unterhalt',0,4000000]};
+const NB_MODE={std:['Standard','etwa 2 Saisons',1,95],exp:['Express','etwa 1 Saison, rund 30 % teurer',1.3,55],fert:['Fertigbau-Arena','günstig und schnell, aber weniger Atmosphäre',.8,45]};
+function nbCost(o){const site=NB_SITE[o.site]||NB_SITE.alt;const cap=o.cap;const loge=Math.round(cap*o.loge/100),steh=Math.round(cap*o.steh/100),sitz=cap-loge-steh;
+ const f=1+cap/150000;let seats=(steh*900+sitz*1600+loge*9000)*f;if(o.pk.dach)seats+=cap*NB_PK.dach[2]*f;
+ let pk=0;for(const k in o.pk)if(o.pk[k])pk+=NB_PK[k][3];const land=site[3]?niceRound(2e6+cap*120):0;const demo=o.site==='alt'?niceRound(cap*40+5e5):0;
+ const sub=(seats+pk)*site[2]*NB_MODE[o.mode][2];return{seats:niceRound(seats*site[2]*NB_MODE[o.mode][2]),pk:niceRound(pk*site[2]*NB_MODE[o.mode][2]),land,demo,tot:niceRound(sub+land+demo),weeks:NB_MODE[o.mode][3],steh,sitz,loge}}
+function nbRev(){if(G.bil&&G.bil[0]){return Object.values(G.bil[0].fin).filter(v=>v>0).reduce((s,v)=>s+v,0)}const cl=UC();return cl.fb*cl.price*25+UL().tv*1e6*.5+spBase()*1.5}
+function nbLoanRate(){return Math.round((6.2-G.conf/40+(G.loan>0?.5:0))*10)/10}
+const nbAnn=(amt,r,n)=>amt>0?Math.round(amt*(r/100)/(1-Math.pow(1+r/100,-n))):0;
+function nbSpOffers(cap){const L=UL();return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const yrs=[10,12,15][i];return{n,yrs,amt:niceRound((cap*40+L.tv*1e6*.05)*yrs*(.8+R()*.35))}})}
+function nbAnlMax(){return niceRound(UC().fb*G.fan*2.2)}
+function nbCityAsk(o,more){const c=o.city||(o.city={});const cost=nbCost(o).tot;if(c.no)return 'Die Stadt hat den Antrag bereits abgelehnt.';
+ if(!c.amt){const ch=clamp(.35+G.conf/250+(o.cap>=20000?.15:0)+(o.site==='alt'?.1:0),.1,.85);if(R()>ch){c.no=1;return 'Die Stadt lehnt einen Zuschuss ab – kein Geld im Haushalt.'}
+  c.amt=niceRound(cost*(.06+R()*.1));c.cond=pick(['Das Stadion steht für 3 Konzerte pro Jahr zur Verfügung.','Länderspiele und Pokalendspiele dürfen im Stadion stattfinden.','Ein Teil der Tribüne wird für Schulsport genutzt.']);return 'Die Stadt bietet '+fmtM(c.amt)+' Zuschuss. Auflage: '+c.cond}
+ if(more){if(c.neg)return 'Die Stadt hat ihr letztes Wort gesprochen.';c.neg=1;if(R()<.5){c.amt=niceRound(c.amt*1.25);return 'Erfolg! Die Stadt erhöht auf '+fmtM(c.amt)+'.'}c.amt=0;c.no=1;return 'Die Stadt ist verärgert und zieht das Angebot zurück.'}return ''}
+function nbStart(o){if(G.nb&&G.nb.phase==='build')return 'Es läuft bereits ein Neubau.';const c=nbCost(o);const cl=UC();
+ const eq=Math.max(0,Math.round(o.eq||0)),loan=Math.max(0,Math.round(o.loan||0)),anl=Math.max(0,Math.round(o.anl||0));const sp=o.sp!=null&&o.spo?o.spo[o.sp]:null;const city=o.city&&o.city.acc&&o.city.amt?o.city.amt:0;
+ if(eq>cl.money)return 'Das Eigenkapital übersteigt den Kontostand.';if(loan>c.tot*.6)return 'Die Bank finanziert höchstens 60 % der Baukosten.';if(anl>nbAnlMax())return 'So viel Geld bringen die Fans nicht auf (max. '+fmtM(nbAnlMax())+').';
+ const fin=eq+loan+anl+(sp?sp.amt:0)+city;if(fin<c.tot)return 'Die Finanzierung deckt die Kosten nicht: es fehlen '+fmtM(c.tot-fin)+'.';
+ if(G.conf<30)return 'Der Vorstand lehnt ab: Ihm fehlt das Vertrauen in dich (Vorstandsvertrauen unter 30).';
+ const rev=nbRev();if(G.loan+loan+anl>rev*5)return 'Der Vorstand lehnt ab: Die Schulden wären zu hoch ('+fmtM(G.loan+loan+anl)+' bei rund '+fmtM(rev)+' Jahresumsatz). Mehr Eigenkapital oder Sponsorgeld nötig.';
+ const r=nbLoanRate();const nm=(sp?sp.n+' Arena':(o.name||'').trim())||UC().name+' Arena';
+ G.nb={phase:'build',o:JSON.parse(JSON.stringify({site:o.site,cap:o.cap,steh:o.steh,loge:o.loge,pk:o.pk,mode:o.mode})),cost:c.tot,weeks:c.weeks,wl:c.weeks,ms:0,y0:G.y,name:nm,away:o.site==='alt',acc:0,cap0:cl.cap,ev:[]};
+ const fin0=G.fin;const inc=(k,v)=>{fin0[k]=(fin0[k]||0)+v};G.nb.acct=loan+anl+(sp?sp.amt:0)+city;
+ if(loan){G.nbl={amt:loan,r,yrs:o.lyrs||20,y0:G.y+1,ann:nbAnn(loan,r,o.lyrs||20)}}
+ if(anl){G.nba={amt:anl,r:4,y0:G.y,yrs:7};G.fan=clamp(G.fan+5,0,100)}
+ if(sp){inc('Namensrechte Stadion (Vorauszahlung)',sp.amt);G.stLock={n:sp.n+' Arena',until:G.y+sp.yrs,sp:sp.n}}
+ if(city){inc('Zuschuss Stadt',city);G.nb.cond=o.city.cond}
+ news('Spatenstich! Der Bau des neuen Stadions „'+nm+'“ beginnt: '+fmtN0(o.cap)+' Plätze, Kosten '+fmtM(c.tot)+', geplante Bauzeit '+c.weeks+' Wochen.'+(G.nb.away?' Bis zur Eröffnung spielen wir im Ausweichstadion.':''),'stadium');
+ G.stdhist=G.stdhist||[];G.stdhist.unshift({y:G.y,t:'Baubeginn „'+nm+'“ ('+fmtN0(o.cap)+' Plätze, '+fmtM(c.tot)+')'});return ''}
+const NB_MS=[[.1,'Die Bagger rollen: Fundamente und Erdarbeiten laufen.'],[.4,'Rohbau steht! Die Tribünen nehmen Form an.'],[.75,'Das Dach wird aufgesetzt.'],[.95,'Endspurt: Sitze, Rasen und Technik werden installiert.']];
+function nbWeek(){const nb=G.nb;if(!nb||nb.phase!=='build')return;const ns=G.sched.length;
+ const pay=Math.round(nb.cost/nb.weeks);book('Stadionneubau',-pay);const fa=Math.min(nb.acct||0,pay);if(fa>0){UC().money+=fa;nb.acct-=fa}nb.wl--;const prog=1-nb.wl/nb.weeks;
+ while(nb.ms<NB_MS.length&&prog>=NB_MS[nb.ms][0]){news('Stadionneubau: '+NB_MS[nb.ms][1]+' ('+Math.round(NB_MS[nb.ms][0]*100)+' %)','stadium');nb.ms++}
+ if(R()<.018){const x=R();if(x<.4){const d=ri(3,6);nb.wl+=d;nb.weeks+=d;nb.ev.unshift('Verzögerung: Lieferengpass – '+d+' Wochen später fertig.')}else if(x<.7){const m=niceRound(nb.cost*(.03+R()*.05));book('Stadionneubau (Mehrkosten)',-m);nb.ev.unshift('Kostensteigerung: Baumaterial teurer, '+fmtM(m)+' Mehrkosten.')}else if(x<.85){const d=ri(2,4);nb.wl+=d;nb.weeks+=d;nb.ev.unshift('Streit mit Anrainern: Baustopp, '+d+' Wochen Verzögerung.')}else{const d=Math.min(nb.wl-1,ri(2,4));if(d>0){nb.wl-=d;nb.ev.unshift('Glücksfall: Gutes Wetter – '+d+' Wochen schneller!')}}
+  if(nb.ev[0])news('Stadionneubau: '+nb.ev[0],'stadium')}
+ if(nb.wl<=0)nbOpen()}
+function nbBoost(){const nb=G.nb;if(!nb||nb.phase!=='build'||nb.boost===nb.ms)return 'Gerade nicht möglich.';const c=niceRound(nb.cost*.04);if(UC().money<c)return 'Dafür fehlt das Geld ('+fmtM(c)+').';
+ const d=Math.min(nb.wl-1,ri(3,5));if(d<=0)return 'Das Stadion ist fast fertig.';book('Stadionneubau (Beschleunigung)',-c);nb.wl-=d;nb.boost=nb.ms;nb.ev.unshift('Beschleunigt: Zusatzschichten für '+fmtM(c)+' – '+d+' Wochen früher fertig.');return ''}
+function nbOpen(){const nb=G.nb;const o=nb.o;const st=std(),cl=UC();const c=nbCost(o);
+ if(o.site!=='alt'){const v=niceRound(nb.cap0*350);book('Verkauf altes Stadion',v);news('Das alte Stadion wurde für '+fmtM(v)+' verkauft.','stadium')}
+ const roof=!!o.pk.dach;st.c={steh_o:roof?0:Math.round(c.steh*.3),steh_d:roof?c.steh:c.steh-Math.round(c.steh*.3),sitz_o:0,sitz_d:c.sitz,loge:c.loge};st.fl=Math.max(st.fl,4);st.b=null;
+ if(o.pk.video)st.tf=4;else st.tf=Math.max(st.tf||0,2);st.nbx={y0:G.y,site:o.site,mode:o.mode,pk:o.pk};
+ const L=UL();for(const[k,,m]of STD_CAT)st.pr[k]=Math.max(st.pr[k],Math.round(L.pr*m*1.1));st.prc=null;stdSync();cl.fb=Math.max(cl.fb,cl.cap*.75);
+ if(nb.acct>0){UC().money+=nb.acct;nb.acct=0}nb.phase='done';nb.away=false;nb.yOpen=G.y;cl.stn=nb.name;G.fan=clamp(G.fan+8,0,100);
+ G.stdhist=G.stdhist||[];G.stdhist.unshift({y:G.y,t:'Eröffnung „'+stadName()+'“ mit '+fmtN0(cl.cap)+' Plätzen'});
+ news('🏟️ Eröffnung! Das neue Stadion „'+stadName()+'“ ist fertig: '+fmtN0(cl.cap)+' Plätze. Die Fans sind begeistert!','stadium');
+ // Eröffnungsspiel gegen einen großen Klub
+ try{calInit();const big=G.C.filter(c=>!c.nat&&!c.guest&&c.id!==G.uc&&c.ts>cl.ts+5).sort((a,b)=>b.ts-a.ts).slice(0,12);const opp=pick(big.length?big:G.C.filter(c=>c.id!==G.uc&&!c.nat));
+  for(let i=G.step+1;i<Math.min(G.sched.length,G.step+8);i++){const t=calFreeDay(i,'fr');if(t!=null&&!calBookFriendly(t,opp.id,true)){const e=G.cal.ev.find(x=>x.t==='fr'&&x.d===t);if(e){e.open=1;e.inc=e.inc*4;e.gage=0}news('Eröffnungsspiel am '+fmtDay(t)+' gegen '+opp.name+' – ausverkauft erwartet!','stadium');break}}}catch(e){}}
+function nbSeason(){if(G.nbl&&G.y>=G.nbl.y0+G.nbl.yrs){news('Der Stadionkredit ist vollständig abbezahlt!','board');G.nbl=null}
+ if(G.nba&&G.y>=G.nba.y0+G.nba.yrs){book('Fan-Anleihe (Rückzahlung)',-G.nba.amt);news('Die Fan-Anleihe über '+fmtM(G.nba.amt)+' wurde an die Fans zurückgezahlt.','board');G.nba=null}
+ if(G.stLock&&G.y>=G.stLock.until){news('Die Namensrechte von '+G.stLock.sp+' sind ausgelaufen – der Stadionname kann neu vergeben werden.','board');G.stLock=null}}
+function nbFinWeek(){const ns=G.sched.length;if(G.nbl&&G.y>=G.nbl.y0)book('Stadionkredit (Zins und Tilgung)',-Math.round(G.nbl.ann/ns));if(G.nba)book('Fan-Anleihe (Zinsen)',-Math.round(G.nba.amt*G.nba.r/100/ns))}
+const nbAwayCap=()=>G.nb&&G.nb.away?Math.min(15000,Math.round((G.nb.cap0||12000)*.6/500)*500):0;
