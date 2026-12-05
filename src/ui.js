@@ -268,13 +268,12 @@ SCR.stadion=()=>{
 function lgSelect(cur){return `<select data-ch="lgsel">${COUNTRIES.map((co,ci)=>`<optgroup label="${co.n}">${G.L.filter(L=>L.ci===ci).map(L=>`<option value="${L.id}" ${L.id===cur?'selected':''}>${co.n} · ${L.n}</option>`).join('')}</optgroup>`).join('')}</select>`}
 SCR.liga=()=>{
  const L=G.L[UI.lg??UC().lg];const rd=UI.rd!=null&&UI.rd<L.res.length?UI.rd:L.res.length-1;
- const scorers=L.ids.flatMap(id=>C(id).sq.map(P)).filter(p=>p.st[1]>0).sort((a,b)=>b.st[1]-a.st[1]).slice(0,15);
  const res=rd>=0?L.res[rd]:null;
  return `<h2>Ligen</h2><div class="card row" style="margin-bottom:14px">${lgSelect(L.id)}<span class="mu small">${L.r}/${L.fx.length} Spieltage gespielt</span></div>
  <div class="grid g2"><div class="card"><h3>Tabelle</h3>${tableHTML(L,table(L),0)}<p class="small mu" style="margin:8px 0 0">Grüner Rand: Aufstieg/Meister · Roter Rand: Abstieg</p>${isAutSplit(L)?`<p class="small" style="margin:8px 0 0"><b>Modus:</b> 22 Runden Grunddurchgang, danach Meistergruppe (Plätze 1–6) und Qualifikationsgruppe (7–12) mit je 10 Runden. Die Punkte werden seit 2026/27 nicht mehr halbiert. Meister ist der Erste der Meistergruppe, der Letzte der Qualifikationsgruppe steigt ab. Europacup-Play-off: Halbfinale Erster der Qualifikationsgruppe gegen Vierten der Meistergruppe (ein Spiel), Finale gegen den Dritten der Meistergruppe (Hin- und Rückspiel).</p>`:''}</div>
  <div class="grid" style="align-content:start"><div class="card"><h3>Ergebnisse <span class="row">${rd>0?`<button class="btn sm" data-a="rd" data-v="${rd-1}">◂</button>`:''}<span class="small">${rd>=0?rd+1+'. Spieltag':'noch nicht gespielt'}</span>${rd<L.res.length-1?`<button class="btn sm" data-a="rd" data-v="${rd+1}">▸</button>`:''}</span></h3>
   ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:''}</div>
-  <div class="card"><h3>Torjäger</h3><table><tbody>${scorers.map((p,i)=>`<tr><td class="num">${i+1}</td><td>${esc(pname(p))}</td><td class="small mu">${esc(C(p.cl)?.name||'')}</td><td class="num"><b>${p.st[1]}</b></td></tr>`).join('')||'<tr><td class="mu">Noch keine Tore.</td></tr>'}</tbody></table></div></div></div>`;
+  ${statsCard('L',L.ids.flatMap(id=>C(id).sq.map(P)))}</div></div>`;
 };
 SCR.pokal=()=>{
  const cup=G.cup;const co=COUNTRIES[UL().ci];const alive=cup.alive.includes(G.uc);
@@ -978,7 +977,15 @@ SCR.gelaende=()=>{
 SCR.pokale=()=>{const pk=UI.pk||'land';const co=COUNTRIES[UL().ci];
  const tabs=[['land',co.cup],['cl','Champions League'],['el','Europa League'],['ecl','Conference League']];
  let body;if(pk==='land')body=SCR.pokal();else{UI.euk=pk;body=SCR.euro()}
- return `<h2>Pokale</h2>${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${body.replace(/<h2>[^<]*<\/h2>/,'')}</div>`};
+ return `<h2>Pokale</h2>${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${body.replace(/<h2>[^<]*<\/h2>/,'')}<div style="margin-top:14px">${statsCard(pk==='land'?'P':pk)}</div></div>`};
+// ---------- Ranglisten je Bewerb: Tore, Assists, Scorer ----------
+const ST_T=[['g','Torschützen',1],['a','Assists',2],['s','Scorer',0]];
+function statsCard(key,pool){const t=UI.stt&&UI.stt[key]||'g';const ix={g:1,a:2}[t];
+ const v=p=>{const c=p.cs&&p.cs[key];if(!c)return 0;return t==='s'?c[1]+c[2]:c[ix]};
+ const list=(pool||Object.values(G.P)).filter(p=>p&&p.cs&&p.cs[key]&&v(p)>0).sort((a,b)=>v(b)-v(a)||(b.cs[key][1]-a.cs[key][1])||(a.cs[key][0]-b.cs[key][0])).slice(0,20);
+ return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Ranglisten</h3><span class="chips">${ST_T.map(([k,l])=>`<button class="btn sm ${t===k?'on':''}" data-a="stt" data-v="${key}:${k}">${l}</button>`).join('')}</span></div>
+ <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Spieler</th><th>Verein</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Assists</th><th class="num">${t==='s'?'Scorer':''}</th></tr></thead><tbody>${list.map((p,i)=>{const c=p.cs[key];return `<tr class="click ${p.cl===G.uc?'me':''}" data-a="player" data-v="${p.id}"><td class="num">${i+1}</td><td>${posTag(p.p)} ${esc(pname(p))}</td><td class="small">${p.cl>=0&&C(p.cl)?`<span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(p.cl),16)}${esc(C(p.cl).name)}</span>`:'<span class="mu">vereinslos</span>'}</td><td class="num">${c[0]}</td><td class="num">${t==='g'?'<b>'+c[1]+'</b>':c[1]}</td><td class="num">${t==='a'?'<b>'+c[2]+'</b>':c[2]}</td><td class="num">${t==='s'?'<b>'+(c[1]+c[2])+'</b>':''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mu">Noch keine Einträge in diesem Bewerb.</td></tr>'}</tbody></table></div>`}
+Object.assign(ACT,{stt:v=>{const[k,t]=v.split(':');UI.stt=UI.stt||{};UI.stt[k]=t;renderAll()}});
 // ---------- Nationalteams ----------
 function ntRow(id,extra){const t=C(id);return `<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(t,16)}<span>${esc(t.name)}</span>${extra||''}</span>`}
 function ntTableHTML(g,mark){const tb=table(g);return `<table><thead><tr><th>#</th><th>Team</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];return `<tr class="${C(id).code===UC().c?'me':''} ${mark?mark(i,id):''}"><td class="num">${i+1}</td><td>${ntRow(id)}</td><td class="num">${x[0]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table>`}

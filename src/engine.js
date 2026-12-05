@@ -57,7 +57,7 @@ const CP={AV:{IV:.9,FL:.85,DM:.8},IV:{AV:.88,DM:.88},DM:{ZM:.93,IV:.86,AV:.78},Z
 function compat(pp,slot){if(pp===slot)return 1;if(pp==='TW'||slot==='TW')return .3;return CP[pp][slot]||.7}
 function peff(p,slot){const b=p.s+p.fo*.5+(p.mo-60)*.05;const fit=p.fi>=85?1:1-(85-p.fi)*.007;return b*compat(p.p,slot||p.p)*fit}
 // Sperren gelten nur im Wettbewerb, in dem sie entstanden sind (L Liga, P Pokal, E Europapokal); Test- und Länderspiele sind frei
-let CUR_COMP=null;
+let CUR_COMP=null,EU_K=null;
 const stepComp=()=>{const st=G.sched&&G.sched[Math.min(G.step,G.sched.length-1)];return !st?'L':st.k==='P'?'P':st.k==='E'?'E':st.k==='L'?'L':'F'};
 const susIn=(p,c)=>{if(typeof c!=='string'||!c)c=CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
 const avail=(p,c)=>p.inj<=0&&susIn(p,typeof c==='string'?c:null)<=0;
@@ -187,7 +187,7 @@ const TX={
 };
 const fillT=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]||'');
 class Match{
- constructor(h,a,o={}){this.comp=o.nat?'N':stepComp();CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
+ constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
  lvl(){return this.agg?(this.g[0]+this.agg[0])===(this.g[1]+this.agg[1]):this.g[0]===this.g[1]}
  rate(){this.r=[rateSide(this.s[0],this.s[1],this),rateSide(this.s[1],this.s[0],this)]}
  say(t,k,side){if(this.txt)this.log.push({m:this.min,t,k,side})}
@@ -255,6 +255,7 @@ class Match{
     if(pos==='TW'||pos==='IV'||pos==='AV')g+=ga===0?-.6:ga>1?(ga-1)*.3:0;
     if(S.red.some(r=>r[0]===id))g+=1.5;g-=(p.s-cl.ts)/15;g=clamp(Math.round(g*2)/2,1,6);gr[id]=g;
     p.st[0]++;p.st[1]+=S.gl[id]||0;p.st[2]+=S.as[id]||0;p.st[5]+=g;p.st[6]++;p.ct[0]++;p.ct[1]+=S.gl[id]||0;
+    {const ck=this.comp==='E'?(this.euk||'E'):this.comp==='P'?'P':'L';const cs=(p.cs=p.cs||{});const c=cs[ck]||(cs[ck]=[0,0,0]);c[0]++;c[1]+=S.gl[id]||0;c[2]+=S.as[id]||0}
     if(S.yc[id]===1){p.st[3]++;if(cc==='L'&&p.st[3]%5===0){setSus(p,2);newSus.add(id)}}
     p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3,20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
    for(const id of cl.sq){const p=P(id);if(!newSus.has(id)){if(cc==='L'){if(p.sus>0)p.sus--}else if(p.susc&&p.susc[cc]>0)p.susc[cc]--};p.mo=clamp(p.mo+res*4+(S.played.has(id)?1:-1),0,100)}
@@ -583,7 +584,7 @@ function endSeason(){
  const leaving=[];
  for(const id in G.P){const p=G.P[id];p.a++;
   if(p.a>=32)p.s-=ri(0,3)*(p.a-30)/4;else if(p.a<=23&&p.s<p.pt)p.s+=R()*(p.pt-p.s)*.15;
-  p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.sus=0;p.susc={};p.fi=100;p.fo=0;
+  p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.cs={};p.sus=0;p.susc={};p.fi=100;p.fo=0;
   if((p.a>=34&&R()<(p.a-33)*.25)||p.a>=39){if(p.cl===G.uc){leaving.push(pname(p)+' (Karriereende)');promRetire(p)}if(p.cl>=0)moveP(p,-1);delete G.P[id];continue}
   if(p.cl<0){if(p.a>33||R()<.3)delete G.P[id];continue}
   if(p.c<=G.y){if(p.cl===G.uc){leaving.push(pname(p)+' (Vertragsende)');moveP(p,-1)}else if(R()<.8){p.c=G.y+1+ri(1,3);p.w=wageFor(p)}else moveP(p,-1)}
@@ -899,7 +900,7 @@ function euResult(k,h,a,gh,ga){const u=h===G.uc||a===G.uc;
 // Ein Europapokal-Termin für alle drei Wettbewerbe
 function euEvent(i,userRes){
  euPrepare(i);const lg=euLeg(i);
- for(const k in G.eu.comps){const comp=G.eu.comps[k];
+ for(const k in G.eu.comps){const comp=G.eu.comps[k];EU_K=k;
   if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];
    for(const[h,a]of comp.rounds[i]){const r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a);const x=comp.tbl[h],y=comp.tbl[a];
     x[0]++;y[0]++;x[4]+=r.gh;x[5]+=r.ga;y[4]+=r.ga;y[5]+=r.gh;if(r.gh>r.ga){x[1]++;y[3]++;x[6]+=3}else if(r.gh<r.ga){y[1]++;x[3]++;y[6]+=3}else{x[2]++;y[2]++;x[6]++;y[6]++}
@@ -914,7 +915,7 @@ function euEvent(i,userRes){
    else if(lg==='F'){const r=(userRes&&mine)?userRes:simMatch(t.h,t.a,{cup:true,neutral:true});t.l1=[r.gh,r.ga,r.pens];t.w=r.gh>r.ga?t.h:r.ga>r.gh?t.a:(r.pens[0]>r.pens[1]?t.h:t.a);comp.win=t.w;euCp(t.w,2);
     news(C(t.w).name+' gewinnt die '+comp.n+'!','cup');if(t.w===G.uc){book('Europapokal',EU_PRIZE[k].win);G.conf=clamp(G.conf+15,0,100);G.fan=clamp(G.fan+15,0,100);G.mrep=clamp(G.mrep+12,0,100)}}}
  }
- G.eu.ev=i+1;
+ EU_K=null;G.eu.ev=i+1;
 }
 function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.comps[k];if(G.eu.ev<8)return true;if(comp.win!=null||G.eu.ev>=EU_EV)return false;
  euPrepare(G.eu.ev);const tb=comp.final||euTable(comp);

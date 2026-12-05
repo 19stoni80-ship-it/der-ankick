@@ -717,7 +717,7 @@ const CP={AV:{IV:.9,FL:.85,DM:.8},IV:{AV:.88,DM:.88},DM:{ZM:.93,IV:.86,AV:.78},Z
 function compat(pp,slot){if(pp===slot)return 1;if(pp==='TW'||slot==='TW')return .3;return CP[pp][slot]||.7}
 function peff(p,slot){const b=p.s+p.fo*.5+(p.mo-60)*.05;const fit=p.fi>=85?1:1-(85-p.fi)*.007;return b*compat(p.p,slot||p.p)*fit}
 // Sperren gelten nur im Wettbewerb, in dem sie entstanden sind (L Liga, P Pokal, E Europapokal); Test- und Länderspiele sind frei
-let CUR_COMP=null;
+let CUR_COMP=null,EU_K=null;
 const stepComp=()=>{const st=G.sched&&G.sched[Math.min(G.step,G.sched.length-1)];return !st?'L':st.k==='P'?'P':st.k==='E'?'E':st.k==='L'?'L':'F'};
 const susIn=(p,c)=>{if(typeof c!=='string'||!c)c=CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
 const avail=(p,c)=>p.inj<=0&&susIn(p,typeof c==='string'?c:null)<=0;
@@ -847,7 +847,7 @@ const TX={
 };
 const fillT=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]||'');
 class Match{
- constructor(h,a,o={}){this.comp=o.nat?'N':stepComp();CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
+ constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
  lvl(){return this.agg?(this.g[0]+this.agg[0])===(this.g[1]+this.agg[1]):this.g[0]===this.g[1]}
  rate(){this.r=[rateSide(this.s[0],this.s[1],this),rateSide(this.s[1],this.s[0],this)]}
  say(t,k,side){if(this.txt)this.log.push({m:this.min,t,k,side})}
@@ -915,6 +915,7 @@ class Match{
     if(pos==='TW'||pos==='IV'||pos==='AV')g+=ga===0?-.6:ga>1?(ga-1)*.3:0;
     if(S.red.some(r=>r[0]===id))g+=1.5;g-=(p.s-cl.ts)/15;g=clamp(Math.round(g*2)/2,1,6);gr[id]=g;
     p.st[0]++;p.st[1]+=S.gl[id]||0;p.st[2]+=S.as[id]||0;p.st[5]+=g;p.st[6]++;p.ct[0]++;p.ct[1]+=S.gl[id]||0;
+    {const ck=this.comp==='E'?(this.euk||'E'):this.comp==='P'?'P':'L';const cs=(p.cs=p.cs||{});const c=cs[ck]||(cs[ck]=[0,0,0]);c[0]++;c[1]+=S.gl[id]||0;c[2]+=S.as[id]||0}
     if(S.yc[id]===1){p.st[3]++;if(cc==='L'&&p.st[3]%5===0){setSus(p,2);newSus.add(id)}}
     p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3,20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
    for(const id of cl.sq){const p=P(id);if(!newSus.has(id)){if(cc==='L'){if(p.sus>0)p.sus--}else if(p.susc&&p.susc[cc]>0)p.susc[cc]--};p.mo=clamp(p.mo+res*4+(S.played.has(id)?1:-1),0,100)}
@@ -1243,7 +1244,7 @@ function endSeason(){
  const leaving=[];
  for(const id in G.P){const p=G.P[id];p.a++;
   if(p.a>=32)p.s-=ri(0,3)*(p.a-30)/4;else if(p.a<=23&&p.s<p.pt)p.s+=R()*(p.pt-p.s)*.15;
-  p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.sus=0;p.susc={};p.fi=100;p.fo=0;
+  p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.cs={};p.sus=0;p.susc={};p.fi=100;p.fo=0;
   if((p.a>=34&&R()<(p.a-33)*.25)||p.a>=39){if(p.cl===G.uc){leaving.push(pname(p)+' (Karriereende)');promRetire(p)}if(p.cl>=0)moveP(p,-1);delete G.P[id];continue}
   if(p.cl<0){if(p.a>33||R()<.3)delete G.P[id];continue}
   if(p.c<=G.y){if(p.cl===G.uc){leaving.push(pname(p)+' (Vertragsende)');moveP(p,-1)}else if(R()<.8){p.c=G.y+1+ri(1,3);p.w=wageFor(p)}else moveP(p,-1)}
@@ -1559,7 +1560,7 @@ function euResult(k,h,a,gh,ga){const u=h===G.uc||a===G.uc;
 // Ein Europapokal-Termin für alle drei Wettbewerbe
 function euEvent(i,userRes){
  euPrepare(i);const lg=euLeg(i);
- for(const k in G.eu.comps){const comp=G.eu.comps[k];
+ for(const k in G.eu.comps){const comp=G.eu.comps[k];EU_K=k;
   if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];
    for(const[h,a]of comp.rounds[i]){const r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a);const x=comp.tbl[h],y=comp.tbl[a];
     x[0]++;y[0]++;x[4]+=r.gh;x[5]+=r.ga;y[4]+=r.ga;y[5]+=r.gh;if(r.gh>r.ga){x[1]++;y[3]++;x[6]+=3}else if(r.gh<r.ga){y[1]++;x[3]++;y[6]+=3}else{x[2]++;y[2]++;x[6]++;y[6]++}
@@ -1574,7 +1575,7 @@ function euEvent(i,userRes){
    else if(lg==='F'){const r=(userRes&&mine)?userRes:simMatch(t.h,t.a,{cup:true,neutral:true});t.l1=[r.gh,r.ga,r.pens];t.w=r.gh>r.ga?t.h:r.ga>r.gh?t.a:(r.pens[0]>r.pens[1]?t.h:t.a);comp.win=t.w;euCp(t.w,2);
     news(C(t.w).name+' gewinnt die '+comp.n+'!','cup');if(t.w===G.uc){book('Europapokal',EU_PRIZE[k].win);G.conf=clamp(G.conf+15,0,100);G.fan=clamp(G.fan+15,0,100);G.mrep=clamp(G.mrep+12,0,100)}}}
  }
- G.eu.ev=i+1;
+ EU_K=null;G.eu.ev=i+1;
 }
 function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.comps[k];if(G.eu.ev<8)return true;if(comp.win!=null||G.eu.ev>=EU_EV)return false;
  euPrepare(G.eu.ev);const tb=comp.final||euTable(comp);
@@ -2471,7 +2472,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='949943e6d904';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='b3770d686aba';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -2715,13 +2716,12 @@ SCR.stadion=()=>{
 function lgSelect(cur){return `<select data-ch="lgsel">${COUNTRIES.map((co,ci)=>`<optgroup label="${co.n}">${G.L.filter(L=>L.ci===ci).map(L=>`<option value="${L.id}" ${L.id===cur?'selected':''}>${co.n} · ${L.n}</option>`).join('')}</optgroup>`).join('')}</select>`}
 SCR.liga=()=>{
  const L=G.L[UI.lg??UC().lg];const rd=UI.rd!=null&&UI.rd<L.res.length?UI.rd:L.res.length-1;
- const scorers=L.ids.flatMap(id=>C(id).sq.map(P)).filter(p=>p.st[1]>0).sort((a,b)=>b.st[1]-a.st[1]).slice(0,15);
  const res=rd>=0?L.res[rd]:null;
  return `<h2>Ligen</h2><div class="card row" style="margin-bottom:14px">${lgSelect(L.id)}<span class="mu small">${L.r}/${L.fx.length} Spieltage gespielt</span></div>
  <div class="grid g2"><div class="card"><h3>Tabelle</h3>${tableHTML(L,table(L),0)}<p class="small mu" style="margin:8px 0 0">Grüner Rand: Aufstieg/Meister · Roter Rand: Abstieg</p>${isAutSplit(L)?`<p class="small" style="margin:8px 0 0"><b>Modus:</b> 22 Runden Grunddurchgang, danach Meistergruppe (Plätze 1–6) und Qualifikationsgruppe (7–12) mit je 10 Runden. Die Punkte werden seit 2026/27 nicht mehr halbiert. Meister ist der Erste der Meistergruppe, der Letzte der Qualifikationsgruppe steigt ab. Europacup-Play-off: Halbfinale Erster der Qualifikationsgruppe gegen Vierten der Meistergruppe (ein Spiel), Finale gegen den Dritten der Meistergruppe (Hin- und Rückspiel).</p>`:''}</div>
  <div class="grid" style="align-content:start"><div class="card"><h3>Ergebnisse <span class="row">${rd>0?`<button class="btn sm" data-a="rd" data-v="${rd-1}">◂</button>`:''}<span class="small">${rd>=0?rd+1+'. Spieltag':'noch nicht gespielt'}</span>${rd<L.res.length-1?`<button class="btn sm" data-a="rd" data-v="${rd+1}">▸</button>`:''}</span></h3>
   ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:''}</div>
-  <div class="card"><h3>Torjäger</h3><table><tbody>${scorers.map((p,i)=>`<tr><td class="num">${i+1}</td><td>${esc(pname(p))}</td><td class="small mu">${esc(C(p.cl)?.name||'')}</td><td class="num"><b>${p.st[1]}</b></td></tr>`).join('')||'<tr><td class="mu">Noch keine Tore.</td></tr>'}</tbody></table></div></div></div>`;
+  ${statsCard('L',L.ids.flatMap(id=>C(id).sq.map(P)))}</div></div>`;
 };
 SCR.pokal=()=>{
  const cup=G.cup;const co=COUNTRIES[UL().ci];const alive=cup.alive.includes(G.uc);
@@ -3425,7 +3425,15 @@ SCR.gelaende=()=>{
 SCR.pokale=()=>{const pk=UI.pk||'land';const co=COUNTRIES[UL().ci];
  const tabs=[['land',co.cup],['cl','Champions League'],['el','Europa League'],['ecl','Conference League']];
  let body;if(pk==='land')body=SCR.pokal();else{UI.euk=pk;body=SCR.euro()}
- return `<h2>Pokale</h2>${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${body.replace(/<h2>[^<]*<\/h2>/,'')}</div>`};
+ return `<h2>Pokale</h2>${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${body.replace(/<h2>[^<]*<\/h2>/,'')}<div style="margin-top:14px">${statsCard(pk==='land'?'P':pk)}</div></div>`};
+// ---------- Ranglisten je Bewerb: Tore, Assists, Scorer ----------
+const ST_T=[['g','Torschützen',1],['a','Assists',2],['s','Scorer',0]];
+function statsCard(key,pool){const t=UI.stt&&UI.stt[key]||'g';const ix={g:1,a:2}[t];
+ const v=p=>{const c=p.cs&&p.cs[key];if(!c)return 0;return t==='s'?c[1]+c[2]:c[ix]};
+ const list=(pool||Object.values(G.P)).filter(p=>p&&p.cs&&p.cs[key]&&v(p)>0).sort((a,b)=>v(b)-v(a)||(b.cs[key][1]-a.cs[key][1])||(a.cs[key][0]-b.cs[key][0])).slice(0,20);
+ return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Ranglisten</h3><span class="chips">${ST_T.map(([k,l])=>`<button class="btn sm ${t===k?'on':''}" data-a="stt" data-v="${key}:${k}">${l}</button>`).join('')}</span></div>
+ <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Spieler</th><th>Verein</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Assists</th><th class="num">${t==='s'?'Scorer':''}</th></tr></thead><tbody>${list.map((p,i)=>{const c=p.cs[key];return `<tr class="click ${p.cl===G.uc?'me':''}" data-a="player" data-v="${p.id}"><td class="num">${i+1}</td><td>${posTag(p.p)} ${esc(pname(p))}</td><td class="small">${p.cl>=0&&C(p.cl)?`<span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(p.cl),16)}${esc(C(p.cl).name)}</span>`:'<span class="mu">vereinslos</span>'}</td><td class="num">${c[0]}</td><td class="num">${t==='g'?'<b>'+c[1]+'</b>':c[1]}</td><td class="num">${t==='a'?'<b>'+c[2]+'</b>':c[2]}</td><td class="num">${t==='s'?'<b>'+(c[1]+c[2])+'</b>':''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mu">Noch keine Einträge in diesem Bewerb.</td></tr>'}</tbody></table></div>`}
+Object.assign(ACT,{stt:v=>{const[k,t]=v.split(':');UI.stt=UI.stt||{};UI.stt[k]=t;renderAll()}});
 // ---------- Nationalteams ----------
 function ntRow(id,extra){const t=C(id);return `<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(t,16)}<span>${esc(t.name)}</span>${extra||''}</span>`}
 function ntTableHTML(g,mark){const tb=table(g);return `<table><thead><tr><th>#</th><th>Team</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];return `<tr class="${C(id).code===UC().c?'me':''} ${mark?mark(i,id):''}"><td class="num">${i+1}</td><td>${ntRow(id)}</td><td class="num">${x[0]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table>`}
