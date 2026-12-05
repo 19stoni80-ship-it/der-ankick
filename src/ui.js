@@ -618,7 +618,7 @@ const CH={
 };
 // Kontostand in der Kopfzeile immer aktuell halten (auch wenn nur ein Fenster neu gezeichnet wird)
 function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();const r=f(b.dataset.v);if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();let r;try{r=f(b.dataset.v)}catch(err){console.error(err);toast('Fehler: '+err.message+' – bitte melden (Aktion „'+b.dataset.a+'“).');return}if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
 document.addEventListener('change',()=>setTimeout(cashSync,0));
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(!t)return;const f=CH[t.dataset.ch];if(f&&t.dataset.ch!=='tfq')f(t.value,t)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('money'))return;const fromEnd=t.value.length-(t.selectionStart||0);const v=num(t);t.value=v?fmtN(v):'';try{const p=Math.max(0,t.value.length-fromEnd);t.setSelectionRange(p,p)}catch(_){}const h=t.id&&t.id.startsWith('sn_')&&document.getElementById('snh_'+t.id.slice(3));if(h)h.textContent='= '+fmtM(v)});

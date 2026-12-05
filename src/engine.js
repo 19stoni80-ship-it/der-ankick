@@ -339,8 +339,8 @@ function playLeagueRoundsTo(L,target,userRes){
  }
 }
 function attendance(cl,opp){
- const L=G.L[cl.lg];const mood=cl.id===G.uc?.55+G.fan/100*.6:.9;
- let d=cl.fb*mood*Math.pow(L.pr/cl.price,1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
+ const L=G.L[cl.lg];const ref=L?L.pr:(cl.price||12);const mood=cl.id===G.uc?.55+G.fan/100*.6:.9;
+ let d=(cl.fb||cl.cap*.6||5000)*mood*Math.pow(ref/(cl.price||ref),1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
  return Math.round(clamp(d,200,cl.cap));
 }
 // erwartete Zuschauer eines Spiels: {n, cap, where}
@@ -904,7 +904,8 @@ function euResult(k,h,a,gh,ga){const u=h===G.uc||a===G.uc;
  if(u){const me=h===G.uc?gh:ga,them=h===G.uc?ga:gh;const pz=EU_PRIZE[k];if(me>them)book('Europapokal',pz.w);else if(me===them)book('Europapokal',pz.d);
   G.conf=clamp(G.conf+(me>them?2:me<them?-1:0),0,100);G.fan=clamp(G.fan+(me>them?3:me<them?-1:0),0,100)}}
 // Ein Europapokal-Termin für alle drei Wettbewerbe
-function euEvent(i,userRes){
+function euEvent(i,userRes){try{return euEvent0(i,userRes)}finally{EU_K=null}}
+function euEvent0(i,userRes){
  euPrepare(i);const lg=euLeg(i);
  for(const k in G.eu.comps){const comp=G.eu.comps[k];EU_K=k;
   if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];

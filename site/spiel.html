@@ -1002,8 +1002,8 @@ function playLeagueRoundsTo(L,target,userRes){
  }
 }
 function attendance(cl,opp){
- const L=G.L[cl.lg];const mood=cl.id===G.uc?.55+G.fan/100*.6:.9;
- let d=cl.fb*mood*Math.pow(L.pr/cl.price,1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
+ const L=G.L[cl.lg];const ref=L?L.pr:(cl.price||12);const mood=cl.id===G.uc?.55+G.fan/100*.6:.9;
+ let d=(cl.fb||cl.cap*.6||5000)*mood*Math.pow(ref/(cl.price||ref),1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
  return Math.round(clamp(d,200,cl.cap));
 }
 // erwartete Zuschauer eines Spiels: {n, cap, where}
@@ -1567,7 +1567,8 @@ function euResult(k,h,a,gh,ga){const u=h===G.uc||a===G.uc;
  if(u){const me=h===G.uc?gh:ga,them=h===G.uc?ga:gh;const pz=EU_PRIZE[k];if(me>them)book('Europapokal',pz.w);else if(me===them)book('Europapokal',pz.d);
   G.conf=clamp(G.conf+(me>them?2:me<them?-1:0),0,100);G.fan=clamp(G.fan+(me>them?3:me<them?-1:0),0,100)}}
 // Ein Europapokal-Termin für alle drei Wettbewerbe
-function euEvent(i,userRes){
+function euEvent(i,userRes){try{return euEvent0(i,userRes)}finally{EU_K=null}}
+function euEvent0(i,userRes){
  euPrepare(i);const lg=euLeg(i);
  for(const k in G.eu.comps){const comp=G.eu.comps[k];EU_K=k;
   if(i<8){if(comp.r!==i||i>=comp.rounds.length)continue;const out=[];
@@ -2681,7 +2682,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='08d5aabb5fb5';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='fe4003e3f30c';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3275,7 +3276,7 @@ const CH={
 };
 // Kontostand in der Kopfzeile immer aktuell halten (auch wenn nur ein Fenster neu gezeichnet wird)
 function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();const r=f(b.dataset.v);if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();let r;try{r=f(b.dataset.v)}catch(err){console.error(err);toast('Fehler: '+err.message+' – bitte melden (Aktion „'+b.dataset.a+'“).');return}if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
 document.addEventListener('change',()=>setTimeout(cashSync,0));
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(!t)return;const f=CH[t.dataset.ch];if(f&&t.dataset.ch!=='tfq')f(t.value,t)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('money'))return;const fromEnd=t.value.length-(t.selectionStart||0);const v=num(t);t.value=v?fmtN(v):'';try{const p=Math.max(0,t.value.length-fromEnd);t.setSelectionRange(p,p)}catch(_){}const h=t.id&&t.id.startsWith('sn_')&&document.getElementById('snh_'+t.id.slice(3));if(h)h.textContent='= '+fmtM(v)});
