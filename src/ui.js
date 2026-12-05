@@ -325,6 +325,17 @@ function avAssign(p){G.avn=(G.avn||0)+1;const seed=(hash('av'+p.id)^Math.imul(G.
 function avFromKey(k,age){const[s,g]=String(k).split('|');return avatarOpts(+s||1,g||null,age)}
 function faceSVG(p,size=58){if((G.avs||'foto')==='foto'&&typeof PHOTO_AV!=='undefined')return photoAv(p,size);if(!p.av)avAssign(p);{const o=avFromKey(p.av,p.a);o.id='p'+p.id+'_'+size;const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}const seed=hash((p.f||'')+(p.l||'')+p.id);const r=avRand(seed^0x9e3779b9);const o=avatarOpts(seed,avGroup(p,r),p.a);o.id='p'+p.id+'_'+size;
  const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}
+// Vereinszugehörigkeit und Transferhistorie im Spielerfenster
+const TH_T={buy:'Kauf',free:'ablösefrei',loan:'Leihe',loanret:'Rückkehr',youth:'Jugend',out:'Abgang'};
+const thClub=id=>id===-2?'Nachwuchs':id<0?'vereinslos':esc(C(id)?C(id).name:'?');
+function thHTML(p){const kv=(k,v)=>`<div><div class="small mu">${k}</div><div style="font-weight:700">${v}</div></div>`;const si=sinceOf(p);const sd=si?si.d:startDay();const fmt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+ const wk=Math.max(0,Math.round((nowDay()-sd)/6048e5));const dur=wk<1?'diese Woche':wk<9?wk+' Woche'+(wk>1?'n':''):(()=>{const m=Math.round(wk/4.35);return m<24?m+' Monate':(m/12).toFixed(1).replace('.',',')+' Jahre'})();
+ const where=p.cl>=0?'Im Verein seit':'Vereinslos seit';
+ let fee='',feeSub='';if(!si){fee='–';feeSub='bereits bei Spielbeginn im Verein'}else if(si.t==='buy'&&si.fee>0){fee=fmtM(si.fee);feeSub='von '+thClub(si.from)}else if(si.t==='loan'){fee=si.fee?fmtM(si.fee):'–';feeSub='Leihgebühr · von '+thClub(si.from)}else if(si.t==='youth'){fee='–';feeSub='aus dem Nachwuchs'}else if(si.t==='loanret'){fee='–';feeSub='zurück von der Leihe'}else{fee='ablösefrei';feeSub=si.from>=0?'von '+thClub(si.from):'war vereinslos'}
+ const val=si&&si.t==='buy'&&si.fee>0?Math.round((pval(p)-si.fee)/si.fee*100):null;
+ const rows=(p.th||[]).slice().reverse();
+ return `<div class="grid g3" style="gap:12px;margin-top:12px">${kv(where,fmt(sd)+'<div class="small mu">'+(si?'':'Spielbeginn · ')+dur+'</div>')}${kv(si&&si.t==='loan'?'Leihgebühr':'Ablöse',fee+'<div class="small mu">'+feeSub+'</div>')}${val!=null?kv('Wert seither',`<span style="color:${val>=0?'var(--ok)':'var(--acc2)'}">${val>=0?'+':''}${val} %</span><div class="small mu">Marktwert jetzt ${fmtM(pval(p))}</div>`):''}</div>
+ ${rows.length?`<details class="thist" ${rows.length<=4?'open':''}><summary><b>Transferhistorie</b> <span class="small mu">(${rows.length} Wechsel seit Spielbeginn)</span></summary><table><thead><tr><th>Datum</th><th>Wechsel</th><th>Art</th><th class="num">Betrag</th></tr></thead><tbody>${rows.map(h=>`<tr><td class="small">${fmt(h.d)}</td><td>${thClub(h.from)} → ${thClub(h.to)}</td><td><span class="tag ${h.to===G.uc?'g':h.from===G.uc?'y':''}">${TH_T[h.t]||h.t}</span></td><td class="num">${h.fee?fmtM(h.fee):'–'}</td></tr>`).join('')}</tbody></table></details>`:''}`}
 function playerModal(id,msg){
  const p=P(id);const own=p.cl===G.uc;const cl=p.cl>=0?C(p.cl):null;
  const kv=(k,v)=>`<div><div class="small mu">${k}</div><div style="font-weight:700">${v}</div></div>`;
@@ -349,7 +360,7 @@ function playerModal(id,msg){
  modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p)}<h2 style="margin:0">${esc(pname(p))}</h2></div><button class="btn sm" data-a="close" aria-label="Schließen">✕</button></div>
  <p class="mu" style="margin:4px 0 12px">${POSN[p.p]} · ${p.a} Jahre · Nation ${p.n} · ${cl?esc(cl.name):'vereinslos'} ${statusTxt(p)}</p>
  ${msg?`<div class="card" style="border-color:var(--led);margin-bottom:12px">${esc(msg)}</div>`:''}
- <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c)}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${act}${ed}`);
+ <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c)}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${thHTML(p)}${act}${ed}`);
 }
 
 // ---------- Woche / Spiel ----------

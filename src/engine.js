@@ -86,11 +86,11 @@ function teamStr(cl){const{xi}=autoLineup(cl);let s=0,n=0;formOf(cl).forEach((sl
 
 // ---- Welt erzeugen ----
 let NEXTP=1;
-function mkPlayer(nat,pos,age,s,pt,cl){
+function mkPlayer(nat,pos,age,s,pt,cl){const _new=!!G.startD;
  const pool=NPS[NATPOOL[nat]||'ENG'];
  const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pos,a:age,s:clamp(s,15,97),pt:0,fo:0,fi:100,mo:ri(60,80),c:G.y+ri(1,4),w:0,cl:cl,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0]};
  p.pt=clamp(Math.max(p.s,pt!=null?pt:p.s+Math.max(0,24-age)*ri(1,3)+ri(0,3)),p.s,99);
- p.w=wageFor(p);G.P[p.id]=p;return p;
+ p.w=wageFor(p);G.P[p.id]=p;if(_new&&cl!=null&&cl>=0)thAdd(p,-2,cl,{t:'youth'});return p;
 }
 function rndNat(c){return R()<(DOMFOR[c]??.6)?c:pick(FOREIGN.filter(x=>x!==c))}
 const QUOTA={TW:3,AV:4,IV:4,DM:2,ZM:3,OM:2,FL:3,ST:3};
@@ -463,11 +463,16 @@ function tryBuy(pid,fee,wage,yrs,bo){
  if(!free)dealCancel(pid);
  if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
  if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
- moveP(p,G.uc);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
+ moveP(p,G.uc,{t:free?'free':'buy',fee:free?0:fee});p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
  return{ok:1,msg:pname(p)+' unterschreibt bis '+seasonLbl(p.c).slice(0,4)+'! Willkommen im Team.'};
 }
-function moveP(p,cid){if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0}
-function sellTo(pid,cid,fee){const p=P(pid);moveP(p,cid);C(cid).money-=fee;book('Transfers',fee);p.w=Math.max(p.w,wageFor(p));news(pname(p)+' wechselt für '+fmtM(fee)+' zu '+C(cid).name+'.','transfer')}
+function moveP(p,cid,info){const from=p.cl;if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0;if(from!==cid)thAdd(p,from,cid,info)}
+// ---- Transferhistorie ----
+function nowDay(){try{calInit();return G.cal.dates[Math.min(G.step,G.sched.length-1)]}catch(e){return day0(Date.now())}}
+function startDay(){if(!G.startD){const y0=Math.min(G.y,...(G.hist||[]).map(h=>h.y));const t=new Date(y0,6,1).getTime();G.startD=addD(t,-wday(t))}return G.startD}
+function thAdd(p,from,to,info){if(!G.startD)return;(p.th=p.th||[]).push({d:nowDay(),y:G.y,from,to,t:(info&&info.t)||(to<0?'out':'buy'),fee:Math.round((info&&info.fee)||0)})}
+function sinceOf(p){const th=p.th||[];for(let i=th.length-1;i>=0;i--)if(th[i].to===p.cl)return th[i];return null}
+function sellTo(pid,cid,fee){const p=P(pid);moveP(p,cid,{t:'buy',fee});C(cid).money-=fee;book('Transfers',fee);p.w=Math.max(p.w,wageFor(p));news(pname(p)+' wechselt für '+fmtM(fee)+' zu '+C(cid).name+'.','transfer')}
 const loanRef=p=>niceRound(Math.max(10000,pval(p)*.06));
 // Nachverhandeln: Gegenforderung an einen Interessenten
 function counterOffer(i,amt){const o=G.offers[i];if(!o)return 'Das Angebot ist nicht mehr da.';const p=P(o.pid);const c=C(o.cid);amt=Math.round(amt);
@@ -497,7 +502,7 @@ function aiTransfers(){
   const b=pick(G.C);if(b.id===G.uc||b.sq.length>=28)continue;
   const pos=pick(POS);const mine=b.sq.map(P).filter(p=>p.p===pos).sort((x,y)=>y.s-x.s);const ref=mine.length?mine[0].s:0;
   let best=null;for(let t=0;t<250;t++){const p=pick(all);if(p.ln||p.pend||p.p!==pos||p.cl===G.uc||p.cl===b.id||p.s<=ref+1||p.s>b.ts+6)continue;if(p.cl>=0&&C(p.cl).sq.length<=18)continue;const f=p.cl>=0?askPrice(p):0;if(f>b.money*.6)continue;if(!best||p.s>best.s)best=p}
-  if(best){const fee=best.cl>=0?askPrice(best):0;const from=best.cl;if(from>=0)C(from).money+=fee;b.money-=fee;moveP(best,b.id);best.c=G.y+ri(2,4);best.w=wageFor(best);
+  if(best){const fee=best.cl>=0?askPrice(best):0;const from=best.cl;if(from>=0)C(from).money+=fee;b.money-=fee;moveP(best,b.id,{t:from>=0?'buy':'free',fee});best.c=G.y+ri(2,4);best.w=wageFor(best);
    if(fee>=pval(best)&&best.s>=UL().b+4&&from>=0&&(C(from).lg===UC().lg||b.lg===UC().lg))news('Transfer: '+pname(best)+' wechselt von '+C(from).name+' zu '+b.name+' ('+fmtM(fee)+').','transfer');}
  }
 }
@@ -510,8 +515,8 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   if(o.t==='buy'||o.t==='loan'){if(p.cl!==o.from){news('Geplatzt: Der vereinbarte Wechsel von '+pname(p)+' kommt nicht zustande – der Spieler steht nicht mehr bei '+C(o.from).name+' unter Vertrag.','transfer');continue}
    if(cl.sq.length>=32){news('Geplatzt: '+pname(p)+' kann nicht kommen – der Kader ist voll (max. 32).','transfer');continue}
    if(o.t==='buy'){const need=o.fee+((o.bo&&o.bo.hg)||0);if(cl.money<need){news('Geplatzt: Für den Wechsel von '+pname(p)+' fehlt das Geld ('+fmtM(need)+').','transfer');continue}
-    book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc);p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
-   else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc);p.ln={f:o.from,ws:o.ws,y:G.y};p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
+    book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc,{t:'buy',fee:o.fee});p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
+   else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc,{t:'loan',fee:o.fee});p.ln={f:o.from,ws:o.ws,y:G.y};p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeason(){
@@ -617,7 +622,7 @@ function evalEvent(ev){const c={p:P(ev.pid),m:niceRound(Math.max(5000,Math.pow(1
 function newGame(name,cid){
  newWorld();G.mgr=name||'Manager';G.uc=cid;initClubState();ntInit();G.conf=60;G.fan=60;G.mrep=30;mcNew(3);G.yl=1;G.tp=TR_PRESET.std[1].map(d=>d.slice());G.trainInt=1;G.loan=0;
  G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));
- startSeason();
+ startSeason();calInit();G.startD=G.cal.dates[0];
  news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+'.','board');
 }
 // ---- Vereinszustand (bei Spielstart und Vereinswechsel) ----
@@ -669,12 +674,12 @@ function tryLoan(pid,fee,ws){
  if(ws<.5&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens die Hälfte des Gehalts übernehmt.'};
  if(p.s>cl.ts+12)return{ok:0,msg:pname(p)+' sieht bei euch keine sportliche Perspektive.'};
  if(!windowOpen()){pendAdd({t:'loan',pid,from:p.cl,fee,ws});news('Vereinbart: '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler von '+owner.name+'.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler. Die Leihgebühr wird erst dann fällig.'}}
- book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc);p.ln={f:from,ws,y:G.y};p.mo=75;
+ book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc,{t:'loan',fee});p.ln={f:from,ws,y:G.y};p.mo=75;
  news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+'.','transfer');
  return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'};
 }
-function loanOut(o){const p=P(o.pid);moveP(p,o.cid);p.ln={f:G.uc,ws:o.ws,y:G.y};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
-function returnLoans(){for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f);if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
+function loanOut(o){const p=P(o.pid);moveP(p,o.cid,{t:'loan',fee:o.fee});p.ln={f:G.uc,ws:o.ws,y:G.y};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
+function returnLoans(){for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f,{t:'loanret'});if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
 
 // ---- Vereinsgelände: Bau ----
 const facScale=()=>clamp(UL().tv/10,.3,6);
@@ -710,7 +715,7 @@ function youthSeason(){
  news('Neuer U14-Jahrgang: '+k+' Talente. Bester Neuzugang: '+pname(best)+' ('+best.p+', '+stars(best).toLocaleString('de-DE')+' Sterne).','youth');
 }
 function promoteYouth(id){const p=G.Y[id];if(!p)return 'Spieler nicht gefunden.';if(p.a<16)return 'Erst ab 16 Jahren darf ein Spieler in die Kampfmannschaft.';if(UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
- delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+3;p.w=Math.max(12000,niceRound(wageFor(p)*.6));p.mo=85;G.P[id]=p;moveP(p,G.uc);news(pname(p)+' wird aus der Jugend in die Kampfmannschaft geholt.','youth');return ''}
+ delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+3;p.w=Math.max(12000,niceRound(wageFor(p)*.6));p.mo=85;G.P[id]=p;moveP(p,G.uc,{t:'youth'});news(pname(p)+' wird aus der Jugend in die Kampfmannschaft geholt.','youth');return ''}
 function releaseYouth(id){delete G.Y[id]}
 
 // ---- Sponsoren, Bandenwerbung, Stadionname ----
