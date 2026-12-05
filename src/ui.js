@@ -136,7 +136,7 @@ function lentHTML(){const l=Object.values(G.P).filter(p=>p.ln&&p.ln.f===G.uc);if
 function ensureXI(){const cl=UC();if(!cl.xi||cl.xi.length!==11){const a=autoLineup(cl);cl.xi=a.xi;cl.bench=a.bench}cl.xi=cl.xi.map(x=>x!=null&&P(x)&&P(x).cl===G.uc?x:null);cl.bench=(cl.bench||[]).filter(x=>P(x)&&P(x).cl===G.uc&&!cl.xi.includes(x))}
 SCR.aufst=()=>{
  ensureXI();const cl=UC();const sl=formOf(cl);const S=mkSide(G.uc,true);const r=rateSide(S,{tac:{a:0}},{neutral:true});
- const slots=sl.map(([pos,x,y],i)=>{const id=cl.xi[i];const p=id!=null?P(id):null;const warn=p&&!avail(p);return `<div class="slot ${UI.slot===i?'sel':''}" data-slot="${i}" role="button" tabindex="0" aria-label="Position ${pos}" style="left:${x}%;top:${100-y}%">${p?`<span class="disc avd" style="${warn?'border-color:var(--acc)':''}">${faceSVG(p,44)}</span>`:`<span class="disc" style="background:#333;color:#fff">?</span>`}<span class="nm">${p?esc(p.l):'— leer —'}</span><span class="pz">${pos}${p?' ('+Math.round(peff(p,pos))+')':''}${p&&p.p!==pos?' · '+p.p:''}</span></div>`}).join('');
+ const slots=sl.map(([pos,x,y],i)=>{const id=cl.xi[i];const p=id!=null?P(id):null;const warn=p&&!avail(p);return `<div class="slot ${UI.slot===i?'sel':''}" data-slot="${i}" role="button" tabindex="0" aria-label="Position ${pos}" style="left:${x}%;top:${yTop(y)}%">${p?`<span class="disc avd" style="${warn?'border-color:var(--acc)':''}">${faceSVG(p,44)}</span>`:`<span class="disc" style="background:#333;color:#fff">?</span>`}<span class="nm">${p?esc(p.l):'— leer —'}</span><span class="pz">${pos}${p?' ('+Math.round(peff(p,pos))+')':''}${p&&p.p!==pos?' · '+p.p:''}</span></div>`}).join('');
  const grp=p=>{const i=cl.xi.indexOf(p.id);return i>=0?0:cl.bench.includes(p.id)?1:2};const ps=cl.sq.map(P).sort((a,b)=>grp(a)-grp(b)||(grp(a)===0?cl.xi.indexOf(a.id)-cl.xi.indexOf(b.id):grp(a)===1?cl.bench.indexOf(a.id)-cl.bench.indexOf(b.id):POSORD[a.p]-POSORD[b.p]||b.s-a.s));
  const sel=(id,opts,cur)=>`<select data-ch="${id}">${opts.map(([v,t])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${t}</option>`).join('')}</select>`;
  return `<h2>Aufstellung &amp; Taktik</h2>
@@ -152,7 +152,7 @@ SCR.aufst=()=>{
  <div class="grid g2"><div class="card"><div class="pitchrow"><div class="pitch"><div class="box t"></div><div class="box b"></div>${slots}</div>
   <div class="benchcol" data-drop="list"><div class="small mu" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Ersatzbank (${cl.bench.length}/9)</div>${cl.bench.map(id=>{const p=P(id);return p?`<div class="bnch ddrow" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen">${faceSVG(p,34)}<div style="min-width:0"><b>${esc(p.l)}</b><div class="small" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">${posTag(p.p)} <b>${Math.round(p.s)}</b>${!avail(p)?' '+statusTxt(p):''}</div></div></div>`:''}).join('')||'<p class="small mu">Noch keine Ersatzspieler. Spieler aus der Liste anklicken oder hierher ziehen.</p>'}</div></div>
   <div class="grid g3" style="margin-top:12px;gap:8px">${['D','M','A'].map((k,i)=>`<div><div class="small mu">${['Abwehr','Mittelfeld','Angriff'][i]}</div>${sbar(r[k])}</div>`).join('')}</div>
-  <p class="small mu" style="margin:8px 0 0"><b>Positionen frei wählen:</b> Spieler mit gedrückter linker Maustaste (oder mit dem Finger) über das Feld ziehen – die Rolle ergibt sich aus dem Bereich. <b>Drag &amp; Drop:</b> Spieler aus der Liste auf eine Position ziehen, Spieler im Feld auf einen anderen Spieler ziehen (tauscht beide) oder zurück in die Liste ziehen (auf die Bank). Alternativ: Position anklicken, dann Spieler in der Liste anklicken. Ohne gewählte Position kommt der Spieler auf die Bank oder wieder herunter (max. 9).</p></div>
+  <p class="small mu" style="margin:8px 0 0"><b>Positionen frei wählen:</b> Spieler im Feld mit gedrückter Maustaste verschieben – die Rolle ergibt sich aus dem Bereich. <b>Drag &amp; Drop:</b> Spieler aus der Liste oder von der Ersatzbank auf eine Position ziehen; Spieler im Feld aufeinander ziehen (tauscht beide). <b>Ersatzbank:</b> einen Spieler auf einen Ersatzspieler ziehen tauscht die beiden, auf die freie Fläche der Bank ziehen setzt ihn auf die Bank. Alternativ: Position anklicken, dann Spieler in der Liste anklicken.</p></div>
  <div class="card scroll" data-drop="list"><h3>Spieler ${UI.slot!=null?'<span class="tag y">wähle für '+sl[UI.slot][0]+'</span>':''}</h3><table><thead><tr><th>Pos</th><th>Name</th><th>Stärke</th><th class="num">Fit</th><th>Rolle</th></tr></thead><tbody>
  ${ps.map((p,n)=>{const i=cl.xi.indexOf(p.id);const b=cl.bench.includes(p.id);const g=grp(p);const head=(n===0||grp(ps[n-1])!==g)?`<tr class="lugrp"><td colspan="5">${['Startelf','Ersatzbank','Nicht im Kader'][g]} <span class="mu">(${ps.filter(x=>grp(x)===g).length})</span></td></tr>`:'';const role=i>=0?`<span class="tag g">Startelf ${sl[i][0]}</span>`:b?'<span class="tag">Bank</span>':'';
   const v=UI.slot!=null?Math.round(peff(p,sl[UI.slot][0])):null;
@@ -477,6 +477,13 @@ function rebuildAfterJob(){
 }
 
 // ---------- Aktionen ----------
+const yTop=y=>+(8+(100-y)*.82).toFixed(2),yFromTop=t=>100-(t-8)/.82;
+// Ersatzbank: tauschen per Drag & Drop
+function benchSwap(src,tgt){const cl=UC();ensureXI();if(src===tgt)return '';const bi=cl.bench.indexOf(tgt);if(bi<0)return '';const k=cl.xi.indexOf(src);const sb=cl.bench.indexOf(src);
+ if(k>=0){cl.xi[k]=tgt;cl.bench[bi]=src;return pname(P(tgt))+' kommt in die Startelf, '+pname(P(src))+' auf die Bank.'}
+ if(sb>=0){cl.bench[sb]=tgt;cl.bench[bi]=src;return ''}
+ cl.bench[bi]=src;return pname(P(src))+' sitzt jetzt auf der Bank, '+pname(P(tgt))+' ist nicht mehr im Kader.'}
+function toBench(src){const cl=UC();ensureXI();if(cl.bench.includes(src))return '';const k=cl.xi.indexOf(src);if(k>=0)return benchXI(k);if(cl.bench.length>=9)return 'Die Bank ist voll – zieh den Spieler auf einen Ersatzspieler, um zu tauschen.';cl.bench.push(src);return pname(P(src))+' sitzt jetzt auf der Bank.'}
 function putXI(id,k){const cl=UC();ensureXI();const cur=cl.xi.indexOf(id);const old=cl.xi[k];if(cur===k)return;cl.bench=cl.bench.filter(x=>x!==id);if(cur>=0)cl.xi[cur]=old;else if(old!=null&&cl.bench.length<9)cl.bench.push(old);cl.xi[k]=id}
 function benchXI(k){const cl=UC();const id=cl.xi[k];if(id==null)return '';cl.xi[k]=null;if(cl.bench.includes(id))return 'Auf die Bank gesetzt.';if(cl.bench.length<9){cl.bench.push(id);return 'Auf die Bank gesetzt.'}return 'Aus der Startelf genommen (die Bank ist voll).'}
 const ACT={
@@ -611,22 +618,26 @@ Object.assign(ACT,{
 let DRAG=null;
 document.addEventListener('pointerdown',e=>{const s=e.target.closest('.pitch .slot');if(!s||(e.pointerType==='mouse'&&e.button!==0))return;DRAG={el:s,i:+s.dataset.slot,pitch:s.parentElement,x0:e.clientX,y0:e.clientY,moved:false};try{s.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
 document.addEventListener('pointermove',e=>{const d=DRAG;if(!d)return;if(!d.moved&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<6)return;d.moved=true;d.el.classList.add('drag');
- const r=d.pitch.getBoundingClientRect();const x=clamp((e.clientX-r.left)/r.width*100,5,95);let y=100-clamp((e.clientY-r.top)/r.height*100,3,97);y=d.i===0?clamp(y,3,16):clamp(y,14,94);
- d.el.style.left=x+'%';d.el.style.top=(100-y)+'%';d.x=x;d.y=y;d.pos=d.i===0?'TW':posFromXY(x,y);const pz=d.el.querySelector('.pz');const dp=P(UC().xi[d.i]);if(pz)pz.textContent=d.pos+(dp?' ('+Math.round(peff(dp,d.pos))+')'+(dp.p!==d.pos?' · '+dp.p:''):'');
+ const r=d.pitch.getBoundingClientRect();const x=clamp((e.clientX-r.left)/r.width*100,5,95);let y=yFromTop(clamp((e.clientY-r.top)/r.height*100,8,90));y=d.i===0?clamp(y,0,16):clamp(y,14,100);
+ d.el.style.visibility='hidden';const ub=document.elementFromPoint(e.clientX,e.clientY);d.el.style.visibility='';const bh=ub&&ub.closest('.bnch');if(bh)dropHi(bh);
+ d.el.style.left=x+'%';d.el.style.top=yTop(y)+'%';d.x=x;d.y=y;d.pos=d.i===0?'TW':posFromXY(x,y);const pz=d.el.querySelector('.pz');const dp=P(UC().xi[d.i]);if(pz)pz.textContent=d.pos+(dp?' ('+Math.round(peff(dp,d.pos))+')'+(dp.p!==d.pos?' · '+dp.p:''):'');
  d.el.style.visibility='hidden';const un=document.elementFromPoint(e.clientX,e.clientY);d.el.style.visibility='';const t2=un&&un.closest('.pitch .slot');dropHi(t2&&t2!==d.el?t2:un&&un.closest('[data-drop=list]'))});
 // Drag & Drop: Spieler aus der Liste auf das Feld
 function dropHi(el){document.querySelectorAll('.drophi').forEach(x=>x.classList.remove('drophi'));if(el)el.classList.add('drophi')}
 let LDRAG=null,NOCLICK=0;
 document.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-dd]');if(!r||e.pointerType==='touch'||e.button!==0)return;LDRAG={id:+r.dataset.dd,row:r,x0:e.clientX,y0:e.clientY,g:null}});
 document.addEventListener('pointermove',e=>{const d=LDRAG;if(!d)return;if(!d.g){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<6)return;const p=P(d.id);d.g=document.createElement('div');d.g.className='ddghost';d.g.innerHTML=`${faceSVG(p,30)}<span class="disc" style="background:${UC().col[0]}">${Math.round(p.s)}</span><b>${esc(p.l)}</b> <span class="small">${p.p}</span>`;document.body.appendChild(d.g);d.row.classList.add('ddsrc');document.body.classList.add('dragging')}
- d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px';const un=document.elementFromPoint(e.clientX,e.clientY);const s=un&&un.closest('.pitch .slot');dropHi(s);
+ d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px';const un=document.elementFromPoint(e.clientX,e.clientY);const s=un&&un.closest('.pitch .slot');const bt=!s&&un&&un.closest('.bnch');const bc=!s&&!bt&&un&&un.closest('.benchcol');dropHi(s||bt||bc);
  if(s){const p=P(d.id);const pos=formOf(UC())[+s.dataset.slot][0];d.g.querySelector('.disc').textContent=Math.round(peff(p,pos))}});
 document.addEventListener('pointerup',e=>{const d=LDRAG;if(!d)return;LDRAG=null;if(!d.g)return;d.g.remove();d.row.classList.remove('ddsrc');document.body.classList.remove('dragging');dropHi(null);NOCLICK=Date.now();
- const un=document.elementFromPoint(e.clientX,e.clientY);const s=un&&un.closest('.pitch .slot');if(!s)return;putXI(d.id,+s.dataset.slot);UI.slot=null;save();renderAll()});
+ const un=document.elementFromPoint(e.clientX,e.clientY);const s=un&&un.closest('.pitch .slot');
+ if(!s){const bt=un&&un.closest('.bnch');if(bt){const m=benchSwap(d.id,+bt.dataset.dd);save();if(m)toast(m);return renderAll()}const bc=un&&un.closest('.benchcol');if(bc){const m=toBench(d.id);save();if(m)toast(m);return renderAll()}return}
+ putXI(d.id,+s.dataset.slot);UI.slot=null;save();renderAll()});
 document.addEventListener('click',e=>{if(Date.now()-NOCLICK<300){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('pointerup',e=>{const d=DRAG;if(!d)return;DRAG=null;if(!d.moved)return ACT.slot(d.i);const cl=UC();
  d.el.style.visibility='hidden';const under=document.elementFromPoint(e.clientX,e.clientY);d.el.style.visibility='';dropHi(null);
  const tgt=under&&under.closest('.pitch .slot');if(tgt&&+tgt.dataset.slot!==d.i){const j=+tgt.dataset.slot;const a=cl.xi[d.i];cl.xi[d.i]=cl.xi[j];cl.xi[j]=a;save();return renderAll()}
+ const bt=under&&under.closest('.bnch');if(bt&&cl.xi[d.i]!=null){const m=benchSwap(cl.xi[d.i],+bt.dataset.dd);save();if(m)toast(m);return renderAll()}
  if(under&&under.closest('[data-drop=list]')){const m=benchXI(d.i);save();if(m)toast(m);return renderAll()}const lay=formOf(cl).map(s=>s.slice());lay[d.i]=[d.pos,Math.round(d.x),Math.round(d.y)];cl.lay=lay;save();renderAll()});
 document.addEventListener('pointercancel',()=>{DRAG=null});
 document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.pitch .slot');if(s&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ACT.slot(s.dataset.slot)}});
