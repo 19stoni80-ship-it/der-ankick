@@ -720,7 +720,7 @@ function tryLoan(pid,fee,ws){
  news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+'.','transfer');
  return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'};
 }
-function loanOut(o){const p=P(o.pid);moveP(p,o.cid,{t:'loan',fee:o.fee});p.ln={f:G.uc,ws:o.ws,y:G.y};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
+function loanOut(o){const p=P(o.pid);moveP(p,o.cid,{t:'loan',fee:o.fee});p.ln={f:G.uc,ws:o.ws,y:G.y,g0:[p.st[0],p.st[1],p.st[2],p.st[5],p.st[6]]};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
 function returnLoans(){for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f,{t:'loanret'});if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
 
 // ---- Vereinsgelände: Bau ----
@@ -1994,11 +1994,12 @@ function nbFinWeek(){const ns=G.sched.length;if(G.nbl&&G.y>=G.nbl.y0)book('Stadi
 const nbAwayCap=()=>G.nb&&G.nb.away?Math.min(15000,Math.round((G.nb.cap0||12000)*.6/500)*500):0;
 
 // ---------- Entwicklungsbericht (Winterpause und Saisonende) ----------
-function devSnap(){const o={y:G.y,p:{},yo:{}};const ids=UC().sq.concat(resSq());for(const id of ids){const p=P(id);if(p)o.p[id]=[Math.round(p.s*10)/10,Math.round(pval(p)),p.a]}for(const id in G.Y){const p=G.Y[id];o.yo[id]=[Math.round(p.s*10)/10,0,p.a]}G.devS=o}
-function devRow(p,base,grp){const b=base?base[0]:null;const d=b==null?null:Math.round((p.s-b)*10)/10;const v1=grp==='yth'?0:Math.round(pval(p));const apps=grp==='yth'?(p.yst&&p.yst[2]===G.y?p.yst[0]:0):grp==='u23'?(p.rst?p.rst[0]:0):(p.st?p.st[0]:0);
+const lentP=()=>Object.values(G.P).filter(p=>p.ln&&p.ln.f===G.uc);
+function devSnap(){const o={y:G.y,p:{},yo:{}};const ids=UC().sq.concat(resSq(),lentP().map(p=>p.id));for(const id of ids){const p=P(id);if(p)o.p[id]=[Math.round(p.s*10)/10,Math.round(pval(p)),p.a]}for(const id in G.Y){const p=G.Y[id];o.yo[id]=[Math.round(p.s*10)/10,0,p.a]}G.devS=o}
+function devRow(p,base,grp){const b=base?base[0]:null;const d=b==null?null:Math.round((p.s-b)*10)/10;const v1=grp==='yth'?0:Math.round(pval(p));const apps=grp==='yth'?(p.yst&&p.yst[2]===G.y?p.yst[0]:0):grp==='u23'?(p.rst?p.rst[0]:0):grp==='loan'&&p.ln?(p.st[0]-((p.ln.g0||[0])[0])):(p.st?p.st[0]:0);
  let why='';if(d!=null&&d<0){why=p.a>=31?'Alter':p.inj>2?'Verletzung':apps<3?'wenig Spielpraxis':'Formtief'}
  return{id:p.id,n:pname(p),p:p.p,a:p.a,s0:b,s1:Math.round(p.s*10)/10,d,t:stars(p),apps,v0:base?base[1]:null,v1,why,grp}}
-function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC().sq.map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'kmp')),u23:resSq().map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'u23')),yth:Object.values(G.Y).map(p=>devRow(p,S.yo[p.id],'yth'))};
+function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC().sq.map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'kmp')),u23:resSq().map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'u23')),yth:Object.values(G.Y).map(p=>devRow(p,S.yo[p.id],'yth')),loan:lentP().map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'loan'))};
  const st={};for(const g in rows){const r=rows[g].filter(x=>x.s0!=null);st[g]={n:rows[g].length,avg0:r.length?r.reduce((s,x)=>s+x.s0,0)/r.length:0,avg1:r.length?r.reduce((s,x)=>s+x.s1,0)/r.length:0,up:r.filter(x=>x.d>0).length,down:r.filter(x=>x.d<0).length,v0:r.reduce((s,x)=>s+(x.v0||0),0),v1:r.reduce((s,x)=>s+(x.v1||0),0)}}
  const all=[...rows.kmp,...rows.u23,...rows.yth].filter(x=>x.d!=null);const best=g=>rows[g].filter(x=>x.d!=null).sort((a,b)=>b.d-a.d)[0]||null;
  const hl={up:{kmp:best('kmp'),u23:best('u23'),yth:best('yth')},down:all.slice().sort((a,b)=>a.d-b.d)[0]||null,
