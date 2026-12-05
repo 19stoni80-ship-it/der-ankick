@@ -1431,8 +1431,8 @@ const STAFF=[
  ['sc','Scout','Scouting & Nachwuchs','Unterstützt den Chefscout: mehr Aufträge gleichzeitig, schnellere und genauere Berichte.',60000],
  ['nlz','Nachwuchsleiter','Scouting & Nachwuchs','Mehr und talentiertere Spieler in jedem neuen Jahrgang.',150000],
  ['jt','Jugendcheftrainer','Scouting & Nachwuchs','Nachwuchs entwickelt sich schneller, stärkere Jugendteams.',70000],
- ['rt','Reservetrainer','Reserve','Trainiert die Reservemannschaft: stärkeres Team, Spieler entwickeln sich schneller.',90000],
- ['rc','Co-Trainer Reserve','Reserve','Unterstützt den Reservetrainer: mehr Trainingsfortschritt in der Reserve.',45000],
+ ['rt','U23-Trainer','U23','Trainiert die U23-Mannschaft: stärkeres Team, Spieler entwickeln sich schneller.',90000],
+ ['rc','Co-Trainer U23','U23','Unterstützt den U23-Trainer: mehr Trainingsfortschritt in der U23.',45000],
  ['tm','Teammanager','Organisation','Trainingslager werden günstiger, die Mannschaft ist zufriedener.',70000],
  ['zw','Zeugwart','Organisation','Kleiner Moralbonus.',35000],
  ['gk','Greenkeeper','Organisation','Perfekter Rasen: kleiner Heimvorteil.',40000],
@@ -1750,37 +1750,37 @@ function resScorers(xi,goals,res){const W={ST:5,FL:3.5,OM:3,ZM:1.5,DM:.7,AV:.5,I
 function resWeek(st,rep){const r=G.res;if(!r||!r.on||st.k!=='L')return;if(!r.cur||r.cur.y!==G.y||r.c!==UC().c)resSetup();const R0=UL().fx.length;
  const tier=resTier();const ns=R0;
  for(let i=0;i<r.cur.lg.length;i++){const g=r.cur.lg[i];const target=Math.min(g.fx.length,Math.floor((st.r+1)*g.fx.length/R0));while(g.r<target){const m=resPlayRound(g);if(m&&i===tier){
-   const home=m.h===G.uc;const att=home?Math.round((120+G.fan*6+resStr(m.xi)*3)*(.8+R()*.4)*clamp(1.5-(r.price||0)/12,.2,1.5)):0;if(att)book('Reserve: Zuschauer',Math.round(att*(r.price||0)));m.att=att;(rep.resr=rep.resr||[]).push(m)}}}
- if(tier>=0&&r.cur.lg[tier]&&r.cur.lg[tier].ids.includes(G.uc)){book('Reserve: Spielbetrieb',-[6000,4500,3000][Math.min(2,tier)]);if(r.sp){book('Reserve: Sponsor',Math.round(r.sp.fix/ns))}}}
+   const home=m.h===G.uc;const att=home?Math.round((120+G.fan*6+resStr(m.xi)*3)*(.8+R()*.4)*clamp(1.5-(r.price||0)/12,.2,1.5)):0;if(att)book('U23: Zuschauer',Math.round(att*(r.price||0)));m.att=att;(rep.resr=rep.resr||[]).push(m)}}}
+ if(tier>=0&&r.cur.lg[tier]&&r.cur.lg[tier].ids.includes(G.uc)){book('U23: Spielbetrieb',-[6000,4500,3000][Math.min(2,tier)]);if(r.sp){book('U23: Sponsor',Math.round(r.sp.fix/ns))}}}
 // Trainingseffekt für Reservespieler (in weeklyTraining)
 function resTrainG(){const f=RES_FOC[(G.res&&G.res.foc)||'bal']||RES_FOC.bal;if(G.res&&G.res.foc==='erste')return null;return{g:1.15*(1+.35*stf('rt')+.2*stf('rc'))*f[2],rec:13*f[3]}}
 function resFinish(){const r=G.res;if(!r||!r.cur||r.cur.done)return;const c=r.cur;c.done=1;const tier=resTier();
  for(const g of c.lg)while(g.r<g.fx.length)resPlayRound(g);
  const tabs=c.lg.map(g=>table(g));
- if(tier>=0&&c.lg[tier].ids.includes(G.uc)){const pos=tabs[tier].indexOf(G.uc)+1;const n=tabs[tier].length;const pr=niceRound((n-pos+1)*[15000,8000,5000][Math.min(2,tier)]);book('Reserve: Ligaprämie',pr);
+ if(tier>=0&&c.lg[tier].ids.includes(G.uc)){const pos=tabs[tier].indexOf(G.uc)+1;const n=tabs[tier].length;const pr=niceRound((n-pos+1)*[15000,8000,5000][Math.min(2,tier)]);book('U23: Ligaprämie',pr);
   const ts=Object.entries(c.top).sort((a,b)=>b[1]-a[1])[0];r.hist.unshift({y:c.y,lg:tier,pos,n,ch:tabs[tier][0],pts:c.lg[tier].tbl[G.uc][6],top:ts&&P(+ts[0])?pname(P(+ts[0]))+' ('+ts[1]+')':''});if(r.hist.length>30)r.hist.length=30;
-  news('Reserve: Platz '+pos+' in der '+resName(tier)+(pos===1?' – Meister!':'')+'. Ligaprämie '+fmtM(pr)+'.','youth');if(pos===1){G.nlzr=clamp((G.nlzr==null?30:G.nlzr)+3,0,100);G.fan=clamp(G.fan+1,0,100)}}
+  news('U23: Platz '+pos+' in der '+resName(tier)+(pos===1?' – Meister!':'')+'. Ligaprämie '+fmtM(pr)+'.','youth');if(pos===1){G.nlzr=clamp((G.nlzr==null?30:G.nlzr)+3,0,100);G.fan=clamp(G.fan+1,0,100)}}
  r.champs=tabs.map(t=>t[0]);
  // Auf- und Abstieg: je 2
  const mem=tabs.map(t=>t.slice());const moves=[];
  for(let i=0;i<mem.length-1;i++){const k=Math.min(2,Math.floor(mem[i].length/4),Math.floor(mem[i+1].length/4));if(!k)continue;const down=tabs[i].slice(-k),up=tabs[i+1].slice(0,k);
   mem[i]=mem[i].filter(id=>!down.includes(id)).concat(up);mem[i+1]=mem[i+1].filter(id=>!up.includes(id)).concat(down);
   if(up.includes(G.uc))moves.push('Aufstieg in die '+resName(i));if(down.includes(G.uc))moves.push('Abstieg in die '+resName(i+1))}
- r.mem=mem;if(moves.length){news('Reserve: '+moves.join(', ')+'!','youth');r.hist[0]&&(r.hist[0].mv=moves.join(', '))}
- if(r.off){r.on=false;r.off=false;r.mem=r.mem.map(m=>m.filter(id=>id!==G.uc));const cl=UC();for(const id of r.sq){const p=P(id);if(p&&p.cl===G.uc){delete p.res;cl.sq.push(id)}}r.sq=[];r.sp=null;news('Die Reservemannschaft ist abgemeldet. Ihre Spieler gehören wieder zum Profikader.','youth')}
- if(r.sp){r.sp.yrs--;if(r.sp.yrs<=0){news('Der Vertrag mit dem Reserve-Sponsor '+r.sp.n+' ist ausgelaufen.','board');r.sp=null}}r.spo=null}
+ r.mem=mem;if(moves.length){news('U23: '+moves.join(', ')+'!','youth');r.hist[0]&&(r.hist[0].mv=moves.join(', '))}
+ if(r.off){r.on=false;r.off=false;r.mem=r.mem.map(m=>m.filter(id=>id!==G.uc));const cl=UC();for(const id of r.sq){const p=P(id);if(p&&p.cl===G.uc){delete p.res;cl.sq.push(id)}}r.sq=[];r.sp=null;news('Die U23-Mannschaft ist abgemeldet. Ihre Spieler gehören wieder zum Profikader.','youth')}
+ if(r.sp){r.sp.yrs--;if(r.sp.yrs<=0){news('Der Vertrag mit dem U23-Sponsor '+r.sp.n+' ist ausgelaufen.','board');r.sp=null}}r.spo=null}
 // Kaderwechsel
-function resToRes(pid){const r=resInit();const p=P(pid);if(!r.on)return 'Melde zuerst eine Reservemannschaft an.';if(!p||p.cl!==G.uc||p.res)return 'Nicht möglich.';if(p.ln)return 'Leihspieler können nicht in die Reserve.';
- if(r.sq.length>=RES_MAX)return 'Der Reservekader ist voll (max. '+RES_MAX+').';const cl=UC();if(cl.sq.length<=16)return 'Die 1. Mannschaft braucht mindestens 16 Spieler.';
+function resToRes(pid){const r=resInit();const p=P(pid);if(!r.on)return 'Melde zuerst eine U23-Mannschaft an.';if(!p||p.cl!==G.uc||p.res)return 'Nicht möglich.';if(p.ln)return 'Leihspieler können nicht in die U23.';
+ if(r.sq.length>=RES_MAX)return 'Der U23-Kader ist voll (max. '+RES_MAX+').';const cl=UC();if(cl.sq.length<=16)return 'Die 1. Mannschaft braucht mindestens 16 Spieler.';
  cl.sq=cl.sq.filter(x=>x!==pid);if(cl.xi)cl.xi=cl.xi.map(x=>x===pid?null:x);if(cl.bench)cl.bench=cl.bench.filter(x=>x!==pid);if(G.capt===pid)G.capt=null;
  p.res=1;r.sq.push(pid);p.rst=p.rst||[0,0,0,0];const avg=cl.sq.map(P).reduce((s,x)=>s+x.s,0)/cl.sq.length;if(p.s>=avg&&p.a>23)p.mo=clamp(p.mo-8,0,100);return ''}
 function resToFirst(pid){const r=G.res;const p=P(pid);if(!r||!p||!p.res)return 'Nicht möglich.';const cl=UC();if(cl.sq.length>=32)return 'Der Profikader ist voll (max. 32).';
  r.sq=r.sq.filter(x=>x!==pid);r.xi=(r.xi||[]).filter(x=>x!==pid);delete p.res;cl.sq.push(pid);p.mo=clamp(p.mo+4,0,100);return ''}
-function resFromYouth(id){const r=resInit();const p=G.Y[id];if(!r.on)return 'Melde zuerst eine Reservemannschaft an.';if(!p)return 'Spieler nicht gefunden.';if(p.a<17)return 'In die Reserve erst ab 17 Jahren.';if(r.sq.length>=RES_MAX)return 'Der Reservekader ist voll.';
+function resFromYouth(id){const r=resInit();const p=G.Y[id];if(!r.on)return 'Melde zuerst eine U23-Mannschaft an.';if(!p)return 'Spieler nicht gefunden.';if(p.a<17)return 'In die U23 erst ab 17 Jahren.';if(r.sq.length>=RES_MAX)return 'Der U23-Kader ist voll.';
  delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+2;p.w=Math.max(8000,niceRound(wageFor(p)*.4));p.mo=85;G.P[id]=p;moveP(p,G.uc,{t:'youth'});const cl=UC();cl.sq=cl.sq.filter(x=>x!==id);p.res=1;r.sq.push(id);p.rst=[0,0,0,0];
- news(pname(p)+' wechselt aus der Jugend in die Reserve (Vertrag bis '+p.c+', '+fmtM(p.w)+'/Jahr).','youth');return ''}
+ news(pname(p)+' wechselt aus der Jugend in die U23 (Vertrag bis '+p.c+', '+fmtM(p.w)+'/Jahr).','youth');return ''}
 function resRegister(){const r=resInit();if(r.on){if(r.off){r.off=false;return 'Die Abmeldung ist zurückgenommen.'}return ''}r.on=true;if(!r.mem||r.c!==UC().c)resMemInit();else if(resTier()<0)r.mem[r.mem.length-1].push(G.uc);
  const now=!r.cur||r.cur.y!==G.y;if(!now){/* Saison läuft schon */}
- news('Die Reservemannschaft ist angemeldet'+(now?' und startet in dieser Saison in der '+resName(resTier()):' und startet zur nächsten Saison in der '+resName(resTier()))+'.','youth');return ''}
+ news('Die U23-Mannschaft ist angemeldet'+(now?' und startet in dieser Saison in der '+resName(resTier()):' und startet zur nächsten Saison in der '+resName(resTier()))+'.','youth');return ''}
 function resSpOffers(){const t=Math.max(0,resTier());const b=[120000,70000,40000][Math.min(2,t)];return shuffle(SPONSORS.slice()).slice(0,3).map(n=>({n,fix:niceRound(b*(.7+R()*.6)),yrs:ri(1,3)}))}
-function resSign(i){const r=G.res;if(!r.spo)return;const o=r.spo[i];if(!o)return;r.sp=Object.assign({},o);r.spo=null;news('Neuer Trikotsponsor der Reserve: '+o.n+' ('+fmtM(o.fix)+' pro Saison, '+o.yrs+' '+(o.yrs>1?'Jahre':'Jahr')+').','board')}
+function resSign(i){const r=G.res;if(!r.spo)return;const o=r.spo[i];if(!o)return;r.sp=Object.assign({},o);r.spo=null;news('Neuer Trikotsponsor der U23: '+o.n+' ('+fmtM(o.fix)+' pro Saison, '+o.yrs+' '+(o.yrs>1?'Jahre':'Jahr')+').','board')}
