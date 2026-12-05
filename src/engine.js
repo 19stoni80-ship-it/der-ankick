@@ -336,6 +336,13 @@ function attendance(cl,opp){
  let d=cl.fb*mood*Math.pow(L.pr/cl.price,1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
  return Math.round(clamp(d,200,cl.cap));
 }
+// erwartete Zuschauer eines Spiels: {n, cap, where}
+function matchAtt(f){if(!f)return null;const st=G.sched[Math.min(G.step,G.sched.length-1)]||{};const fr=!!f.fr;
+ const H=C(f.h),A=C(f.a);if(!H||!A)return null;
+ if(f.neutral){const n=Math.round(clamp(Math.max(H.cap||0,A.cap||0)*1.3,15000,75000)/100)*100;return{n,cap:n,where:'neutral'}}
+ if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1);return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
+ if(!H.cap||H.nat)return null;const n=Math.round(attendance(H,G.uc)*(fr?.45:st.k==='E'?1.15:1));return{n:Math.min(n,H.cap),cap:H.cap,where:'away'}}
+const attTxt=a=>a?fmtN(a.n)+' Zuschauer'+(a.where!=='neutral'?' · '+Math.round(a.n/a.cap*100)+' % Auslastung'+(a.n>=a.cap?' – ausverkauft!':''):''):'';
 function expPts(us,them,home){const d=C(us).ts-C(them).ts+(home?2:-2);const pw=clamp(.37+d*.025,.05,.85);return 3*pw+.26}
 
 // Abschluss einer Woche; userRes = Ergebnis des eigenen Spiels (oder null)
@@ -358,7 +365,7 @@ function finishStep(userRes){
  if(userRes){
   const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
   const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
-  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;std().last=g;homeK=st.k==='E'?'E':'L'}
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
   else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
   payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));

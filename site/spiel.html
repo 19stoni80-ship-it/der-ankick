@@ -182,6 +182,8 @@ tr.lugrp td{background:#f3f5f8;font-weight:700;font-size:12px;text-transform:upp
 .negstep .nsn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#e3e8ee;color:var(--mu)}
 .negstep.cur .nsn{background:var(--acc);color:#fff}.negstep.done .nsn{background:var(--ok);color:#fff}.negstep.wait{opacity:.6}
 .bnch.drophi{border:2px dashed var(--acc);background:#fff3f3}.benchcol.drophi{outline:2px dashed var(--acc);outline-offset:3px;border-radius:8px}
+.attbox{display:flex;gap:10px;align-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;margin:10px 0}.attbox .ai{font-size:22px}
+.attbar{height:7px;border-radius:4px;background:#e3e8ee;margin:5px 0 3px;overflow:hidden}.attbar i{display:block;height:100%;background:var(--ok)}.attbox.full .attbar i{background:var(--acc)}
 input.money{text-align:right;font-variant-numeric:tabular-nums}
 .sptab td{vertical-align:middle}.sptab tr.star td{background:#f3fbf4}
 .boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
@@ -975,6 +977,13 @@ function attendance(cl,opp){
  let d=cl.fb*mood*Math.pow(L.pr/cl.price,1.25)*(opp?1+(C(opp).ts-cl.ts)/60:1);
  return Math.round(clamp(d,200,cl.cap));
 }
+// erwartete Zuschauer eines Spiels: {n, cap, where}
+function matchAtt(f){if(!f)return null;const st=G.sched[Math.min(G.step,G.sched.length-1)]||{};const fr=!!f.fr;
+ const H=C(f.h),A=C(f.a);if(!H||!A)return null;
+ if(f.neutral){const n=Math.round(clamp(Math.max(H.cap||0,A.cap||0)*1.3,15000,75000)/100)*100;return{n,cap:n,where:'neutral'}}
+ if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1);return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
+ if(!H.cap||H.nat)return null;const n=Math.round(attendance(H,G.uc)*(fr?.45:st.k==='E'?1.15:1));return{n:Math.min(n,H.cap),cap:H.cap,where:'away'}}
+const attTxt=a=>a?fmtN(a.n)+' Zuschauer'+(a.where!=='neutral'?' · '+Math.round(a.n/a.cap*100)+' % Auslastung'+(a.n>=a.cap?' – ausverkauft!':''):''):'';
 function expPts(us,them,home){const d=C(us).ts-C(them).ts+(home?2:-2);const pw=clamp(.37+d*.025,.05,.85);return 3*pw+.26}
 
 // Abschluss einer Woche; userRes = Ergebnis des eigenen Spiels (oder null)
@@ -997,7 +1006,7 @@ function finishStep(userRes){
  if(userRes){
   const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
   const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
-  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;std().last=g;homeK=st.k==='E'?'E':'L'}
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
   else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
   payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
@@ -2191,7 +2200,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='1ce64154c0ca';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='d726dafdb280';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -2412,7 +2421,7 @@ SCR.stadion=()=>{
  const amts=k0==='loge'?[20,50,100,200]:[500,1000,2500,5000];const sc=stdSeatCost(k0);
  const roofK=Object.keys(STD_ROOF).filter(k=>s.c[k]>0);
  const bLbl=s.b?(s.b.roof?`Überdachung von ${fmtN(s.b.s)} ${STD_CAT.find(x=>x[0]===s.b.k)[1].split(',')[0]}`:`+${fmtN(s.b.s)} ${STD_CAT.find(x=>x[0]===s.b.k)[1]}`)+`, noch ${s.b.w} Wochen`:'';
- return `<h2>Stadion</h2><div class="grid g2"><div class="card">${stadiumSVG(cl.cap)}<div class="row" style="justify-content:space-between;margin-top:8px"><div><div class="small mu">Fassungsvermögen</div><div class="big">${fmtN(cl.cap)}</div></div><div><div class="small mu">Letzter Zuschauerschnitt</div><div class="big">${G.lastAtt?fmtN(G.lastAtt):'–'}</div></div><div><div class="small mu">Flutlicht</div><div class="big">${fmtN(fl.lux)} Lux</div></div></div></div>
+ return `<h2>Stadion</h2><div class="grid g2"><div class="card">${stadiumSVG(cl.cap)}<div class="row" style="justify-content:space-between;margin-top:8px"><div><div class="small mu">Fassungsvermögen</div><div class="big">${fmtN(cl.cap)}</div></div><div><div class="small mu">Letztes Heimspiel</div><div class="big">${G.lastAtt?fmtN(G.lastAtt):'–'}</div>${G.lastAtt?`<div class="small mu">${Math.round(G.lastAtt/cl.cap*100)} % Auslastung</div>`:''}</div><div><div class="small mu">Saisonschnitt</div><div class="big">${G.attS&&G.attS.y===G.y&&G.attS.n?fmtN(Math.round(G.attS.sum/G.attS.n)):'–'}</div>${G.attS&&G.attS.y===G.y&&G.attS.n?`<div class="small mu">${Math.round(G.attS.sum/G.attS.n/cl.cap*100)} % · ${G.attS.n} Heimspiele</div>`:''}</div><div><div class="small mu">Flutlicht</div><div class="big">${fmtN(fl.lux)} Lux</div></div></div></div>
  <div class="card"><h3>Flutlicht <span class="pips">${[1,2,3,4,5].map(i=>`<i class="${i<=s.fl?'on':''}"></i>`).join('')}</span></h3>
   <p class="small" style="margin:0 0 6px">Liga-Auflage: mindestens <b>${fmtN(FL_LVL[need].lux)} Lux</b> ${s.fl>=need?'<span class="tag g">erfüllt</span>':'<span class="tag r">nicht erfüllt</span>'} · Europapokal: <b>${fmtN(FL_LVL[FL_EURO].lux)} Lux</b> ${s.fl>=FL_EURO?'<span class="tag g">erfüllt</span>':'<span class="tag r">nicht erfüllt</span>'}</p>
   <p class="small mu" style="margin:0 0 10px">Wer die Auflagen nicht erfüllt, zahlt bei jedem Heimspiel eine Strafe. Besseres Licht bringt etwas mehr Zuschauer, TV-Geld und Sponsorengeld. Unterhalt: ${fmtM(s.fl*1500)} pro Woche.</p>
@@ -2526,21 +2535,23 @@ function weiter(){
  if(UI.mainRes&&UI.mainResStep===G.step){UI.frq=pendingFriendlies();return UI.frq.length?nextFriendly():doFinish(UI.mainRes)}
  UI.frq=pendingFriendlies();UI.mainRes=null;
  const f=userFixture();if(!f)return UI.frq.length?nextFriendly():doFinish(null);
- const h=C(f.h),a=C(f.a);
- modal(`<h2>${esc(stepLbl(G.step))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>
- <p class="mu small">${f.agg?'Rückspiel – Hinspiel '+f.agg[1]+':'+f.agg[0]+' aus unserer Sicht '+(f.h===G.uc?f.agg[0]+':'+f.agg[1]:f.agg[1]+':'+f.agg[0])+'. ':''}${f.neutral?'Endspiel auf neutralem Platz.':f.h===G.uc?'Heimspiel vor erwartet '+fmtN(attendance(UC(),f.a))+' Zuschauern.':'Auswärtsspiel.'}${f.neutral?'':''} Formation ${UC().form}, ${ALIGN[UC().tac.a+2]}.</p>
+ const h=C(f.h),a=C(f.a);f.att=matchAtt(f);
+ modal(`<h2>${esc(stepLbl(G.step))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>${attBox(f.att)}
+ <p class="mu small">${f.agg?'Rückspiel – Hinspiel '+f.agg[1]+':'+f.agg[0]+' aus unserer Sicht '+(f.h===G.uc?f.agg[0]+':'+f.agg[1]:f.agg[1]+':'+f.agg[0])+'. ':''}${f.neutral?'Endspiel auf neutralem Platz.':f.h===G.uc?'Heimspiel.':'Auswärtsspiel bei '+esc(h.name)+'.'} Formation ${UC().form}, ${ALIGN[UC().tac.a+2]}.</p>
  <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`);
  UI.fx=f;
 }
-function nextFriendly(){const e=UI.frq.shift();if(!e)return doFinish(UI.mainRes);const hm=e.home!==false;const f={h:hm?G.uc:e.opp,a:hm?e.opp:G.uc,fr:e};UI.fx=f;const h=C(f.h),a=C(f.a);
- modal(`<h2>Testspiel · ${esc(fmtWD(e.d))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>
+function nextFriendly(){const e=UI.frq.shift();if(!e)return doFinish(UI.mainRes);const hm=e.home!==false;const f={h:hm?G.uc:e.opp,a:hm?e.opp:G.uc,fr:e};f.att=matchAtt(f);UI.fx=f;const h=C(f.h),a=C(f.a);
+ modal(`<h2>Testspiel · ${esc(fmtWD(e.d))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>${attBox(f.att)}
  <p class="mu small">Freundschaftsspiel ${hm?'im eigenen Stadion':'auswärts'} – zählt nicht für Tabelle und Statistik. ${hm?'Zuschauereinnahmen ca. '+fmtM(e.inc):'Antrittsgage '+fmtM(e.inc)}. Gut, um Spieler zu testen: Aufstellung und Wechsel wie im Pflichtspiel.</p>
  <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`)}
 const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const cdist=(a,b)=>{const x=hx(a),y=hx(b);return Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])+Math.abs(x[2]-y[2])};
 function liveCols(m){const h=C(m.s[0].cid).col,a=C(m.s[1].cid).col;let ac=a[0];if(cdist(h[0],ac)<160)ac=cdist(h[0],a[1])>=160?a[1]:(cdist(h[0],'#ffffff')>200?'#ffffff':'#ffd100');return[h[0],ac]}
+function attBox(a,live){if(!a)return '';const pct=a.where==='neutral'?100:Math.round(a.n/a.cap*100);const full=a.where!=='neutral'&&a.n>=a.cap*.99;
+ return `<div class="attbox ${full?'full':''}"><span class="ai" aria-hidden="true">👥</span><div style="flex:1"><div><b>${fmtN(a.n)}</b> ${live?'Zuschauer':'Zuschauer erwartet'}${a.where==='neutral'?' · neutraler Platz':' · Stadion fasst '+fmtN(a.cap)}${full?' · <b>ausverkauft!</b>':''}</div>${a.where!=='neutral'?`<div class="attbar"><i style="width:${Math.min(100,pct)}%"></i></div><div class="small mu">${pct} % Auslastung${a.where==='home'?' im eigenen Stadion':''}</div>`:''}</div></div>`}
 function liveModal(){
  const m=UI.m;const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
- modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div><div class="score" id="lsc">0:0</div><div class="mclock" id="lmin">0'</div></div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>
+ modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div><div class="score" id="lsc">0:0</div><div class="mclock" id="lmin">0'</div></div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
  <div class="grid g2" style="margin-top:12px"><div><div class="mpitch"><svg id="lp" viewBox="0 0 105 62" aria-label="Spielfeld"><g stroke="#e8f5e9" stroke-width=".4" fill="none" opacity=".8"><line x1="52.5" y1="0" x2="52.5" y2="62"/><circle cx="52.5" cy="31" r="8"/><rect x="0" y="14" width="16" height="34"/><rect x="89" y="14" width="16" height="34"/></g><g id="lpl"></g><circle id="lball" class="dot" cx="52.5" cy="31" r="1.4" fill="#fff" stroke="#000" stroke-width=".3"/></svg></div>
   <div id="lstat" style="margin-top:10px"></div></div>
  <div><div class="row" style="margin-bottom:8px"><button class="btn" id="lpause" data-a="lpause">Pause</button>${[1,2,4].map(s=>`<button class="btn sm ${UI.sp===s?'on':''}" data-a="lsp" data-v="${s}">${s}×</button>`).join('')}<button class="btn sm" data-a="lend">Zum Ende</button></div><div id="ltac"></div><ul class="ticker" id="ltick"></ul></div></div>`,true);
@@ -2572,7 +2583,7 @@ function reportModal(){
  const sc=res.sc.map(([mi,pid,i,k])=>`<div class="small">${mi}' ${esc(pname(P(pid)))}${k?' (Elfm.)':''} <span class="mu">${esc(C(m.s[i].cid).name)}</span></div>`).join('')||'<div class="small mu">Keine Tore.</div>';
  const rows=[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<tr><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num"><b style="color:${res.gr[p.id]<=2.5?'var(--ok)':res.gr[p.id]>=4.5?'var(--acc2)':'inherit'}">${res.gr[p.id].toFixed(1)}</b></td><td class="num">${S.gl[p.id]?S.gl[p.id]+' Tor':''}</td></tr>`).join('');
  clearTimeout(UI.timer);
- modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>
+ modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
  ${res.pens?`<p style="text-align:center">Elfmeterschießen ${res.pens[0]}:${res.pens[1]}</p>`:''}<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Tore</h3>${sc}</div><div class="card scroll"><h3>Noten</h3><table><tbody>${rows}</tbody></table></div></div>
  <div class="row" style="margin-top:12px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
 }
@@ -2583,7 +2594,7 @@ function doFinish(res){
  else if(st.k==='E')body=euWeekHTML(st);
  else if(st.k==='L'){const r=L.res[st.r]||[];body=`<h3>${st.r+1}. Spieltag</h3><table><tbody>${r.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`}
  else{const r=G.cup.rounds[G.cup.rounds.length-1];body=r?`<h3>${esc(COUNTRIES[L.ci].cup)} – ${cupRn(G.cup.rounds.length-1)}</h3><table><tbody>${r.out.filter(x=>x.includes(G.uc)).concat(r.out.filter(x=>!x.includes(G.uc)).slice(0,10)).map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?' i.E.':''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'<p>Pokalwoche – ohne uns.</p>'}
- modal(`<h2>Wochenbericht</h2>${rep.att?`<p class="mu">${fmtN(rep.att)} Zuschauer im Stadion.</p>`:''}<div class="grid g2"><div class="card scroll">${body}</div><div class="card scroll">${weekSide(st,rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true);
+ modal(`<h2>Wochenbericht</h2>${rep.att?`<p class="mu">${fmtN(rep.att)} Zuschauer im Stadion${rep.attCap?' · '+Math.round(rep.att/rep.attCap*100)+' % Auslastung':''}.</p>`:''}<div class="grid g2"><div class="card scroll">${body}</div><div class="card scroll">${weekSide(st,rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true);
  if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
 }
 // Rechte Seite des Wochenberichts: Tabelle bzw. Auslosung zum gezeigten Ereignis
