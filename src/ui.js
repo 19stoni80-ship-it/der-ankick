@@ -114,7 +114,7 @@ SCR.buero=()=>{
  <div class="card"><h3>Lage im Verein <span class="small mu">Manager ${esc(G.mgr)}</span></h3>
   <div class="grid" style="gap:8px">${meter('Vorstand',G.conf)}${meter('Fans',G.fan)}${meter('Ruf',G.mrep)}</div>
   ${(()=>{if(!G.mc)mcNew(2);const m=G.mc;const last=m.y===G.y;return `<div class="small" style="margin:10px 0 0;padding:8px;border-radius:8px;background:${last?'#fff4e0':'#f3f5f8'}"><b>Dein Vertrag:</b> bis ${seasonLbl(m.y)} · ${fmtM(m.w)} pro Jahr${last?' · <b>läuft zum Saisonende aus!</b>':''}
-   ${m.off?`<br>Angebot des Vorstands: ${m.off.yrs} Jahre, ${fmtM(m.off.w)} pro Jahr <button class="btn sm on" data-a="mcYes">Annehmen</button> <button class="btn sm" data-a="mcNo">Ablehnen</button>`:m.y-G.y<=1?` <button class="btn sm" data-a="mcAsk">Verlängerung anfragen</button>`:''}</div>`})()}
+   ${m.bo&&Object.keys(m.bo).length?' · Prämien: '+SBONI.filter(([k])=>m.bo[k]).map(([k,n])=>n+' '+fmtM(m.bo[k])).join(', '):''}${m.off?`<br>Angebot des Vorstands: ${m.off.yrs} Jahre, ${fmtM(m.off.w)} pro Jahr <button class="btn sm red" data-a="mcNeg">Verhandeln</button> <button class="btn sm on" data-a="mcYes">Annehmen</button> <button class="btn sm" data-a="mcNo">Ablehnen</button>`:m.y-G.y<=1?` <button class="btn sm" data-a="mcAsk">Verlängerung anfragen</button>`:''}</div>`})()}
   <p class="small" style="margin:10px 0 0">Saisonziel: <b>${esc(G.goal.t)}</b> <span class="mu">(Prognose: Platz ${G.goal.ep})</span><br>Sponsor: ${spon}</p></div>
  ${off?`<div class="card" style="grid-column:1/-1"><h3>Transferangebote für deine Spieler</h3>${off}</div>`:''}
  <div class="card"><h3>Tabelle <button class="btn sm" data-a="nav" data-v="liga">Alle Ligen</button></h3>${miniTable(L,true)}</div>
@@ -905,17 +905,7 @@ SCR.staff=()=>{if(!G.staff||!G.stm)staffInit();if(UI.stt2==='markt')return `<h2>
 function staffModal(k,msg){const r=STAFF.find(x=>x[0]===k);const cur=G.staff[k];const list=G.stm[k]||[];
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${r[1]} – Bewerber</h2><button class="btn sm" data-a="close">✕</button></div><p class="mu" style="margin:4px 0 10px">${r[3]}${cur?` Aktuell: <b>${esc(cur.n)}</b>, Qualität ${cur.q}, ${fmtM(cur.w)}/Jahr. Beim Ersetzen wird eine Abfindung fällig.`:''}</p>${msg?`<div class="card" style="margin-bottom:10px">${esc(msg)}</div>`:''}
  <table><thead><tr><th>Name</th><th class="num">Alter</th><th>Qualität</th><th class="num">Gehaltsforderung</th><th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td><b>${esc(c.n)}</b></td><td class="num">${c.a}</td><td>${sbar(c.q)}</td><td class="num">${fmtM(c.dem)}/Jahr</td><td style="white-space:nowrap"><button class="btn sm on" data-a="stfN" data-v="hire:${k}:${i}">Verhandeln</button> <button class="btn sm" data-a="stfRej" data-v="${k}:${i}">Ablehnen</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Keine Bewerber – neue melden sich in Kürze.</td></tr>'}</tbody></table><p class="small mu" style="margin:8px 0 0">Mehr Auswahl: im <a href="#" data-a="stMk" data-v="${k}">Mitarbeiter-Markt</a> nach ${r[1]} suchen – auch Vereinslose.</p>`,true)}
-function staffNegModal(kind,k,i,res){const o=staffNegTarget(kind,k,i);const role=STAFF.find(x=>x[0]===k);const show=kind==='hire'?modal2:modal;
- if(res&&res.end)return show(`<h2 style="margin:0 0 8px">${res.ok?'Einigung erzielt!':'Keine Einigung'}</h2><p>${esc(res.msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn on" data-a="stfNok" autofocus>OK</button></div>`);
- if(!o)return closeModal();const dem=kind==='hire'?o.dem:o.edem;const pat=kind==='hire'?o.pat:o.epat;
- show(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${kind==='hire'?'Einstellungsgespräch':'Vertragsverlängerung'}: ${esc(o.n)}</h2><button class="btn sm" data-a="${kind==='hire'?'ctClose':'close'}">✕</button></div>
- <p class="mu" style="margin:4px 0 10px">${role[1]} · ${o.a} Jahre · Qualität ${o.q}${kind==='ext'?` · bisher ${fmtM(o.w)}/Jahr bis ${o.c}`:''} · Geduld <span style="color:var(--acc);letter-spacing:2px">${'●'.repeat(Math.max(0,pat))}</span></p>
- ${res&&res.msg?`<div class="card" style="margin-bottom:10px;font-style:italic">${esc(res.msg)}</div>`:''}
- <p style="margin:0 0 10px">Forderung: <b>${fmtM(dem)}</b> pro Jahr (bei 1–2 Jahren; längere Verträge kosten etwas mehr).</p>
- <div class="row"><label>Gehaltsangebot <input type="text" inputmode="numeric" class="money" id="sn_w" value="${fmtN(niceRound(dem*.9))}" style="width:140px"> € pro Jahr</label><label>Laufzeit <select id="sn_y">${[1,2,3,4].map(y=>`<option value="${y}" ${y===2?'selected':''}>${y} ${y>1?'Jahre':'Jahr'}</option>`).join('')}</select></label></div>
- <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn red" data-a="stfNgo" data-v="${kind}:${k}:${i}">Angebot abgeben</button></div>`)}
 Object.assign(ACT,{stfN:v=>{const[kind,k,i]=v.split(':');staffNegModal(kind,k,+i)},
- stfNgo:v=>{const[kind,k,i]=v.split(':');const r=staffNeg(kind,k,+i,num('#sn_w'),+$('#sn_y').value);save();staffNegModal(kind,k,+i,r)},
  stfNok:()=>{closeModal();renderAll()}});
 Object.assign(ACT,{stfC:v=>{UI.stff=null;staffModal(v)},stfH:v=>{const[k,i]=v.split(':');const m=staffHire(k,+i,+$('#sty'+i).value);if(m)return staffModal(k,m);save();closeModal();toast('Willkommen im Team!')},
  stfX:v=>{staffExtend(v,2);save();toast('Vertrag verlängert.');renderAll()},stfF:v=>{if(UI.stff!==v){UI.stff=v;return renderAll()}staffFire(v);UI.stff=null;save();renderAll()}});
@@ -1057,7 +1047,7 @@ Object.assign(ACT,{gt:v=>{UI.gt=v;renderAll()},pk:v=>{UI.pk=v;UI.eurd=null;rende
 CH.shopPr=(v,el)=>{const k=el.dataset.k;G.shop.pr[k]=clamp(Math.round(+v||1),1,1000);renderAll()};
 
 Object.assign(ACT,{avs:v=>{G.avs=v;save();renderAll()}});
-Object.assign(ACT,{mcAsk:()=>{toast(mcAsk());save();renderAll()},mcYes:()=>{mcAccept();save();toast('Vertrag verlängert!');renderAll()},mcNo:()=>{G.mc.off=null;G.mc.ask=G.y;save();renderAll()}});
+Object.assign(ACT,{mcAsk:()=>{toast(mcAsk());save();renderAll()},mcYes:()=>{closeModal();mcAccept();save();toast('Vertrag verlängert!');renderAll()},mcNo:()=>{G.mc.off=null;G.mc.ask=G.y;save();renderAll()}});
 function contractModal(id,r){const p=P(id);if(!p)return;const dem=extDemand(p);const proms=Object.entries(PROMS).filter(([k,v])=>v[3](p));
  const done=r&&r.end;
  modal2(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p,40)}<h2 style="margin:0">Vertrag: ${esc(pname(p))}</h2></div><button class="btn sm" data-a="ctClose" aria-label="Schließen">✕</button></div>
@@ -1337,7 +1327,7 @@ function smModal(id,msg){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return clo
  const contract=`<div class="cgrid" style="margin:0"><div><div class="cfrow"><span>Jahresgehalt</span>${mIn('sm_w',dem,140)}</div><div class="cfrow"><span>Laufzeit</span><select id="sm_y">${[1,2,3,4].map(y=>`<option value="${y}" ${y===2?'selected':''}>${y} Jahr${y>1?'e':''} (bis ${G.y+y-1})</option>`).join('')}</select></div></div>
   <div>${cur&&cur.cl===G.uc?`<p class="small" style="margin:0 0 6px">Bisher: <b>${esc(cur.n)}</b> (Q ${cur.q}, bis ${cur.c})</p><label class="small"><input type="radio" name="smold" value="0" checked> freistellen – Abfindung ${fmtM(niceRound(Math.max(0,cur.c-G.y+1)*cur.w*.5))}</label><br>${!free?`<label class="small"><input type="radio" name="smold" value="1"> im Gegenzug an ${esc(C(s.cl).name)} abgeben (ohne Abfindung, wenn er gut genug ist)</label>`:''}`:'<p class="small mu" style="margin:0">Die Stelle ist bei uns unbesetzt.</p>'}
   <p class="small mu" style="margin:6px 0 0">Forderung etwa ${fmtM(dem)} pro Jahr · Geduld <span style="color:var(--acc);letter-spacing:2px">${'●'.repeat(Math.max(0,s.pat||0))}</span></p></div></div>
-  <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn red" data-a="smSign" data-v="${s.id}">Vertrag anbieten</button></div>`;
+  <div style="margin-top:8px">${sbForm('smb',null,dem)}</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn red" data-a="smSign" data-v="${s.id}">Vertrag anbieten</button></div>`;
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${role[1]}: ${esc(s.n)}</h2><button class="btn sm" data-a="close">✕</button></div>
  <p class="mu" style="margin:4px 0 10px">${s.a} Jahre · Qualität ${s.q} · ${free?'vereinslos':'bei '+esc(C(s.cl).name)+', Vertrag bis '+s.c+', '+fmtM(s.w)+'/Jahr'} · <span class="tag ${stWill(s)===2?'g':'y'}">${WILL_L[stWill(s)]}</span></p>
  ${msg?`<div class="card" style="margin-bottom:10px;font-style:italic">${esc(msg)}</div>`:''}
@@ -1346,7 +1336,7 @@ function smModal(id,msg){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return clo
   <div class="negstep ${d?'cur':'wait'}"><span class="nsn">2</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Vertrag mit ${esc(s.n)}</h3>${d?contract:'<p class="small mu" style="margin:0">Erst nach der Einigung mit dem Verein.</p>'}</div></div>`}</div>`,true)}
 Object.assign(ACT,{stMk:v=>{closeModal();UI.stt2='markt';UI.smf={k:v,q:0,co:'',open:false};ACT.nav('staff')},stt2:v=>{UI.stt2=v;renderAll()},smOpen:v=>smModal(+v),
  smClub:v=>{const r=stClubNeg(+v,num('#sm_f'));save();smModal(+v,r.msg)},
- smSign:v=>{const sw=document.querySelector('input[name=smold]:checked');const r=stPoach(+v,num('#sm_w'),+$('#sm_y').value,sw&&sw.value==='1');save();if(r.end){closeModal();toast(r.msg);renderAll()}else smModal(+v,r.msg)},
+ smSign:v=>{const sw=document.querySelector('input[name=smold]:checked');const r=stPoach(+v,num('#sm_w'),+$('#sm_y').value,sw&&sw.value==='1',sbRead('smb'));save();if(r.end){closeModal();toast(r.msg);renderAll()}else smModal(+v,r.msg)},
  stfRej:v=>{const[k,i]=v.split(':');staffReject(k,+i);save();toast('Bewerber abgelehnt – ein neuer meldet sich in 1–2 Wochen.');staffModal(k)},
  soAcc:v=>{stOffAcc(+v);save();toast('Wechsel bestätigt.');renderAll()},soRej:v=>{toast(stOffRej(+v));save();renderAll()},soRaise:v=>{toast(stOffRaise(+v));save();renderAll()},soCnt:v=>{toast(stOffCnt(+v,num('#so'+v)));save();renderAll()}});
 Object.assign(CH,{ydest:v=>{G.ydest=v;save();renderAll()},smK:v=>{UI.smf.k=v;renderAll()},smCo:v=>{UI.smf.co=v;renderAll()},smQ:v=>{UI.smf.q=+v||0;renderAll()},smO:(v,el)=>{UI.smf.open=el.checked;renderAll()}});
@@ -1445,6 +1435,43 @@ Object.assign(ACT,{devg:v=>{UI.devg=v;if(document.querySelector('#modal #devbody
  devAct:v=>{const[a,id]=v.split(':');const n=+id;let m='';if(a==='down')m=resToRes(n)||'In die U23 geschickt.';else if(a==='up')m=resToFirst(n)||'In die 1. Mannschaft geholt.';else if(a==='kmp')m=promoteYouth(n)||'In die Kampfmannschaft geholt.';else if(a==='u23')m=resFromYouth(n)||'In die U23 geholt.';toast(m);save();
   const btn=document.querySelector(`[data-a=devAct][data-v="${v}"]`);if(btn&&/geschickt|geholt/.test(m))btn.replaceWith(Object.assign(document.createElement('span'),{className:'tag g',textContent:'erledigt'}));if(!document.querySelector('#modal #devbody'))renderAll()}});
 Object.assign(CH,{devOff:(v,el)=>{G.devOff=el.checked;save()}});
+
+// ---------- Vertragsfenster für Mitarbeiter und Trainer (wie bei Spielern) ----------
+function sbForm(pre,bo,w){const ex=sbExp();bo=bo||{};const st=k=>stepFor(w*.5);
+ return `<div class="card boni2"><h3 style="margin:0 0 4px">Prämien <span class="small mu" style="font-family:inherit;text-transform:none;font-weight:400">– zählen mit dem erwarteten Wert zum Gesamtpaket</span></h3><table class="botab"><thead><tr><th>Prämie</th><th class="num">erwartet</th><th>Betrag (€)</th><th class="num">≈ pro Saison</th></tr></thead><tbody>
+ ${SBONI.map(([k,n,d])=>`<tr><td><b>${n}</b><div class="small mu">${d}</div></td><td class="num small">${k==='hg'?'einmalig':Math.round((ex[k]||0)*100)+' % Chance'}</td><td style="white-space:nowrap">${mIn(pre+'_'+k,k==='hg'?0:(bo[k]||0),110,st(k))}</td><td class="num small" id="${pre}_e_${k}">–</td></tr>`).join('')}</tbody></table></div>`}
+function sbRead(pre){const o={};for(const[k]of SBONI){const el=document.getElementById(pre+'_'+k);if(el)o[k]=num(el)}return o}
+// opt: {pre,title,sub,pat,msg,w,yrs,yrsOpts,ref,refLbl,mode:'dem'|'off',go,goV,close,extra}
+function ctPkModal(opt,show){UI.ctpk=opt;(show||modal)(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${opt.title}</h2><button class="btn sm" data-a="${opt.close}">✕</button></div>
+ <p class="mu" style="margin:4px 0 10px">${opt.sub}${opt.pat!=null?` · Geduld <span style="color:var(--acc);letter-spacing:2px">${'●'.repeat(Math.max(0,opt.pat))}</span>`:''}</p>
+ ${opt.msg?`<div class="card" style="margin-bottom:10px;font-style:italic">${esc(opt.msg)}</div>`:''}
+ <div class="cgrid"><div class="card"><h3 style="margin:0 0 8px">Grundvertrag</h3><div class="cfrow"><span>Jahresgehalt</span>${mIn(opt.pre+'_w',opt.w,150)}</div>
+  <div class="cfrow"><span>Laufzeit</span><select id="${opt.pre}_y">${opt.yrsOpts.map(([y,l])=>`<option value="${y}" ${y===opt.yrs?'selected':''}>${l}</option>`).join('')}</select></div>${opt.extra||''}</div>
+  <div class="card"><div class="cpsum" data-ctpk="1"><h3 style="margin:0 0 8px">Gesamtpaket</h3><div id="${opt.pre}_sum"></div></div></div></div>
+ ${sbForm(opt.pre,opt.bo,opt.w)}
+ <div class="row" style="margin-top:12px;justify-content:flex-end">${opt.btns||''}<button class="btn" data-a="${opt.close}">Abbrechen</button><button class="btn red" data-a="${opt.go}" data-v="${opt.goV||''}">${opt.goL||'Vertrag anbieten'}</button></div>`,true);ctPkSum()}
+function ctPkSum(){const o=UI.ctpk;if(!o)return;const el=document.getElementById(o.pre+'_sum');if(!el)return;const w=num('#'+o.pre+'_w');const yrs=+($('#'+o.pre+'_y')||{}).value||2;const bo=sbClean(sbRead(o.pre));const ex=sbExp();
+ for(const[k]of SBONI){const c=document.getElementById(o.pre+'_e_'+k);if(!c)continue;const v=bo[k]||0;c.textContent=!v?'–':k==='hg'?fmtM(v/Math.max(1,yrs))+' /J.':fmtM(v*(ex[k]||0))}
+ const bv=sbVal(bo,yrs);const tot=w+bv;const ref=o.ref*(o.mode==='dem'?(1+Math.max(0,yrs-2)*.02):1);const r=ref?tot/ref:1;
+ let col,vd;if(o.mode==='dem'){col=r>=1.02?'var(--ok)':r>=.95?'#d99a00':'var(--acc2)';vd=r>=1.02?'sollte reichen':r>=.95?'knapp – kann klappen':'zu wenig'}else{col=r<=1.03?'var(--ok)':r<=1.15?'#d99a00':'var(--acc2)';vd=r<=1.03?'im Rahmen des Angebots':r<=1.15?'über dem Angebot – Verhandlungssache':'deutlich zu hoch'}
+ el.innerHTML=`<div class="cprow"><span>Jahresgehalt</span><b>${fmtM(w)}</b></div><div class="cprow"><span>Prämien (erwarteter Wert)</span><b>${fmtM(bv)}</b></div><div class="cprow tot"><span>Paket pro Jahr</span><b>${fmtM(tot)}</b></div><div class="cprow"><span>${o.refLbl}</span><b>${fmtM(niceRound(ref))}</b></div>
+  <div class="cpbar"><i style="width:${Math.min(100,r*100/(o.mode==='dem'?1:1.3))}%;background:${col}"></i><em style="left:${Math.min(100,(o.mode==='dem'?100/Math.max(1,r):100/1.3))}%"></em></div><div class="small" style="color:${col};font-weight:700;margin-top:4px">${Math.round(r*100)} % ${o.mode==='dem'?'der Forderung':'des Angebots'} · ${vd}</div>${bo.hg?`<div class="small mu" style="margin-top:4px">Handgeld ${fmtM(bo.hg)} wird sofort fällig.</div>`:''}`}
+document.addEventListener('input',e=>{if(UI.ctpk&&e.target.id&&e.target.id.startsWith(UI.ctpk.pre+'_'))ctPkSum()});
+document.addEventListener('change',e=>{if(UI.ctpk&&e.target.id&&e.target.id.startsWith(UI.ctpk.pre+'_'))ctPkSum()});
+// Mitarbeiter: Einstellung und Verlängerung
+function staffNegModal(kind,k,i,res){const o=staffNegTarget(kind,k,i);const role=STAFF.find(x=>x[0]===k);const show=kind==='hire'?modal2:modal;
+ if(res&&res.end)return show(`<h2 style="margin:0 0 8px">${res.ok?'Einigung erzielt!':'Keine Einigung'}</h2><p>${esc(res.msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn on" data-a="stfNok" autofocus>OK</button></div>`);
+ if(!o)return closeModal();const dem=kind==='hire'?o.dem:o.edem;const pat=kind==='hire'?o.pat:o.epat;
+ ctPkModal({pre:'sn',title:(kind==='hire'?'Einstellungsgespräch':'Vertragsverlängerung')+': '+esc(o.n),sub:role[1]+' · '+o.a+' Jahre · Qualität '+o.q+(kind==='ext'?' · bisher '+fmtM(o.w)+'/Jahr bis '+o.c:''),pat,msg:res&&res.msg,w:dem,yrs:2,
+  yrsOpts:[1,2,3,4].map(y=>[y,y+' '+(y>1?'Jahre':'Jahr')+' (bis '+((kind==='ext'?Math.max(o.c,G.y):G.y-1)+y)+')']),ref:dem,refLbl:'Forderung etwa',mode:'dem',bo:kind==='ext'?o.bo:null,go:'stfNgo',goV:kind+':'+k+':'+i,close:kind==='hire'?'ctClose':'close'},show)}
+Object.assign(ACT,{stfNgo:v=>{const[kind,k,i]=v.split(':');const r=staffNeg(kind,k,+i,num('#sn_w'),+$('#sn_y').value,sbRead('sn'));save();staffNegModal(kind,k,+i,r)}});
+// Eigener Vertrag mit dem Vorstand
+function mcModal(msg,end){const m=G.mc;if(end)return modal(`<h2 style="margin:0 0 8px">${end.ok?'Einigung erzielt!':'Keine Einigung'}</h2><p>${esc(end.msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn on" data-a="mcOk" autofocus>OK</button></div>`);
+ if(!m||!m.off)return closeModal();if(m.pat==null)m.pat=3;const o=m.off;
+ ctPkModal({pre:'mcn',title:'Dein Vertrag: Verhandlung mit dem Vorstand',sub:'Bisher '+fmtM(m.w)+' pro Jahr bis '+seasonLbl(m.y)+' · Vertrauen des Vorstands '+G.conf,pat:m.pat,msg,w:o.w,yrs:o.yrs,
+  yrsOpts:[1,2,3,4,5].map(y=>[y,y+' '+(y>1?'Jahre':'Jahr')+' (bis '+seasonLbl(Math.max(m.y,G.y)+y)+')']),ref:o.w+sbVal(o.bo||{},o.yrs),refLbl:'Angebot des Vorstands ('+o.yrs+' J.)',mode:'off',bo:o.bo,go:'mcGo',goL:'Forderung stellen',close:'close',
+  btns:`<button class="btn on" data-a="mcYes">Angebot so annehmen</button>`,extra:`<p class="small mu" style="margin:6px 0 0">Das Angebot: <b>${fmtM(o.w)}</b> pro Jahr für <b>${o.yrs} Jahre</b>. Mit hohem Vertrauen ist mehr drin – längere Laufzeiten gibt der Vorstand nur, wenn er dir sehr vertraut.</p>`})}
+Object.assign(ACT,{mcNeg:()=>mcModal(),mcGo:()=>{const r=mcNeg(num('#mcn_w'),+$('#mcn_y').value,sbRead('mcn'));save();if(r.end)return mcModal(null,r);mcModal(r.msg)},mcOk:()=>{closeModal();renderAll()}});
 
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
