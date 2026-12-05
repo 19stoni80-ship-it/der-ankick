@@ -124,7 +124,7 @@ SCR.buero=()=>{
 const KSORT={pos:[p=>POSORD[p.p]*1000-p.s,1],name:[p=>(p.l+' '+pname(p)).toLowerCase(),1],a:[p=>p.a,1],s:[p=>p.s,-1],t:[p=>stars(p),-1],fo:[p=>p.fo,-1],fi:[p=>p.fi,-1],mo:[p=>p.mo,-1],n:[p=>p.st[6]?p.st[5]/p.st[6]:null,1],sp:[p=>p.st[0],-1],g:[p=>p.st[1],-1],v:[p=>pval(p),-1],w:[p=>p.w,-1],c:[p=>p.c,1]};
 function sortSquad(arr){const k=KSORT[UI.ks]?UI.ks:'pos';const[f]=KSORT[k];const d=UI.kd||KSORT[k][1];
  return arr.sort((a,b)=>{const x=f(a),y=f(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;const c=typeof x==='string'?x.localeCompare(y,'de'):x-y;return c*d||(b.s-a.s)})}
-function statusTxt(p){return (p.ln?`<span class="tag g">Leihe</span> `:'')+(p.lo?'<span class="tag y">Leihliste</span> ':'')+(p.inj>0?`<span class="tag r">verletzt ${p.inj} W.</span>`:p.sus>0?`<span class="tag r">gesperrt</span>`:p.tl?'<span class="tag y">Transferliste</span>':'')}
+function statusTxt(p){return (p.pend?`<span class="tag y">${p.cl===G.uc?'geht':'kommt'} ${(()=>{const o=(G.pend||[]).find(x=>x.pid===p.id);return o?(o.t==='buy'||o.t==='loan'?'':'zu '+esc(C(o.cid).name)):''})()}</span> `:'')+(p.ln?`<span class="tag g">Leihe</span> `:'')+(p.lo?'<span class="tag y">Leihliste</span> ':'')+(p.inj>0?`<span class="tag r">verletzt ${p.inj} W.</span>`:p.sus>0?`<span class="tag r">gesperrt</span>`:p.tl?'<span class="tag y">Transferliste</span>':'')}
 SCR.kader=()=>{
  const cl=UC();const ps=sortSquad(cl.sq.map(P));const th=(k,t,c='')=>{const on=UI.ks===k;const d=on?(UI.kd||KSORT[k][1]):0;const ar=!on?'':d===-1?'▼':'▲';return `<th class="${c}" aria-sort="${on?(d===1?'ascending':'descending'):'none'}"><button class="sorth ${on?'on':''}" data-a="ksort" data-v="${k}" title="Sortieren">${t}<span class="sar">${ar}</span></button></th>`};
  const wages=ps.reduce((s,p)=>s+p.w,0),val=ps.reduce((s,p)=>s+pval(p),0);
@@ -188,12 +188,15 @@ SCR.training=()=>{trInit();calInit();
   <div class="chips">${['keine','normal','gut','Spitze'].map((t,i)=>`<button class="btn sm ${G.yl===i?'on':''}" data-a="yl" data-v="${i}">${t}</button>`).join('')}</div>
   <h3 style="margin-top:16px">Lazarett &amp; Sperren</h3>${ps.filter(p=>!avail(p)).map(p=>`<div>${posTag(p.p)} ${esc(pname(p))} ${statusTxt(p)}</div>`).join('')||'<p class="mu">Alle Mann an Bord.</p>'}</div></div>`;
 };
+function pendHTML(){const L=G.pend||[];if(!L.length)return '';const T={buy:'Kauf',loan:'Leihe (kommt)',sell:'Verkauf',lout:'Leihe (geht)'};
+ return `<div class="card" style="margin-top:14px"><h3>Vereinbarte Wechsel <span class="small mu" style="font-family:inherit;text-transform:none">– werden ${esc(nextWindowLbl())} vollzogen</span></h3><table><thead><tr><th>Art</th><th>Spieler</th><th>Verein</th><th class="num">Betrag</th><th></th></tr></thead><tbody>${L.map((o,i)=>{const p=P(o.pid);const c=C(o.t==='buy'||o.t==='loan'?o.from:o.cid);return `<tr><td><span class="tag ${o.t==='buy'||o.t==='loan'?'g':'y'}">${T[o.t]}</span></td><td>${posTag(p.p)} <b class="click" data-a="player" data-v="${p.id}">${esc(pname(p))}</b> <span class="small mu">${Math.round(p.s)}</span></td><td>${badge(c,18)} ${esc(c.name)}</td><td class="num">${fmtM(o.fee)}</td><td style="text-align:right"><button class="btn sm" data-a="pendX" data-v="${i}">${UI.pendC===i?'Wirklich zurückziehen?':'Zurückziehen'}</button></td></tr>`}).join('')}</tbody></table>
+ <p class="small mu" style="margin:6px 0 0">Ablöse und Leihgebühren werden erst beim Wechsel fällig. Zurückziehen verärgert den Spieler.</p></div>`}
 SCR.transfer=()=>{if(UI.tft==='scout')return scoutHTML();
  const t=UI.tf;const all=Object.values(G.P);const q=t.q.trim().toLowerCase();
  let res=all.filter(p=>p.cl!==G.uc&&(!t.pos||p.p===t.pos)&&p.s>=t.min&&p.a<=t.age&&(!t.land||(p.cl>=0&&C(p.cl).c===t.land))&&(t.mode!=='frei'||p.cl<0)&&(t.mode!=='liste'||p.tl)&&(!t.price||pval(p)<=t.price)&&(!q||pname(p).toLowerCase().includes(q)||(p.cl>=0&&C(p.cl).name.toLowerCase().includes(q))));
  res.sort((a,b)=>b.s-a.s);const shown=res.slice(0,80);
  const own=UC().sq.map(P).filter(p=>p.tl);
- return `<h2>Transfermarkt ${windowOpen()?'<span class="tag g">Fenster offen</span>':'<span class="tag r">Fenster geschlossen – nur Vereinslose</span>'}</h2>${subnav([['markt','Markt'],['scout','Scouting']],'markt','tft')}
+ return `<h2>Transfermarkt ${windowOpen()?'<span class="tag g">Fenster offen</span>':'<span class="tag r">Fenster geschlossen</span> <span class="small mu">Verhandeln geht trotzdem – vereinbarte Wechsel erfolgen '+nextWindowLbl()+'</span>'}</h2>${subnav([['markt','Markt'],['scout','Scouting']],'markt','tft')}${pendHTML()}
  <div class="card row" style="margin:14px 0">
   <input type="text" data-ch="tfq" value="${esc(t.q)}" placeholder="Name oder Verein" style="flex:1 1 180px">
   <select data-ch="tfpos"><option value="">Alle Positionen</option>${POS.map(p=>`<option ${t.pos===p?'selected':''}>${p}</option>`).join('')}</select>
@@ -330,7 +333,7 @@ function playerModal(id,msg){
   <div class="row" style="margin-top:12px"><button class="btn" data-a="release" data-v="${id}">${UI.confirmRel===id?'Sicher? Abfindung '+fmtM(rel):'Entlassen'}</button></div>`}
  else{const ask=p.cl>=0?askPrice(p):0;const dem=playerDemand(p,G.uc);
   act=`<div class="card" style="margin-top:12px"><h3>${p.cl>=0?'Transferangebot':'Vertragsangebot'}</h3><div class="row">${p.cl>=0?`<label>Ablöse <input type="text" inputmode="numeric" class="money" id="bf" value="${fmtN(ask)}" step="50000" style="width:150px"></label>`:''}<label>Jahresgehalt <input type="text" inputmode="numeric" class="money" id="bw" value="${fmtN(dem)}" step="5000" style="width:140px"></label><label>Laufzeit <select id="by">${[1,2,3,4,5].map(y=>`<option value="${y}" ${y===3?'selected':''}>${y} J.</option>`).join('')}</select></label><button class="btn red" data-a="buy" data-v="${id}">Angebot abgeben</button></div>${boForm(p,'bb')}${p.cl>=0&&!p.ln?`<h3 style="margin-top:14px">Leihangebot (bis Saisonende)</h3><div class="row"><label>Leihgebühr <input type="text" inputmode="numeric" class="money" id="lf" value="${fmtN(niceRound(Math.max(10000,pval(p)*.06)))}" step="10000" style="width:140px"></label><label>Gehaltsanteil <select id="lw"><option value=".5">50 %</option><option value=".75">75 %</option><option value="1" selected>100 %</option></select></label><button class="btn" data-a="loanIn" data-v="${id}">Ausleihen</button></div>`:''}
-  <p class="small mu" style="margin:6px 0 0">Kontostand: ${fmtM(UC().money)}${p.cl>=0&&!windowOpen()?' · <span style="color:var(--acc2)">Transferfenster geschlossen</span>':''}</p></div>`}
+  <p class="small mu" style="margin:6px 0 0">Kontostand: ${fmtM(UC().money)}${p.cl>=0&&!windowOpen()?' · <span style="color:var(--acc2)">Transferfenster geschlossen – bei Einigung wechselt er '+nextWindowLbl()+'</span>':''}</p></div>`}
  modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p)}<h2 style="margin:0">${esc(pname(p))}</h2></div><button class="btn sm" data-a="close" aria-label="Schließen">✕</button></div>
  <p class="mu" style="margin:4px 0 12px">${POSN[p.p]} · ${p.a} Jahre · Nation ${p.n} · ${cl?esc(cl.name):'vereinslos'} ${statusTxt(p)}</p>
  ${msg?`<div class="card" style="border-color:var(--led);margin-bottom:12px">${esc(msg)}</div>`:''}
@@ -502,7 +505,7 @@ const ACT={
  import:()=>{try{loadStr($('#imp').value);save();UI.scr='buero';renderAll();toast('Spielstand geladen.')}catch(e){toast('Das ist kein gültiger Spielstand.')}},
  rename:()=>{const v=$('#rn').value.trim();if(v){UC().name=v.slice(0,40);save();renderAll();toast('Vereinsname geändert.')}},
  newgame:()=>{if(!UI.confirmNew){UI.confirmNew=1;return renderAll()}try{localStorage.removeItem(SAVEKEY)}catch(e){}IDB.tx('readwrite',st=>st.delete('save')).catch(()=>{});UI.hasSave=false;G=null;UI.confirmNew=0;UI.start={c:0,l:0,cid:null,name:''};renderStart()},
- offerYes:v=>{const o=G.offers[+v];if(!o)return;if(o.loan)loanOut(o);else sellTo(o.pid,o.cid,o.fee);G.offers.splice(+v,1);save();renderAll()},
+ offerYes:v=>{const o=G.offers[+v];if(!o)return;if(!windowOpen()){pendAdd({t:o.loan?'lout':'sell',pid:o.pid,cid:o.cid,fee:o.fee,ws:o.ws});news('Vereinbart: '+pname(P(o.pid))+' wechselt '+nextWindowLbl()+(o.loan?' als Leihspieler':' für '+fmtM(o.fee))+' zu '+C(o.cid).name+'.','transfer');toast('Einigung – der Wechsel erfolgt '+nextWindowLbl()+'.')}else if(o.loan)loanOut(o);else sellTo(o.pid,o.cid,o.fee);G.offers.splice(+v,1);save();renderAll()},
  offerCnt:v=>{const m=counterOffer(+v,num('#oc'+v));toast(m);save();renderAll()},
  offerNo:v=>{const o=G.offers[+v];if(o){P(o.pid).mo=clamp(P(o.pid).mo-(P(o.pid).tl?0:5),0,100);G.offers.splice(+v,1)}renderAll()},
  extend:v=>{const p=P(+v);const w=num('#cw');const y=+$('#cy').value;const dem=playerDemand(p,G.uc);const bo=cleanBo(readBo('cb'),p);const tw=w+bonusVal(p,bo,y);
@@ -1003,5 +1006,6 @@ Object.assign(ACT,{
 Object.assign(CH,{scAmin:v=>{const f=UI.scf;f.amin=+v;if(f.age<f.amin)f.age=f.amin;renderAll()},scAmax:v=>{const f=UI.scf;f.age=+v;if(f.amin>f.age)f.amin=f.age;renderAll()}});
 Object.assign(ACT,{trPre:v=>{G.tp=TR_PRESET[v][1].map(d=>d.slice());save();renderAll();toast('Vorlage „'+TR_PRESET[v][0]+'“ übernommen.')}});
 Object.assign(CH,{tp:(v,el)=>{trInit();const[d,n]=el.dataset.k.split(':').map(Number);G.tp[d][n]=v;save();renderAll()}});
+Object.assign(ACT,{pendX:v=>{const i=+v;if(UI.pendC!==i){UI.pendC=i;return renderAll()}UI.pendC=null;const o=G.pend[i];if(!o)return;const p=P(o.pid);p.mo=clamp(p.mo-(p.cl===G.uc?8:0),0,100);pendCancel(i,'Zurückgezogen: Der vereinbarte Wechsel von '+pname(p)+' findet nicht statt.');save();renderAll()}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

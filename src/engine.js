@@ -288,9 +288,9 @@ function buildSchedule(){
  for(let r=0;r<R0;r++){s.push({k:'L',r});(at[r]||[]).forEach(x=>s.push(x));if(winter&&r===Math.floor(R0/2)-1)for(let i=0;i<8;i++)s.push({k:'W',w:i})}
  G.sched=s;G.step=0;
 }
-function windowOpen(){const st=G.sched[G.step];if(!st)return true;if(st.k==='V'||st.k==='W')return true;
- let k=0;for(let i=G.step-1;i>=0&&k<4;i--){const p=G.sched[i];if(p.k==='V'||p.k==='W')return true;if(p.k==='L')k++}
- if(UC().c==='ENG'){const n=UL().fx.length;const nx=G.sched.slice(G.step).find(x=>x.k==='L');if(nx&&Math.abs(nx.r-n/2)<=2)return true}
+function windowOpen(at){const S0=at==null?G.step:at;const st=G.sched[S0];if(!st)return true;if(st.k==='V'||st.k==='W')return true;
+ let k=0;for(let i=S0-1;i>=0&&k<4;i--){const p=G.sched[i];if(p.k==='V'||p.k==='W')return true;if(p.k==='L')k++}
+ if(UC().c==='ENG'){const n=UL().fx.length;const nx=G.sched.slice(S0).find(x=>x.k==='L');if(nx&&Math.abs(nx.r-n/2)<=2)return true}
  return false}
 function userFixture(){
  const st=G.sched[G.step];if(!st)return null;
@@ -319,6 +319,7 @@ function startSeason(){
  G.C.forEach(cl=>{cl.ts=teamStr(cl);if(cl.id!==G.uc)cl.money=Math.max(cl.money,niceRound(2e5+Math.pow(1.18,cl.ts-50)*2e5))});
  aiListPlayers();seasonGoal();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
+ execPending();
 }
 function news(t,k){G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
 function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v}
@@ -390,7 +391,7 @@ function finishStep(userRes){
  if(G.conf>35)G.warned=0;
  if(G.conf<=6)G.fired=true;
  G.step++;
- if(G.step>=G.sched.length)rep.seasonEnd=true;
+ if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
  return rep;
 }
@@ -427,13 +428,13 @@ function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
 function tryBuy(pid,fee,wage,yrs,bo){
  const p=P(pid),cl=UC();const free=p.cl<0;if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};
- if(!free&&!windowOpen())return{ok:0,msg:'Das Transferfenster ist geschlossen. Vereinslose Spieler kannst du jederzeit holen.'};
  if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
  if(!free&&cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
  if(!free){const ask=askPrice(p);if(fee<ask*(.93+R()*.1))return{ok:0,msg:C(p.cl).name+' lehnt ab: „Unter '+fmtM(niceRound(ask*1.02))+' brauchen wir gar nicht zu reden.“'};}
  bo=cleanBo(bo,p);const tw=wage+bonusVal(p,bo,yrs);if(cl.money<(free?0:fee)+(bo.hg||0))return{ok:0,msg:'Ablöse und Handgeld übersteigen deinen Kontostand.'};
  if(p.s>cl.ts+12&&tw<playerDemand(p,G.uc)*1.6)return{ok:0,msg:pname(p)+' hat kein Interesse an einem Wechsel zu einem Verein dieser Größe.'};
  const dem=playerDemand(p,G.uc);if(tw<dem*(.94+R()*.08))return{ok:0,msg:'Der Berater von '+pname(p)+' winkt ab: Gehalt und Boni sind ihm zusammen zu wenig (gefordert ca. '+fmtM(dem)+' pro Jahr).',dem};
+ if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
  if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
  moveP(p,G.uc);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
  return{ok:1,msg:pname(p)+' unterschreibt bis '+seasonLbl(p.c).slice(0,4)+'! Willkommen im Team.'};
@@ -448,8 +449,8 @@ function counterOffer(i,amt){const o=G.offers[i];if(!o)return 'Das Angebot ist n
  if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;if(o.max-o.fee<10000)return c.name+': „Mehr als '+fmtM(o.fee)+' zahlen wir nicht.“';o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
  G.offers.splice(i,1);return c.name+' zieht das Angebot für '+pname(p)+' zurück.'}
 function aiOffers(){
- const cl=UC();if(!windowOpen())return;promSprung();
- for(const id of cl.sq){const p=P(id);if(p.ln||G.offers.some(o=>o.pid===id))continue;
+ const cl=UC();const open=windowOpen();if(open)promSprung();
+ for(const id of cl.sq){const p=P(id);if(p.ln||p.pend||G.offers.some(o=>o.pid===id))continue;if(!open&&R()>.4)continue;
   if(p.lo){// Leihe mit eigener Forderung (Gebühr + Gehaltsanteil des Leihvereins)
    const ref=loanRef(p),ask=p.lf||ref,ws=p.lws||.75;const r=(ask/ref)*(1+(ws-.75));const pr=clamp(.32*(1.7-r),.02,.45);
    if(R()<pr){const b=pick(G.C.filter(c=>c.id!==G.uc&&c.ts>p.s-10&&c.ts<p.s+3)||[]);if(b){const meet=R()<clamp(1.6-r,.1,.9);const fee=meet?ask:niceRound(Math.min(ask,ref*(.6+R()*.5)));const o={pid:id,cid:b.id,fee,ws,loan:1,y:G.y,w:G.step,max:niceRound(Math.max(fee,ref*(1+R()*.6)))};G.offers.push(o);news(b.name+' möchte '+pname(p)+' ausleihen ('+fmtM(fee)+' Leihgebühr'+(meet?', erfüllt die Forderung':'')+').','offer')}}continue}
@@ -468,11 +469,23 @@ function aiTransfers(){
  for(let k=0;k<5;k++){
   const b=pick(G.C);if(b.id===G.uc||b.sq.length>=28)continue;
   const pos=pick(POS);const mine=b.sq.map(P).filter(p=>p.p===pos).sort((x,y)=>y.s-x.s);const ref=mine.length?mine[0].s:0;
-  let best=null;for(let t=0;t<250;t++){const p=pick(all);if(p.ln||p.p!==pos||p.cl===G.uc||p.cl===b.id||p.s<=ref+1||p.s>b.ts+6)continue;if(p.cl>=0&&C(p.cl).sq.length<=18)continue;const f=p.cl>=0?askPrice(p):0;if(f>b.money*.6)continue;if(!best||p.s>best.s)best=p}
+  let best=null;for(let t=0;t<250;t++){const p=pick(all);if(p.ln||p.pend||p.p!==pos||p.cl===G.uc||p.cl===b.id||p.s<=ref+1||p.s>b.ts+6)continue;if(p.cl>=0&&C(p.cl).sq.length<=18)continue;const f=p.cl>=0?askPrice(p):0;if(f>b.money*.6)continue;if(!best||p.s>best.s)best=p}
   if(best){const fee=best.cl>=0?askPrice(best):0;const from=best.cl;if(from>=0)C(from).money+=fee;b.money-=fee;moveP(best,b.id);best.c=G.y+ri(2,4);best.w=wageFor(best);
    if(fee>=pval(best)&&best.s>=UL().b+4&&from>=0&&(C(from).lg===UC().lg||b.lg===UC().lg))news('Transfer: '+pname(best)+' wechselt von '+C(from).name+' zu '+b.name+' ('+fmtM(fee)+').','transfer');}
  }
 }
+// ---- Vereinbarte Wechsel (bei geschlossenem Transferfenster) ----
+function pendAdd(o){o.at=G.step;o.y=G.y;(G.pend=G.pend||[]).push(o);P(o.pid).pend=1}
+function nextWindowLbl(){for(let i=G.step+1;i<G.sched.length;i++)if(windowOpen(i)){calInit();return 'zum Transferfenster am '+fmtDay(G.cal.dates[i])}return 'zum Sommer-Transferfenster'}
+function pendCancel(i,why){const o=G.pend[i];if(!o)return;const p=P(o.pid);if(p)delete p.pend;G.pend.splice(i,1);if(why)news(why,'transfer')}
+function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl=UC();const L=G.pend.slice();G.pend=[];
+ for(const o of L){const p=P(o.pid);if(!p)continue;delete p.pend;
+  if(o.t==='buy'||o.t==='loan'){if(p.cl!==o.from){news('Geplatzt: Der vereinbarte Wechsel von '+pname(p)+' kommt nicht zustande – der Spieler steht nicht mehr bei '+C(o.from).name+' unter Vertrag.','transfer');continue}
+   if(cl.sq.length>=32){news('Geplatzt: '+pname(p)+' kann nicht kommen – der Kader ist voll (max. 32).','transfer');continue}
+   if(o.t==='buy'){const need=o.fee+((o.bo&&o.bo.hg)||0);if(cl.money<need){news('Geplatzt: Für den Wechsel von '+pname(p)+' fehlt das Geld ('+fmtM(need)+').','transfer');continue}
+    book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc);p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
+   else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc);p.ln={f:o.from,ws:o.ws,y:G.y};p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
+  else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeason(){
  G.ended=1;const out={tables:{},moves:[],champ:{}};const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
@@ -618,7 +631,6 @@ const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf
 // ---- Leihgeschäfte ----
 function tryLoan(pid,fee,ws){
  const p=P(pid),cl=UC();
- if(!windowOpen())return{ok:0,msg:'Das Transferfenster ist geschlossen.'};
  if(p.cl<0)return{ok:0,msg:'Vereinslose Spieler kannst du direkt verpflichten.'};
  if(p.ln)return{ok:0,msg:pname(p)+' ist bereits verliehen.'};
  if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
@@ -629,6 +641,7 @@ function tryLoan(pid,fee,ws){
  if(fee<min*(.9+R()*.2))return{ok:0,msg:owner.name+' verlangt mindestens '+fmtM(min)+' Leihgebühr.'};
  if(ws<.5&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens die Hälfte des Gehalts übernehmt.'};
  if(p.s>cl.ts+12)return{ok:0,msg:pname(p)+' sieht bei euch keine sportliche Perspektive.'};
+ if(!windowOpen()){pendAdd({t:'loan',pid,from:p.cl,fee,ws});news('Vereinbart: '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler von '+owner.name+'.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler. Die Leihgebühr wird erst dann fällig.'}}
  book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc);p.ln={f:from,ws,y:G.y};p.mo=75;
  news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+'.','transfer');
  return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'};
