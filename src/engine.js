@@ -1528,9 +1528,19 @@ function scStart(o){scInit();if(G.sc.m.length>=scSlots())return 'Alle Scouts sin
  const world=!o.reg;const wk=scWeeks(o.reg);const cost=niceRound((world?15000:6000)*clamp(staffLf(),.3,2));
  const amin=clamp(+o.amin||16,16,40),amax=clamp(+o.age||40,amin,40);
  G.sc.m.push({id:++G.sc.n,reg:o.reg||'',pos:o.pos||'',amin,age:amax,tal:+o.tal||0,price:+o.price||0,focus:o.focus||'now',wl:wk,wk,cost,auto:!!o.auto});return ''}
+// Einzelner Spieler: kurzer Auftrag, belegt einen Scout-Platz
+const scPWeeks=p=>{const home=p.cl>=0&&C(p.cl).c===UC().c;return Math.max(1,Math.round((home?1.5:2.5)*(1.35-scPow()*.85)))};
+const scPCost=p=>niceRound((p.cl>=0&&C(p.cl).c===UC().c?3000:6000)*clamp(staffLf(),.3,2));
+const scBusy=pid=>{scInit();return G.sc.m.find(m=>m.pid===pid)||null};
+function scPlayer(pid){scInit();const p=P(pid);if(!p||p.cl===G.uc)return 'Diesen Spieler kannst du nicht scouten.';if(scBusy(pid))return 'Ein Scout beobachtet '+pname(p)+' bereits.';
+ if(G.sc.m.length>=scSlots())return 'Alle Scouts sind unterwegs (max. '+scSlots()+' Aufträge gleichzeitig).';
+ const wk=scPWeeks(p);G.sc.m.push({id:++G.sc.n,pid,wl:wk,wk,cost:scPCost(p)});return ''}
 function scWeek(){scInit();const done=[];for(const m of G.sc.m){m.wl--;book('Scouting',-m.cost);if(m.wl<=0)done.push(m)}
  for(const m of done){G.sc.m=G.sc.m.filter(x=>x!==m);scReport(m)}}
 function scReport(m){const cl=UC();const q=scQ();
+ if(m.pid){const p=P(m.pid);if(!p)return;const est=scEst(p);G.sc.k[p.id]=est;const es=clamp(Math.round(p.s+gauss()*(1-q)*3),1,99);
+  G.sc.rep.unshift({id:m.id,y:G.y,w:G.step,m,list:[{pid:p.id,s:es,t:est,v:askOrFree(p),gr:q>.75?'genau':q>.45?'ordentlich':'grob'}]});if(G.sc.rep.length>8)G.sc.rep.length=8;
+  news('Scoutingbericht über '+pname(p)+' ('+(p.cl>=0?C(p.cl).name:'vereinslos')+'): Talent etwa '+est.toLocaleString('de-DE')+' von 5 Sternen, Stärke ca. '+es+'.','transfer');return}
  let pool=Object.values(G.P).filter(p=>p.cl!==G.uc&&(p.cl<0||!C(p.cl).nat)&&(!m.reg||(p.cl>=0&&C(p.cl).c===m.reg))&&(!m.pos||p.p===m.pos)&&p.a<=m.age&&p.a>=(m.amin||0)&&(!m.price||askOrFree(p)<=m.price));
  const est0=new Map();if(m.tal){pool=pool.filter(p=>{const e=scEst(p);est0.set(p.id,e);return e>=m.tal})}
  const sc={tal:p=>p.pt*1.2-p.a*2+p.s*.3,now:p=>p.s*2-Math.log10(Math.max(1e4,askOrFree(p)))*4,bar:p=>p.s/Math.max(1,Math.log10(Math.max(1e4,askOrFree(p))))*10-p.a*.3}[m.focus]||(p=>p.s);
