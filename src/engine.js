@@ -1448,7 +1448,7 @@ const STAFF=[
  ['fb','Fanbeauftragter','Verwaltung','Die Fans sind zufriedener, etwas mehr Zuschauer.',45000],
  ['tix','Ticketing-Leiter','Verwaltung','Mehr Zuschauer bei den Heimspielen.',60000],
  ['fin','Finanzchef','Verwaltung','Günstigere Kreditzinsen.',120000]];
-const stf=k=>G.staff&&G.staff[k]&&G.staff[k].cl===G.uc?G.staff[k].q/100:0;
+const stf=k=>G.staff&&G.staff[k]&&G.staff[k].cl===G.uc?G.staff[k].q/100*(G.staff[k].crs?.5:1):0;
 const staffLf=()=>clamp(wageBill()/25e6,.12,3);// Mitarbeitergehälter orientieren sich am Gehaltsniveau des Kaders
 function staffWage(k,q){const r=STAFF.find(x=>x[0]===k);return niceRound(r[4]*(.2+Math.pow(q/100,2)*1.1)*staffLf())}
 function mkStaff(k,q){const cl=UC();const pool=NPS[NATPOOL[cl.c]||'ENG'];q=clamp(Math.round(q),15,99);return{k,n:pick(pool[0])+' '+pick(pool[1]),a:ri(28,63),q,w:staffWage(k,q),c:G.y+ri(1,3),cl:G.uc}}
@@ -1552,7 +1552,7 @@ function aiListPlayers(){let n=0;for(const cl of G.C){if(cl.id===G.uc||cl.nat||c
  return n}
 
 // ---------- Vertragsverhandlungen mit Mitarbeitern ----------
-function staffNegTarget(kind,k,i){if(kind==='hire'){const c=(G.stm[k]||[])[i];if(c&&c.pat==null)c.pat=3;return c}const o=G.staff[k];if(o){if(o.edem==null||o.ey!==G.y){o.edem=niceRound(o.w*(1.04+o.q/800));o.epat=3;o.ey=G.y}}return o}
+function staffNegTarget(kind,k,i){if(kind==='hire'){const c=(G.stm[k]||[])[i];if(c&&c.pat==null)c.pat=3;return c}const o=G.staff[k];if(o){if(o.edem==null||o.ey!==G.y){o.edem=niceRound(Math.max(o.w*(1.04+o.q/800),staffWage(k,o.q)*.95));o.epat=3;o.ey=G.y}}return o}
 function staffNeg(kind,k,i,wage,yrs){const o=staffNegTarget(kind,k,i);if(!o)return{ok:0,end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===k)[1];
  if(kind==='ext'&&o.noExt===G.y)return{ok:0,end:1,msg:o.n+' will in dieser Saison nicht mehr verhandeln.'};
  const dem=Math.round((kind==='hire'?o.dem:o.edem)*(1+Math.max(0,yrs-2)*.02));const patK=kind==='hire'?'pat':'epat';
@@ -1896,7 +1896,7 @@ function stOffCnt(i,amt){const o=G.stoff[i];if(!o)return'';const c=C(o.cid);amt=
  if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
  G.stoff.splice(i,1);return c.name+' zieht das Angebot zurück.'}
 // wöchentlich: Markt bewegt sich, Nachrücker, Abwerbeversuche
-function stWeek(){smkInit();
+function stWeek(){smkInit();crsWeek();
  for(let n=0;n<4;n++){const emp=G.smk.filter(s=>s.cl>=0&&!s.deal);if(!emp.length)break;const s=pick(emp);G.smk=G.smk.filter(x=>x!==s);
   if(s.q>=88&&R()<.4){const to=smkClub();if(C(to)&&to!==s.cl&&to!==G.uc)news(s.n+' ('+STAFF.find(x=>x[0]===s.k)[1]+', Qualität '+s.q+') wechselt von '+C(s.cl).name+' zu '+C(to).name+'.','transfer')}
   const nw=smkNew(false);if(nw)G.smk.push(nw)}
@@ -1914,3 +1914,15 @@ function resTasks(st){const r=G.res;const q=stf('rt');if(!q)return;
  if(resTaskOn('train')){const ps=resSq().map(P);if(ps.length){const age=ps.reduce((s,p)=>s+p.a,0)/ps.length,fit=ps.reduce((s,p)=>s+p.fi,0)/ps.length;let f=fit<75?'form':age<=22?'jung':'bal';if(R()>q*.8+.2)f=pick(Object.keys(RES_FOC).filter(x=>x!=='erste'));r.foc=f}}
  if(resTaskOn('youth')&&r.sq.length<20){const ys=Object.values(G.Y).filter(p=>p.a>=17);if(ys.length){ys.sort((a,b)=>R()<q?(b.pt-a.pt):(b.s-a.s));const y=ys[0];if(stars(y)>=2||y.a>=18){const m=resFromYouth(y.id);if(!m)news('U23-Trainer: '+pname(P(y.id))+' aus der Jugend in die U23 geholt.','youth')}}}
  if(resTaskOn('spon')&&!r.sp){r.spo=r.spo||resSpOffers();const i=r.spo.map((o,i)=>[i,o.fix*(q>.5?1:R()+.5)]).sort((a,b)=>b[1]-a[1])[0][0];resSign(i)}}
+
+// ---------- Schulungen für Mitarbeiter ----------
+const CRS=[['grund','Grundkurs','Wochenendseminar mit Praxisteil',1,[2,4],.1],['aufbau','Aufbaulehrgang','Lehrgang beim Verband mit Prüfung',2,[4,7],.25],['lizenz','Lizenz- und Expertenkurs','Internationaler Lehrgang mit Hospitation bei einem Spitzenklub',4,[7,12],.5]];
+function crsCost(k,t){const s=G.staff[k];const c=CRS.find(x=>x[0]===t);const v=Math.max(2000,staffWage(k,Math.max(40,s.q))*c[5]*clamp(staffLf(),.6,2));return Math.round(v/500)*500}
+function crsGain(k,t){const s=G.staff[k];const c=CRS.find(x=>x[0]===t);const f=clamp((100-s.q)/45,.2,1.2)*(s.a<40?1.15:s.a>55?.75:1);return[Math.max(1,Math.round(c[4][0]*f)),Math.max(1,Math.round(c[4][1]*f))]}
+function crsStart(k,t){const s=G.staff[k];const c=CRS.find(x=>x[0]===t);if(!s||s.cl!==G.uc||!c)return 'Nicht möglich.';if(s.crs)return s.n+' ist bereits auf Schulung.';
+ if(s.q>=99)return s.n+' ist bereits auf höchstem Niveau.';if((s.crsY===G.y?s.crsN:0)>=2)return s.n+' war in dieser Saison schon zweimal auf Schulung.';
+ const cost=crsCost(k,t);if(UC().money<cost)return 'Dafür reicht das Geld nicht ('+fmtM(cost)+').';const[g0,g1]=crsGain(k,t);
+ book('Fortbildung',-cost);s.crs={t,wl:c[3],g:ri(g0,g1)};if(s.crsY!==G.y){s.crsY=G.y;s.crsN=0}s.crsN++;
+ news(STAFF.find(x=>x[0]===k)[1]+' '+s.n+' besucht den '+c[1]+' ('+c[3]+' '+(c[3]>1?'Wochen':'Woche')+', '+fmtM(cost)+').','board');return ''}
+function crsWeek(){for(const k in G.staff||{}){const s=G.staff[k];if(!s.crs||s.cl!==G.uc)continue;s.crs.wl--;if(s.crs.wl>0)continue;const c=CRS.find(x=>x[0]===s.crs.t);const q0=s.q;s.q=Math.min(99,s.q+s.crs.g);delete s.crs;s.sat=Math.min(2,stSat(s)+1);
+ news(s.n+' hat den '+c[1]+' abgeschlossen: Qualität '+q0+' → '+s.q+'. Mit der besseren Qualifikation steigen auch seine Gehaltswünsche.','board')}}
