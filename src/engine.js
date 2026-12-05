@@ -1687,7 +1687,13 @@ function ytPlay(e){const K=YT_K[e.kind],hall=e.kind==='h';const ag=e.ag,off=YT_A
  // Auszeichnungen
  const all=Object.values(T.sc).filter(x=>x.pid!=null);all.sort((a,b)=>b.g-a.g);T.top=all[0]?{n:all[0].n,cid:all[0].cid,g:all[0].g}:null;
  const cand=[];for(const id of T.teams)for(const p of T.pl[id]){const g=(T.sc[(p.own?'u':'g')+p.id]||{}).g||0;cand.push({p,id,v:g*2.2+p.s/9+(5-Math.min(5,place[id]||8))*1.2+gauss()})}
- cand.sort((a,b)=>b.v-a.v);T.mvp=cand[0]?{n:pname(cand[0].p),cid:cand[0].id,own:!!cand[0].p.own}:null;
+ cand.sort((a,b)=>b.v-a.v);T.mvp=cand[0]?{n:pname(cand[0].p),cid:cand[0].id,own:!!cand[0].p.own,pid:cand[0].p.id}:null;
+ // bester Torhüter: Gegentore pro Spiel, Stärke, Platzierung
+ const ga={},gp={};const all2=[...T.gr.flatMap(g=>g.res),...T.ko,T.p3,fm];for(const m of all2){ga[m.h]=(ga[m.h]||0)+m.ga;ga[m.a]=(ga[m.a]||0)+m.gh;gp[m.h]=(gp[m.h]||0)+1;gp[m.a]=(gp[m.a]||0)+1}
+ const gks=T.teams.map(id=>{const tw=T.pl[id].filter(p=>p.p==='TW').sort((a,b)=>b.s-a.s)[0];return tw?{p:tw,id,v:-(ga[id]||0)/Math.max(1,gp[id]||1)*3+tw.s/10+(5-Math.min(5,place[id]||8))*.8+gauss()*.5,ga:ga[id]||0,gp:gp[id]||0}:null}).filter(Boolean).sort((a,b)=>b.v-a.v);
+ T.gk=gks[0]?{n:pname(gks[0].p),cid:gks[0].id,own:!!gks[0].p.own,pid:gks[0].p.id,ga:gks[0].ga,gp:gks[0].gp}:null;
+ if(T.top){const tp=Object.values(T.sc).filter(x=>x.pid!=null).sort((a,b)=>b.g-a.g)[0];if(tp){T.top.own=tp.own;T.top.pid=tp.pid}}
+ for(const a of [T.mvp,T.gk,T.top])if(a&&a.own&&G.Y[a.pid]){const p=G.Y[a.pid];p.mo=clamp((p.mo||70)+10,0,100);(p.aw=p.aw||[]).push(G.y)}
  // Talente der Gäste: gelten als gescoutet
  T.tal=[];for(const id of T.teams)if(id!==G.uc)for(const p of T.pl[id]){p.est=clamp(Math.round((stars(p)+gauss()*(1-q)*1.1)*2)/2,.5,5);T.tal.push(p)}
  const disc=T.tal.slice().sort((a,b)=>(b.est*10+b.s/5)-(a.est*10+a.s/5))[0];if(disc){disc.disc=1;T.disc=disc.id}
@@ -1702,10 +1708,10 @@ function ytPlay(e){const K=YT_K[e.kind],hall=e.kind==='h';const ag=e.ag,off=YT_A
  G.fan=clamp(G.fan+(hall?2:1)+(us===1?1:0),0,100);
  G.ytrad=G.ytrad||{s:[],h:[]};if(!G.ytrad[e.kind].includes(G.y))G.ytrad[e.kind].push(G.y);
  G.ytr=G.ytr||[];G.ytr.unshift(T);if(G.ytr.length>6)G.ytr.length=6;
- G.ythist=G.ythist||[];G.ythist.unshift({y:G.y,kind:e.kind,ag,lvl:e.lvl,win:C(T.win).name,us,top:T.top?T.top.n+' ('+T.top.g+')':'',mvp:T.mvp?T.mvp.n:'',net,att});if(G.ythist.length>40)G.ythist.length=40;
+ G.ythist=G.ythist||[];G.ythist.unshift({y:G.y,kind:e.kind,ag,lvl:e.lvl,win:C(T.win).name,us,top:T.top?T.top.n+' ('+T.top.g+')':'',mvp:T.mvp?T.mvp.n:'',gk:T.gk?T.gk.n:'',net,att});if(G.ythist.length>40)G.ythist.length=40;
  e.played=1;e.rid=T.id;
  const ord=['','Sieger','Zweiter','Dritter','Vierter'];
- news(K.n+' '+ag+': '+(T.win===G.uc?'Unsere '+ag+' gewinnt das Turnier!':'Sieger '+C(T.win).name+', wir wurden '+(ord[us]||us+'.')+'.')+' Finale '+C(fm.h).name+' – '+C(fm.a).name+' '+fm.gh+':'+fm.ga+(fm.pen?' ('+fm.pen[0]+':'+fm.pen[1]+' i.E.)':'')+'. Bester Spieler: '+(T.mvp?T.mvp.n:'–')+'. Zuschauer: '+fmtN0(att)+', Ergebnis '+(net>=0?'+':'')+fmtM(net)+'.','youth');
+ news(K.n+' '+ag+': '+(T.win===G.uc?'Unsere '+ag+' gewinnt das Turnier!':'Sieger '+C(T.win).name+', wir wurden '+(ord[us]||us+'.')+'.')+' Finale '+C(fm.h).name+' – '+C(fm.a).name+' '+fm.gh+':'+fm.ga+(fm.pen?' ('+fm.pen[0]+':'+fm.pen[1]+' i.E.)':'')+'. Bester Spieler: '+(T.mvp?T.mvp.n:'–')+', bester Torhüter: '+(T.gk?T.gk.n:'–')+', Torschützenkönig: '+(T.top?T.top.n+' ('+T.top.g+')':'–')+'. Zuschauer: '+fmtN0(att)+', Ergebnis '+(net>=0?'+':'')+fmtM(net)+'.','youth');
  if(disc){const d=disc;news('Entdeckung beim '+K.n+': '+pname(d)+' ('+d.p+', '+d.a+' J.) von '+C(d.cid).name+' – geschätzt '+d.est.toLocaleString('de-DE')+' Sterne. Du kannst ihn für deine Jugend anfragen.','youth')}
  return T}
 const fmtN0=n=>Math.round(n).toLocaleString('de-DE');

@@ -194,6 +194,7 @@ input.money{text-align:right;font-variant-numeric:tabular-nums}
 .rzover{outline:3px dashed var(--acc);outline-offset:-3px}tr.down td{box-shadow:none}
 .taskcols{columns:2;column-gap:28px}.taskcols .taskit{break-inside:avoid;margin-bottom:10px;display:flex}@media(max-width:800px){.taskcols{columns:1}}
 .brk{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.bcol{display:flex;flex-direction:column;min-width:170px}.bties{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:6px}.bh{text-align:center;font-weight:700}.btie{border:1px solid var(--ln);border-radius:6px;padding:3px 6px;background:#fff}.bt{display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:1px 0;color:var(--mu)}.bt.w{color:var(--ink);font-weight:700}.bt.me{background:#fdecec}
+.g4yt{display:grid;grid-template-columns:repeat(4,1fr)}@media(max-width:800px){.g4yt{grid-template-columns:1fr 1fr}}.ytaw.own{border-color:var(--ok);background:#eef8ee}
 .ytinv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px}.ytg{display:flex;gap:8px;align-items:center;text-align:left;background:var(--p2);border:1px solid var(--ln);border-radius:8px;padding:8px;cursor:pointer}.ytg>span{display:flex;flex-direction:column}.ytg.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;background:#fff}
 .ytfinal{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center;margin:12px 0}.ytfinal>div{display:flex;flex-direction:column;align-items:center;gap:4px}.ytsc{font-size:34px;font-weight:800;font-family:'Saira Condensed',sans-serif;line-height:1}.ytsc .small{font-size:12px;font-weight:600}
 .ytres{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px}.ytm.me{font-weight:600;color:var(--acc)}.yttb td{padding:4px 6px}tr.ytdisc td{background:#fff8e1}
@@ -2349,7 +2350,13 @@ function ytPlay(e){const K=YT_K[e.kind],hall=e.kind==='h';const ag=e.ag,off=YT_A
  // Auszeichnungen
  const all=Object.values(T.sc).filter(x=>x.pid!=null);all.sort((a,b)=>b.g-a.g);T.top=all[0]?{n:all[0].n,cid:all[0].cid,g:all[0].g}:null;
  const cand=[];for(const id of T.teams)for(const p of T.pl[id]){const g=(T.sc[(p.own?'u':'g')+p.id]||{}).g||0;cand.push({p,id,v:g*2.2+p.s/9+(5-Math.min(5,place[id]||8))*1.2+gauss()})}
- cand.sort((a,b)=>b.v-a.v);T.mvp=cand[0]?{n:pname(cand[0].p),cid:cand[0].id,own:!!cand[0].p.own}:null;
+ cand.sort((a,b)=>b.v-a.v);T.mvp=cand[0]?{n:pname(cand[0].p),cid:cand[0].id,own:!!cand[0].p.own,pid:cand[0].p.id}:null;
+ // bester Torhüter: Gegentore pro Spiel, Stärke, Platzierung
+ const ga={},gp={};const all2=[...T.gr.flatMap(g=>g.res),...T.ko,T.p3,fm];for(const m of all2){ga[m.h]=(ga[m.h]||0)+m.ga;ga[m.a]=(ga[m.a]||0)+m.gh;gp[m.h]=(gp[m.h]||0)+1;gp[m.a]=(gp[m.a]||0)+1}
+ const gks=T.teams.map(id=>{const tw=T.pl[id].filter(p=>p.p==='TW').sort((a,b)=>b.s-a.s)[0];return tw?{p:tw,id,v:-(ga[id]||0)/Math.max(1,gp[id]||1)*3+tw.s/10+(5-Math.min(5,place[id]||8))*.8+gauss()*.5,ga:ga[id]||0,gp:gp[id]||0}:null}).filter(Boolean).sort((a,b)=>b.v-a.v);
+ T.gk=gks[0]?{n:pname(gks[0].p),cid:gks[0].id,own:!!gks[0].p.own,pid:gks[0].p.id,ga:gks[0].ga,gp:gks[0].gp}:null;
+ if(T.top){const tp=Object.values(T.sc).filter(x=>x.pid!=null).sort((a,b)=>b.g-a.g)[0];if(tp){T.top.own=tp.own;T.top.pid=tp.pid}}
+ for(const a of [T.mvp,T.gk,T.top])if(a&&a.own&&G.Y[a.pid]){const p=G.Y[a.pid];p.mo=clamp((p.mo||70)+10,0,100);(p.aw=p.aw||[]).push(G.y)}
  // Talente der Gäste: gelten als gescoutet
  T.tal=[];for(const id of T.teams)if(id!==G.uc)for(const p of T.pl[id]){p.est=clamp(Math.round((stars(p)+gauss()*(1-q)*1.1)*2)/2,.5,5);T.tal.push(p)}
  const disc=T.tal.slice().sort((a,b)=>(b.est*10+b.s/5)-(a.est*10+a.s/5))[0];if(disc){disc.disc=1;T.disc=disc.id}
@@ -2364,10 +2371,10 @@ function ytPlay(e){const K=YT_K[e.kind],hall=e.kind==='h';const ag=e.ag,off=YT_A
  G.fan=clamp(G.fan+(hall?2:1)+(us===1?1:0),0,100);
  G.ytrad=G.ytrad||{s:[],h:[]};if(!G.ytrad[e.kind].includes(G.y))G.ytrad[e.kind].push(G.y);
  G.ytr=G.ytr||[];G.ytr.unshift(T);if(G.ytr.length>6)G.ytr.length=6;
- G.ythist=G.ythist||[];G.ythist.unshift({y:G.y,kind:e.kind,ag,lvl:e.lvl,win:C(T.win).name,us,top:T.top?T.top.n+' ('+T.top.g+')':'',mvp:T.mvp?T.mvp.n:'',net,att});if(G.ythist.length>40)G.ythist.length=40;
+ G.ythist=G.ythist||[];G.ythist.unshift({y:G.y,kind:e.kind,ag,lvl:e.lvl,win:C(T.win).name,us,top:T.top?T.top.n+' ('+T.top.g+')':'',mvp:T.mvp?T.mvp.n:'',gk:T.gk?T.gk.n:'',net,att});if(G.ythist.length>40)G.ythist.length=40;
  e.played=1;e.rid=T.id;
  const ord=['','Sieger','Zweiter','Dritter','Vierter'];
- news(K.n+' '+ag+': '+(T.win===G.uc?'Unsere '+ag+' gewinnt das Turnier!':'Sieger '+C(T.win).name+', wir wurden '+(ord[us]||us+'.')+'.')+' Finale '+C(fm.h).name+' – '+C(fm.a).name+' '+fm.gh+':'+fm.ga+(fm.pen?' ('+fm.pen[0]+':'+fm.pen[1]+' i.E.)':'')+'. Bester Spieler: '+(T.mvp?T.mvp.n:'–')+'. Zuschauer: '+fmtN0(att)+', Ergebnis '+(net>=0?'+':'')+fmtM(net)+'.','youth');
+ news(K.n+' '+ag+': '+(T.win===G.uc?'Unsere '+ag+' gewinnt das Turnier!':'Sieger '+C(T.win).name+', wir wurden '+(ord[us]||us+'.')+'.')+' Finale '+C(fm.h).name+' – '+C(fm.a).name+' '+fm.gh+':'+fm.ga+(fm.pen?' ('+fm.pen[0]+':'+fm.pen[1]+' i.E.)':'')+'. Bester Spieler: '+(T.mvp?T.mvp.n:'–')+', bester Torhüter: '+(T.gk?T.gk.n:'–')+', Torschützenkönig: '+(T.top?T.top.n+' ('+T.top.g+')':'–')+'. Zuschauer: '+fmtN0(att)+', Ergebnis '+(net>=0?'+':'')+fmtM(net)+'.','youth');
  if(disc){const d=disc;news('Entdeckung beim '+K.n+': '+pname(d)+' ('+d.p+', '+d.a+' J.) von '+C(d.cid).name+' – geschätzt '+d.est.toLocaleString('de-DE')+' Sterne. Du kannst ihn für deine Jugend anfragen.','youth')}
  return T}
 const fmtN0=n=>Math.round(n).toLocaleString('de-DE');
@@ -2616,7 +2623,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='798d9e4882a5';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='a42d063cddc8';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3775,7 +3782,7 @@ function ytHTML(){const rs=G.ytr||[];const T=rs.find(x=>x.id===UI.ytsel)||rs[0];
   det=`<div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${K.ico} ${K.n} ${T.ag} · ${fmtDay(T.d)} <span class="small mu">${YT_LV[T.lvl][0]}</span></h3>${rs.length>1?`<span class="chips">${rs.map(x=>`<button class="btn sm ${x.id===T.id?'on':''}" data-a="ytSel" data-v="${x.id}">${YT_K[x.kind].ico} ${seasonLbl(x.y)} ${x.ag}</button>`).join('')}</span>`:''}</div>
   <div class="ytfinal"><div>${badge(C(f.h),40)}<b>${esc(C(f.h).name)}</b></div><div class="ytsc">${f.gh}:${f.ga}${f.pen?`<span class="small">${f.pen[0]}:${f.pen[1]} i.E.</span>`:''}<span class="small mu">Finale</span></div><div>${badge(C(f.a),40)}<b>${esc(C(f.a).name)}</b></div></div>
   <div class="row" style="justify-content:center;margin-bottom:10px"><button class="btn red" data-a="ytLive" data-v="${T.id}">▶ Finale live ansehen</button></div>
-  <div class="grid g3" style="gap:10px;margin-bottom:10px"><div class="spk"><div class="small mu">Unsere Platzierung</div><b>${ordn[T.place[G.uc]]||T.place[G.uc]+'.'} Platz</b></div><div class="spk"><div class="small mu">Bester Spieler</div><b>${T.mvp?esc(T.mvp.n):'–'}</b><div class="small mu">${T.mvp?esc(C(T.mvp.cid).name):''}</div></div><div class="spk"><div class="small mu">Torschützenkönig</div><b>${T.top?esc(T.top.n)+' ('+T.top.g+')':'–'}</b><div class="small mu">${T.top?esc(C(T.top.cid).name):''}</div></div></div>
+  <div class="grid g4yt" style="gap:10px;margin-bottom:10px"><div class="spk"><div class="small mu">Unsere Platzierung</div><b>${ordn[T.place[G.uc]]||T.place[G.uc]+'.'} Platz</b></div>${[['🏅','Bester Spieler',T.mvp,''],['🧤','Bester Torhüter',T.gk,T.gk&&T.gk.gp?T.gk.ga+' Gegentore in '+T.gk.gp+' Spielen':''],['⚽','Torschützenkönig',T.top,T.top?T.top.g+' Tore':'']].map(([i,l,a,x])=>`<div class="spk ytaw ${a&&a.own?'own':''}"><div class="small mu">${i} ${l}</div><b>${a?esc(a.n):'–'}</b><div class="small mu">${a?esc(C(a.cid).name):''}${x?' · '+x:''}</div></div>`).join('')}</div>
   <div class="grid g2">${T.gr.map((g,i)=>`<div><h3>Gruppe ${'AB'[i]}</h3>${ytTbl(g,T)}<div class="ytres">${g.res.map(ytRes).join('')}</div></div>`).join('')}</div>
   <h3 style="margin-top:12px">Finalrunde</h3><div class="ytres">${T.ko.map(m=>'<span class="small mu">Halbfinale</span> '+ytRes(m)).join('')}<span class="small mu">Platz 3</span> ${ytRes(T.p3)}<span class="small mu">Finale</span> ${ytRes(f)}</div>
   <div class="grid g2" style="margin-top:12px"><div><h3>Torschützen</h3><table><tbody>${sc.map(x=>`<tr class="${x.cid===G.uc?'me':''}"><td>${esc(x.n)}</td><td class="small mu">${esc(C(x.cid).name)}</td><td class="num"><b>${x.g}</b></td></tr>`).join('')||'<tr><td class="mu">–</td></tr>'}</tbody></table></div>
@@ -3785,7 +3792,7 @@ function ytHTML(){const rs=G.ytr||[];const T=rs.find(x=>x.id===UI.ytsel)||rs[0];
  const hist=G.ythist||[];
  return `<div class="grid g3" style="gap:12px">${slot('s')}${slot('h')}<div class="card"><h3 style="margin:0 0 8px">Ruf des Nachwuchszentrums</h3><div class="cpbar"><i style="width:${r}%;background:var(--ok)"></i></div><p style="margin:6px 0 0"><b>${Math.round(r)}</b> von 100</p><p class="small mu" style="margin:6px 0 0">Steigt durch Jugendturniere (größeres Teilnehmerfeld, gute Platzierung, Tradition) und sinkt langsam wieder. Ein guter Ruf bringt talentiertere Jahrgänge und mehr Zusagen von Gästen und Talenten.</p></div></div>
  ${det||'<div class="card" style="margin-top:14px"><p class="mu" style="margin:0">Noch kein Jugendturnier ausgetragen.</p></div>'}
- ${hist.length?`<div class="card scroll" style="margin-top:14px"><h3>Bisherige Turniere</h3><table><thead><tr><th>Saison</th><th>Turnier</th><th>Feld</th><th>Sieger</th><th class="num">Wir</th><th>Bester Spieler</th><th>Torschützenkönig</th><th class="num">Zuschauer</th><th class="num">Ergebnis</th></tr></thead><tbody>${hist.map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${YT_K[h.kind].ico} ${YT_K[h.kind].n} ${h.ag}</td><td class="small">${YT_LV[h.lvl][0]}</td><td><b>${esc(h.win)}</b></td><td class="num">${h.us}.</td><td class="small">${esc(h.mvp)}</td><td class="small">${esc(h.top)}</td><td class="num">${fmtN0(h.att||0)}</td><td class="num" style="color:${h.net>=0?'var(--ok)':'var(--acc2)'}">${h.net>=0?'+':''}${fmtM(h.net)}</td></tr>`).join('')}</tbody></table></div>`:''}`}
+ ${hist.length?`<div class="card scroll" style="margin-top:14px"><h3>Bisherige Turniere</h3><table><thead><tr><th>Saison</th><th>Turnier</th><th>Feld</th><th>Sieger</th><th class="num">Wir</th><th>Bester Spieler</th><th>Bester Torhüter</th><th>Torschützenkönig</th><th class="num">Zuschauer</th><th class="num">Ergebnis</th></tr></thead><tbody>${hist.map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${YT_K[h.kind].ico} ${YT_K[h.kind].n} ${h.ag}</td><td class="small">${YT_LV[h.lvl][0]}</td><td><b>${esc(h.win)}</b></td><td class="num">${h.us}.</td><td class="small">${esc(h.mvp)}</td><td class="small">${esc(h.gk||'')}</td><td class="small">${esc(h.top)}</td><td class="num">${fmtN0(h.att||0)}</td><td class="num" style="color:${h.net>=0?'var(--ok)':'var(--acc2)'}">${h.net>=0?'+':''}${fmtM(h.net)}</td></tr>`).join('')}</tbody></table></div>`:''}`}
 // Live-Ticker für das Finale
 function ytLive(rid){const T=(G.ytr||[]).find(x=>x.id===rid);if(!T)return;const f=T.fin,K=YT_K[T.kind];UI.ytl={rid,m:0,sp:1};
  modal2(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${K.ico} Finale ${K.n} ${T.ag}</h2><button class="btn sm" data-a="ctClose">✕</button></div>
@@ -3800,7 +3807,7 @@ function ytLive(rid){const T=(G.ytr||[]).find(x=>x.id===rid);if(!T)return;const 
   if(st.m>=K.min/2&&!st.ht){st.ht=1;line(Math.round(K.min/2),'Halbzeit – '+s[0]+':'+s[1]+'.')}
   if(st.m>=K.min){clearInterval(iv);let end='Abpfiff! '+s[0]+':'+s[1]+'.';if(f.pen){end+=' Elfmeterschießen: '+f.pen[0]+':'+f.pen[1]+'.'}
    line(K.min,end+' <b>'+esc(C(T.win).name)+' gewinnt das '+K.n+'!</b>',1);document.getElementById('ytl_m').textContent=f.pen?'n. E. '+f.pen[0]+':'+f.pen[1]:'Ende';
-   if(T.mvp)line(K.min,'Bester Spieler des Turniers: <b>'+esc(T.mvp.n)+'</b> ('+esc(C(T.mvp.cid).name)+').')}},250)}
+   if(T.top)line(K.min,'⚽ Torschützenkönig: <b>'+esc(T.top.n)+'</b> ('+esc(C(T.top.cid).name)+', '+T.top.g+' Tore).');if(T.gk)line(K.min,'🧤 Bester Torhüter: <b>'+esc(T.gk.n)+'</b> ('+esc(C(T.gk.cid).name)+').');if(T.mvp)line(K.min,'🏅 Bester Spieler des Turniers: <b>'+esc(T.mvp.n)+'</b> ('+esc(C(T.mvp.cid).name)+').')}},250)}
 
 // ---------- U23 (Reservemannschaft): Bildschirm im Kader ----------
 const kSub=k=>`<div style="margin-bottom:14px">${subnav([['profi','Profis'],['u23','U23'+(resOn()?' · '+resSq().length:'')]],k,'kt')}</div>`;
