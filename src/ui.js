@@ -474,12 +474,20 @@ function weekSide(st,rep){const L=UL();const lg=()=>`<h3>${esc(L.n)}</h3>${miniT
  if(rep&&rep.nt){const code=UC().c;const nt=NTN(code);const c=G.int.comp;const lbl=rep.nt.lbl||'';let g=null,t='';
   if(nt){if(/Nations League/.test(lbl)&&c.nl){for(const k in c.nl.groups){const x=grpFind(c.nl.groups[k],nt.id);if(x){g=x;t=c.nl.t+' – Liga '+k}}
     if(!g||/Viertelfinale|Final/.test(lbl)){const F=c.nl.fin;if(F)return `<h3>${esc(c.nl.t)} – Final Four</h3><table><tbody>${F.sf.map(ntTieHTML).join('')}${F.f&&F.f.w!=null?ntTieHTML(F.f):''}</tbody></table>`;if(c.nl.ko)return `<h3>${esc(c.nl.t)} – Viertelfinale</h3><table><tbody>${c.nl.ko.qf.map(q=>ntTieHTML({a:q.h,b:q.a,s:q.s,w:q.w})).join('')}</tbody></table>`}}
+   for(const k of['em','wm'])if(c[k]&&lbl.includes(c[k].t||'@@'))return ntTournSide(c[k],k,nt);
    if(!g&&/EM/.test(lbl)&&c.emq){g=grpFind(c.emq.groups,nt.id);t=c.emq.t}
    if(!g&&/WM/.test(lbl)&&c.wmq){g=grpFind(c.wmq.groups,nt.id)||(c.wmq.sa&&c.wmq.sa.ids.includes(nt.id)?c.wmq.sa:null);t=c.wmq.t}
    for(const k of['em','wm'])if(!g&&c[k]&&lbl.includes(c[k].t||'@@')){g=grpFind(c[k].groups,nt.id);t=c[k].t}}
   if(g)return `<h3>${esc(t)}</h3><p class="small mu" style="margin:0 0 4px">Gruppe von ${esc(nt.name)}</p>${ntTableHTML(g,(p,id)=>id===nt.id?'me':'')}`;
   if(nt)return `<h3>${esc(nt.name)}</h3><p class="small mu">In dieser Länderspielpause ohne Tabelle (Testspiele oder bereits qualifiziert).</p>`+lg()}
  return lg()}
+// Endrunde im Wochenbericht: alle Gruppen wählbar, danach Turnierbaum
+function ntBracket(T){if(!T.ko||!T.ko.length)return '';const tie=t=>{const s=t.s;const row=(id,i)=>`<div class="bt ${t.w===id?'w':''} ${C(id)&&C(id).code===UC().c?'me':''}"><span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(id),14)}${esc(C(id).name)}</span><b>${s?s[i]:''}</b></div>`;return `<div class="btie">${row(t.a,0)}${row(t.b,1)}${s&&s[2]?'<div class="small mu" style="text-align:right">i.E.</div>':''}</div>`};
+ return `<div class="brk">${T.ko.map(st=>`<div class="bcol"><div class="small mu bh">${esc(st.nm)}</div><div class="bties">${st.ties.map(tie).join('')}</div></div>`).join('')}${T.p3&&T.p3.w!=null?`<div class="bcol"><div class="small mu bh">Spiel um Platz 3</div><div class="bties">${tie(T.p3)}</div></div>`:''}</div>${T.win!=null?`<p style="margin:8px 0 0"><span class="tag g">${T.k==='wm'?'Weltmeister':'Europameister'}: ${esc(C(T.win).name)}</span></p>`:''}`}
+function ntGroupBox(T,k,gi,nt){const L='ABCDEFGHIJKL';const g=T.groups[gi];return `<div class="chips" style="margin-bottom:6px">${T.groups.map((x,i)=>`<button class="btn sm ${i===gi?'on':''}" data-a="wsg" data-v="${k}:${i}">${L[i]}</button>`).join('')}</div><p class="small mu" style="margin:0 0 4px">Gruppe ${L[gi]}${nt&&g.ids.includes(nt.id)?' – mit '+esc(nt.name):''}</p>${ntTableHTML(g,(p,id)=>nt&&id===nt.id?'me':p<2?'up':'')}`}
+function ntTournSide(T,k,nt){const gi=Math.max(0,T.groups.findIndex(g=>nt&&g.ids.includes(nt.id)));
+ if(T.ko&&T.ko.length)return `<h3>${esc(T.t)} – Turnierbaum</h3>${ntBracket(T)}<details style="margin-top:8px"><summary class="small">Gruppentabellen</summary><div id="wsgbox" style="margin-top:6px">${ntGroupBox(T,k,gi,nt)}</div></details>`;
+ return `<h3>${esc(T.t)} – Gruppenphase</h3><div id="wsgbox">${ntGroupBox(T,k,gi,nt)}</div>`}
 function eventModal(){
  if(!G.ev)return renderAll();const e=evalEvent(G.ev);UI.evo=e;
  if(e.auto){const r=e.auto();G.ev=null;return modal(`<h2>Neuigkeiten</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)}
@@ -993,7 +1001,7 @@ function ntTieHTML(t){const a=t.a,b=t.b;const s=t.s?`${t.s[0]}:${t.s[1]}${t.s[2]
 function ntTournHTML(T){if(!T)return '<div class="card mu">Diese Endrunde steht noch nicht an.</div>';
  const L='ABCDEFGHIJKL';return `${T.win!=null?`<div class="card" style="margin-bottom:14px"><span class="tag g">${T.k==='wm'?'Weltmeister':'Europameister'}: ${esc(C(T.win).name)}</span></div>`:''}
  <div class="grid g3">${T.groups.map((g,i)=>`<div class="card scroll"><h3>Gruppe ${L[i]}</h3>${ntTableHTML(g,(p)=>p<2?'up':'')}</div>`).join('')}</div>
- ${T.ko.length?`<div class="grid g2" style="margin-top:14px">${T.ko.map(st=>`<div class="card"><h3>${st.nm}</h3><table><tbody>${st.ties.map(ntTieHTML).join('')}</tbody></table></div>`).join('')}${T.p3&&T.p3.w!=null?`<div class="card"><h3>Spiel um Platz 3</h3><table><tbody>${ntTieHTML(T.p3)}</tbody></table></div>`:''}</div>`:''}`}
+ ${T.ko.length?`<div class="card" style="margin-top:14px"><h3>Turnierbaum</h3>${ntBracket(T)}</div>`:''}`}
 function ntQualiHTML(c,kind){if(!c)return '<div class="card mu">Diese Qualifikation hat noch nicht begonnen.</div>';const L='ABCDEFGHIJKL';
  const info=kind==='emq'?`<b>Modus:</b> 54 Teams in 12 Gruppen (6 × 4, 6 × 5), Hin- und Rückspiel, März bis November. Die 12 Gruppensieger und die 8 besten Gruppenzweiten (in Fünfergruppen ohne Spiele gegen den Letzten) sind direkt dabei.${c.special?' Zwei Plätze sind für die bestplatzierten Gastgeber (England, Irland, Schottland, Wales) reserviert, falls sie sich nicht direkt qualifizieren.':' Die Gastgeber sind gesetzt.'} Die übrigen Plätze werden im März in Play-offs vergeben.`
   :`<b>Modus:</b> Europa in 12 Gruppen mit Hin- und Rückspiel; die Gruppensieger fahren direkt zur WM, die übrigen europäischen Plätze werden in Play-offs ausgespielt. Südamerika spielt eine Liga jeder gegen jeden. Afrika, Asien, Nord-/Mittelamerika und Ozeanien werden im Hintergrund entschieden. Sechs Teams aus fünf Verbänden spielen in interkontinentalen Play-offs um die letzten zwei Plätze. Gastgeber sind gesetzt.`;
@@ -1340,5 +1348,6 @@ Object.assign(ACT,{stMk:v=>{closeModal();UI.stt2='markt';UI.smf={k:v,q:0,co:'',o
  soAcc:v=>{stOffAcc(+v);save();toast('Wechsel bestätigt.');renderAll()},soRej:v=>{toast(stOffRej(+v));save();renderAll()},soRaise:v=>{toast(stOffRaise(+v));save();renderAll()},soCnt:v=>{toast(stOffCnt(+v,num('#so'+v)));save();renderAll()}});
 Object.assign(CH,{ydest:v=>{G.ydest=v;save();renderAll()},smK:v=>{UI.smf.k=v;renderAll()},smCo:v=>{UI.smf.co=v;renderAll()},smQ:v=>{UI.smf.q=+v||0;renderAll()},smO:(v,el)=>{UI.smf.open=el.checked;renderAll()}});
 
+Object.assign(ACT,{wsg:v=>{const[k,i]=v.split(':');const T=G.int.comp[k];const box=document.getElementById('wsgbox');if(T&&box)box.innerHTML=ntGroupBox(T,k,+i,NTN(UC().c))}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
