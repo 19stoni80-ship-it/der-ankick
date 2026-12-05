@@ -59,8 +59,8 @@ function peff(p,slot){const b=p.s+p.fo*.5+(p.mo-60)*.05;const fit=p.fi>=85?1:1-(
 // Sperren gelten nur im Wettbewerb, in dem sie entstanden sind (L Liga, P Pokal, E Europapokal); Test- und Länderspiele sind frei
 let CUR_COMP=null;
 const stepComp=()=>{const st=G.sched&&G.sched[Math.min(G.step,G.sched.length-1)];return !st?'L':st.k==='P'?'P':st.k==='E'?'E':st.k==='L'?'L':'F'};
-const susIn=(p,c)=>{c=c||CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
-const avail=(p,c)=>p.inj<=0&&susIn(p,c)<=0;
+const susIn=(p,c)=>{if(typeof c!=='string'||!c)c=CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
+const avail=(p,c)=>p.inj<=0&&susIn(p,typeof c==='string'?c:null)<=0;
 const SLOTPRIO={TW:0,ST:1,IV:2,AV:3,DM:4,ZM:5,OM:6,FL:7};
 function formOf(cl){return cl.lay&&cl.lay.length===11?cl.lay:FORM[cl.form]||FORM['4-4-2']}
 // Position aus Feldkoordinaten (x: Breite 0-100, y: 0 eigenes Tor -> 100 gegnerisches Tor)

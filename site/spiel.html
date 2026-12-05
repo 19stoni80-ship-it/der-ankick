@@ -702,8 +702,8 @@ function peff(p,slot){const b=p.s+p.fo*.5+(p.mo-60)*.05;const fit=p.fi>=85?1:1-(
 // Sperren gelten nur im Wettbewerb, in dem sie entstanden sind (L Liga, P Pokal, E Europapokal); Test- und Länderspiele sind frei
 let CUR_COMP=null;
 const stepComp=()=>{const st=G.sched&&G.sched[Math.min(G.step,G.sched.length-1)];return !st?'L':st.k==='P'?'P':st.k==='E'?'E':st.k==='L'?'L':'F'};
-const susIn=(p,c)=>{c=c||CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
-const avail=(p,c)=>p.inj<=0&&susIn(p,c)<=0;
+const susIn=(p,c)=>{if(typeof c!=='string'||!c)c=CUR_COMP||stepComp();if(c==='F'||c==='N')return 0;return c==='L'?(p.sus||0):((p.susc&&p.susc[c])||0)};
+const avail=(p,c)=>p.inj<=0&&susIn(p,typeof c==='string'?c:null)<=0;
 const SLOTPRIO={TW:0,ST:1,IV:2,AV:3,DM:4,ZM:5,OM:6,FL:7};
 function formOf(cl){return cl.lay&&cl.lay.length===11?cl.lay:FORM[cl.form]||FORM['4-4-2']}
 // Position aus Feldkoordinaten (x: Breite 0-100, y: 0 eigenes Tor -> 100 gegnerisches Tor)
@@ -2215,7 +2215,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='b55af246e9cc';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='c7d505fa2729';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
