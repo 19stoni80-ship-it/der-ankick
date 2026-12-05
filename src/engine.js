@@ -1754,7 +1754,7 @@ function resScorers(xi,goals,res){const W={ST:5,FL:3.5,OM:3,ZM:1.5,DM:.7,AV:.5,I
   if(p.a<=23&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.007*(1+.5*rt)*f[2]*(.6+R()*.8))}
  for(let i=0;i<goals;i++){const ws=ps.map(p=>(W[p.p]||1)*Math.max(.2,p.s/40));const tot=ws.reduce((s,x)=>s+x,0);if(!tot)break;let r=R()*tot,j=0;while(r>ws[j]&&j<ws.length-1){r-=ws[j];j++}const p=ps[j];p.rst[1]++;top[p.id]=(top[p.id]||0)+1;sc.push(p.id)}
  return sc}
-function resWeek(st,rep){const r=G.res;if(!r||!r.on||st.k!=='L')return;if(!r.cur||r.cur.y!==G.y||r.c!==UC().c)resSetup();const R0=UL().fx.length;
+function resWeek(st,rep){const r=G.res;if(r&&r.on)resTasks(st);if(!r||!r.on||st.k!=='L')return;if(!r.cur||r.cur.y!==G.y||r.c!==UC().c)resSetup();const R0=UL().fx.length;
  const tier=resTier();const ns=R0;
  for(let i=0;i<r.cur.lg.length;i++){const g=r.cur.lg[i];const target=Math.min(g.fx.length,Math.floor((st.r+1)*g.fx.length/R0));while(g.r<target){const m=resPlayRound(g);if(m&&i===tier){
    const home=m.h===G.uc;const att=home?Math.round((120+G.fan*6+resStr(m.xi)*3)*(.8+R()*.4)*clamp(1.5-(r.price||0)/12,.2,1.5)):0;if(att)book('U23: Zuschauer',Math.round(att*(r.price||0)));m.att=att;(rep.resr=rep.resr||[]).push(m)}}}
@@ -1902,3 +1902,12 @@ function stWeek(){smkInit();
  stOffWeek()}
 function stSeasonSat(){const ok=G.hist&&G.hist[0]?G.hist[0].ok:true;for(const k in G.staff||{}){const s=G.staff[k];if(s.cl!==G.uc)continue;let v=stSat(s)+(ok?1:-1);if(s.w<staffWage(k,s.q)*.9)v--;s.sat=clamp(v,0,2)}
  if(G.smk)for(const s of G.smk){if(s.cl>=0&&s.c<G.y){s.cl=-1;s.tk=null;s.deal=null}else if(s.cl>=0)s.a++}G.stoff=[]}
+
+// Aufgaben an den U23-Trainer
+const RES_TASKS=[['line','Aufstellung','Stellt vor jedem Spiel die U23 auf (höchstens 3 Spieler über 23).'],['train','Trainingsschwerpunkt','Wählt jede Woche den passenden Schwerpunkt für den Kader.'],['youth','Jugendspieler übernehmen','Holt reife Talente ab 17 aus der Jugend in die U23, solange Platz ist (bis 20 Spieler).'],['spon','Trikotsponsor','Schließt einen Sponsorvertrag ab, wenn keiner läuft.']];
+const resTaskOn=k=>!!(G.res&&G.res.tasks&&G.res.tasks[k]&&stf('rt')>0);
+function resTasks(st){const r=G.res;const q=stf('rt');if(!q)return;
+ if(resTaskOn('line')){r.auto=true}
+ if(resTaskOn('train')){const ps=resSq().map(P);if(ps.length){const age=ps.reduce((s,p)=>s+p.a,0)/ps.length,fit=ps.reduce((s,p)=>s+p.fi,0)/ps.length;let f=fit<75?'form':age<=22?'jung':'bal';if(R()>q*.8+.2)f=pick(Object.keys(RES_FOC).filter(x=>x!=='erste'));r.foc=f}}
+ if(resTaskOn('youth')&&r.sq.length<20){const ys=Object.values(G.Y).filter(p=>p.a>=17);if(ys.length){ys.sort((a,b)=>R()<q?(b.pt-a.pt):(b.s-a.s));const y=ys[0];if(stars(y)>=2||y.a>=18){const m=resFromYouth(y.id);if(!m)news('U23-Trainer: '+pname(P(y.id))+' aus der Jugend in die U23 geholt.','youth')}}}
+ if(resTaskOn('spon')&&!r.sp){r.spo=r.spo||resSpOffers();const i=r.spo.map((o,i)=>[i,o.fix*(q>.5?1:R()+.5)]).sort((a,b)=>b[1]-a[1])[0][0];resSign(i)}}
