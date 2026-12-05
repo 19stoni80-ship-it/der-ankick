@@ -1055,7 +1055,7 @@ function finishStep(userRes){
  const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
- tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
+ tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
  // Training & Erholung
  weeklyTraining(st.k);
  // KI-Transfers, Angebote
@@ -2120,11 +2120,11 @@ function staffMarket(){G.stm={};for(const[k]of STAFF)staffMarketRole(k)}
 function staffBill(){let s=0;for(const k in G.staff||{}){const x=G.staff[k];if(x&&x.cl===G.uc)s+=x.w}return s}
 function staffHire(k,i,yrs){const c=(G.stm[k]||[])[i];if(!c)return 'Bewerber nicht gefunden.';const old=G.staff[k];
  if(old&&old.cl===G.uc){const sev=niceRound(Math.max(0,old.c-G.y+1)*old.w*.5);book('Abfindungen',-sev);news(STAFF.find(x=>x[0]===k)[1]+' '+old.n+' wurde freigestellt (Abfindung '+fmtM(sev)+').','board')}
- G.staff[k]={k,n:c.n,a:c.a,q:c.q,w:c.dem,c:G.y+yrs-1,cl:G.uc};G.stm[k].splice(i,1);G.stm[k].push(Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0}));const nx=G.stm[k][G.stm[k].length-1];nx.dem=nx.w;
+ G.staff[k]={k,n:c.n,a:c.a,q:c.q,w:c.dem,c:G.y+yrs-1,cl:G.uc,sat:2};G.stm[k].splice(i,1);G.stm[k].push(Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0}));const nx=G.stm[k][G.stm[k].length-1];nx.dem=nx.w;
  news('Neuer '+STAFF.find(x=>x[0]===k)[1]+': '+c.n+' (Qualität '+c.q+').','board');return ''}
 function staffFire(k){const o=G.staff[k];if(!o)return;const sev=niceRound(Math.max(0,o.c-G.y+1)*o.w*.5);book('Abfindungen',-sev);delete G.staff[k];news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' wurde entlassen (Abfindung '+fmtM(sev)+').','board')}
 function staffExtend(k,yrs){const o=G.staff[k];if(!o)return;o.w=niceRound(o.w*(1.03+o.q/1000));o.c=Math.max(o.c,G.y)+yrs;news('Vertrag mit '+o.n+' verlängert bis '+o.c+'.','board')}
-function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();
+function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();stSeasonSat();
  for(const k in G.staff){const o=G.staff[k];if(o.c<G.y){news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' hat den Verein verlassen (Vertrag ausgelaufen).','board');delete G.staff[k]}else{o.a++;if(o.a<50&&R()<.5)o.q=Math.min(99,o.q+1)}}
  staffMarket()}
 
@@ -2505,6 +2505,64 @@ function tvEuPayHome(i,opp,k){const e=tvEuInit();const stage=Math.floor((i-8)/2)
  if(e.deals[i]){fee=e.deals[i].fee;why=e.deals[i].n}else if(e.pkg&&e.pkg.k===k){fee=niceRound(V*e.pkg.rate);why=e.pkg.n+' (Paket)'}else{fee=niceRound(V*.5);why='Notvergabe';news('Keine TV-Vereinbarung für das Heimspiel gegen '+C(opp).name+' – die Rechte gingen kurzfristig für nur '+fmtM(fee)+' weg.','board')}
  book('TV Europapokal',fee);return{fee,why}}
 
+// ---------- Mitarbeiter-Markt: Abwerben, Vereinslose, Abwerbeversuche, Zufriedenheit ----------
+const SAT_L=['unzufrieden','zufrieden','sehr zufrieden'],SAT_I=['☹️','🙂','😀'];
+const stSat=s=>s.sat==null?1:s.sat;
+function mkStaffAt(k,q,cid){const c=cid>=0?C(cid):UC();const pool=NPS[NATPOOL[c.c]||'ENG'];q=clamp(Math.round(q),15,99);return{id:(G.smn=(G.smn||0)+1),k,n:pick(pool[0])+' '+pick(pool[1]),a:ri(28,63),q,w:staffWage(k,q),c:cid>=0?G.y+ri(0,3):G.y,cl:cid,wr:R(),co:c.c}}
+function smkClub(){const L=G.L.filter(X=>X.ids&&X.ids.length);const mine=L.filter(X=>X.ci===UL().ci);const top=L.filter(X=>X.t===1);const pool=R()<.4?mine:top;const X=pick(pool.length?pool:L);return pick(X.ids)}
+function smkNew(free){const k=pick(STAFF.map(r=>r[0]));if(free){const q=clamp(UC().ts*.8+gauss()*14,20,92);const s=mkStaffAt(k,q,-1);s.co=pick(COUNTRIES.slice(0,40)).c;s.w=niceRound(s.w*.85);return s}
+ const cid=smkClub();const c=C(cid);if(!c||c.id===G.uc||c.nat)return null;return mkStaffAt(k,c.ts*.85+gauss()*9-6,cid)}
+function smkInit(){if(G.smk&&G.smk.length)return;G.smk=[];for(let i=0;i<150;i++){const s=smkNew(false);if(s)G.smk.push(s)}for(let i=0;i<30;i++)G.smk.push(smkNew(true))}
+function stWill(s){if(s.cl<0)return 2;const c=C(s.cl);if(!c)return 2;let v=(UC().ts-c.ts)/8+(s.c<=G.y?1.5:0)+s.wr*2.2-1-(s.q>UC().ts+12?1:0)+(G.L[UC().lg].t<G.L[c.lg].t?1:0);return v>=1?2:v>=-.6?1:0}
+const WILL_L=['will bleiben','unentschlossen','offen'];
+function stRef(s){if(s.cl<0)return 0;return niceRound(Math.max(.5,s.c-G.y+1)*s.w*.9*(s.q>=70?1.3:1))}
+function stClubNeg(id,fee){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return{msg:'Nicht mehr verfügbar.'};if(s.cl<0)return{ok:1,msg:'Vereinslos – keine Entschädigung nötig.'};
+ if(stWill(s)===0)return{msg:s.n+' will bei '+C(s.cl).name+' bleiben.'};if(s.blk&&s.blk>G.step)return{msg:C(s.cl).name+' will vorerst nicht mehr verhandeln.'};
+ const t=s.tk||(s.tk={n:0,max:niceRound(stRef(s)*(1.05+R()*.35))});fee=Math.round(fee);
+ if(fee>=t.max){s.deal={fee,exp:G.step+4};return{ok:1,msg:C(s.cl).name+' ist einverstanden: '+fmtM(fee)+' Entschädigung. Jetzt mit '+s.n+' über den Vertrag sprechen.'}}
+ t.n++;if(t.n>=3){s.blk=G.step+3;s.tk=null;return{msg:C(s.cl).name+' bricht die Gespräche ab. Frühestens in 3 Wochen wieder.'}}
+ return{msg:C(s.cl).name+': „Darunter geben wir ihn nicht her.“ Gefordert sind eher '+fmtM(niceRound(t.max*(1+.08*(2-t.n))))+'. (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
+function stDem(s){if(s.dem==null){s.dem=niceRound(Math.max(s.w*(s.cl<0?1:1.12),staffWage(s.k,s.q))*(stWill(s)===1?1.1:1));s.pat=3}return s.dem}
+function stPoach(id,wage,yrs,swap){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return{end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===s.k)[1];
+ if(s.cl>=0&&(!s.deal||s.deal.exp<G.step))return{msg:'Zuerst mit '+C(s.cl).name+' über die Entschädigung einigen.'};const fee=s.cl>=0?s.deal.fee:0;
+ if(UC().money<fee)return{msg:'Für die Entschädigung reicht das Geld nicht.'};yrs=clamp(+yrs||2,1,4);const dem=Math.round(stDem(s)*(1+Math.max(0,yrs-2)*.02));wage=Math.round(wage);
+ if(wage<dem*.97){if(wage>=dem*.82){s.pat--;if(s.pat<=0){G.smk=G.smk.filter(x=>x!==s);return{end:1,msg:s.n+' hat genug und sagt ab.'}}s.dem=niceRound(dem-(dem-wage)*(.25+R()*.25));return{msg:'„Da müssen Sie noch etwas drauflegen.“ Neue Forderung: '+fmtM(s.dem)+' pro Jahr.'}}
+  s.pat-=2;if(s.pat<=0){G.smk=G.smk.filter(x=>x!==s);return{end:1,msg:s.n+' ist verärgert und sagt ab.'}}return{msg:'„Das ist weit unter meinem Wert.“ Forderung: '+fmtM(dem)+' pro Jahr.'}}
+ const old=G.staff[s.k];let oldTxt='';
+ if(old&&old.cl===G.uc){if(swap&&s.cl>=0&&old.q>=s.q-18){oldTxt=old.n+' wechselt im Gegenzug zu '+C(s.cl).name+'.';G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:old.n+' ('+role+') an '+C(s.cl).name+' abgegeben'})}
+  else{const sev=niceRound(Math.max(0,old.c-G.y+1)*old.w*.5);book('Abfindungen',-sev);oldTxt=old.n+' wurde freigestellt (Abfindung '+fmtM(sev)+')'+(swap&&s.cl>=0?' – '+C(s.cl).name+' wollte ihn nicht':'')+'.'}}
+ if(fee){book('Ablöse Mitarbeiter',-fee);C(s.cl).money+=fee}
+ G.staff[s.k]={k:s.k,n:s.n,a:s.a,q:s.q,w:wage,c:G.y+yrs-1,cl:G.uc,sat:2};G.smk=G.smk.filter(x=>x!==s);
+ const from=s.cl>=0?C(s.cl).name:'vereinslos';G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:s.n+' ('+role+') '+(s.cl>=0?'von '+from+' geholt, Ablöse '+fmtM(fee):'vereinslos verpflichtet')});if(G.sthist.length>30)G.sthist.length=30;
+ news('Neuer '+role+': '+s.n+' (Qualität '+s.q+') kommt '+(s.cl>=0?'von '+from+(fee?' für '+fmtM(fee)+' Entschädigung':''):'als Vereinsloser')+'. '+oldTxt,'board');return{ok:1,end:1,msg:s.n+' unterschreibt bis '+(G.y+yrs-1)+'. '+oldTxt}}
+// Bewerber ablehnen: Nachrücker nach 1–2 Wochen
+function staffReject(k,i){const c=(G.stm[k]||[])[i];if(!c)return;G.stm[k].splice(i,1);(G.stmq=G.stmq||[]).push({k,at:G.step+ri(1,2)})}
+// Abwerbeversuche anderer Vereine
+function stOffWeek(){G.stoff=(G.stoff||[]).filter(o=>G.step-o.w<3&&G.staff[o.k]&&G.staff[o.k].cl===G.uc&&G.staff[o.k].n===o.n);
+ for(const k in G.staff){const s=G.staff[k];if(s.cl!==G.uc||G.stoff.some(o=>o.k===k))continue;const pr=.003+(s.q>=70?.006:0)+(stSat(s)===0?.012:0);if(R()>pr)continue;
+  const big=G.C.filter(c=>!c.nat&&!c.guest&&c.id!==G.uc&&G.L[c.lg]&&c.ts>UC().ts+2&&c.ts<UC().ts+20);if(!big.length)continue;const b=pick(big);
+  const ref=Math.max(20000,niceRound(Math.max(.5,s.c-G.y+1)*s.w*.9*(s.q>=70?1.3:1)));const fee=niceRound(ref*(.8+R()*.4));
+  G.stoff.push({k,n:s.n,cid:b.id,fee,max:niceRound(fee*(1.1+R()*.3)),want:R()<[.9,.6,.3][stSat(s)],w:G.step});
+  news(b.name+' will unseren '+STAFF.find(x=>x[0]===k)[1]+' '+s.n+' abwerben und bietet '+fmtM(fee)+' Entschädigung.','offer')}}
+function stOffAcc(i){const o=G.stoff[i];if(!o)return;const s=G.staff[o.k];const role=STAFF.find(x=>x[0]===o.k)[1];book('Entschädigung Mitarbeiter',o.fee);C(o.cid).money-=o.fee;delete G.staff[o.k];G.stoff.splice(i,1);
+ G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:o.n+' ('+role+') an '+C(o.cid).name+' verloren, Entschädigung '+fmtM(o.fee)});news(o.n+' wechselt als '+role+' zu '+C(o.cid).name+'. Wir erhalten '+fmtM(o.fee)+'.','board')}
+function stOffRej(i){const o=G.stoff[i];if(!o)return'';const s=G.staff[o.k];G.stoff.splice(i,1);if(s&&o.want){s.sat=Math.max(0,stSat(s)-1);return s.n+' ist enttäuscht, dass er nicht wechseln darf.'}return 'Angebot abgelehnt.'}
+function stOffRaise(i){const o=G.stoff[i];if(!o)return'';const s=G.staff[o.k];G.stoff.splice(i,1);if(!s)return'';s.w=niceRound(s.w*1.1);s.sat=Math.min(2,stSat(s)+1);return s.n+' bleibt – mit 10 % mehr Gehalt ('+fmtM(s.w)+'/Jahr).'}
+function stOffCnt(i,amt){const o=G.stoff[i];if(!o)return'';const c=C(o.cid);amt=Math.round(amt);if(amt<=o.fee)return 'Die Forderung liegt unter dem Angebot.';
+ if(amt<=o.max){o.fee=niceRound(amt);o.cnt=(o.cnt||0)+1;return c.name+' akzeptiert '+fmtM(o.fee)+'. Du kannst jetzt annehmen.'}
+ if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
+ G.stoff.splice(i,1);return c.name+' zieht das Angebot zurück.'}
+// wöchentlich: Markt bewegt sich, Nachrücker, Abwerbeversuche
+function stWeek(){smkInit();
+ for(let n=0;n<4;n++){const emp=G.smk.filter(s=>s.cl>=0&&!s.deal);if(!emp.length)break;const s=pick(emp);G.smk=G.smk.filter(x=>x!==s);
+  if(s.q>=88&&R()<.4){const to=smkClub();if(C(to)&&to!==s.cl&&to!==G.uc)news(s.n+' ('+STAFF.find(x=>x[0]===s.k)[1]+', Qualität '+s.q+') wechselt von '+C(s.cl).name+' zu '+C(to).name+'.','transfer')}
+  const nw=smkNew(false);if(nw)G.smk.push(nw)}
+ if(R()<.35){const fr=G.smk.filter(s=>s.cl<0);if(fr.length>20)G.smk=G.smk.filter(x=>x!==pick(fr));G.smk.push(smkNew(true))}
+ G.stmq=(G.stmq||[]).filter(q=>{if(G.step<q.at)return true;const nx=Object.assign(mkStaff(q.k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0});nx.dem=nx.w;(G.stm[q.k]=G.stm[q.k]||[]).push(nx);return false});
+ stOffWeek()}
+function stSeasonSat(){const ok=G.hist&&G.hist[0]?G.hist[0].ok:true;for(const k in G.staff||{}){const s=G.staff[k];if(s.cl!==G.uc)continue;let v=stSat(s)+(ok?1:-1);if(s.w<staffWage(k,s.q)*.9)v--;s.sat=clamp(v,0,2)}
+ if(G.smk)for(const s of G.smk){if(s.cl>=0&&s.c<G.y){s.cl=-1;s.tk=null;s.deal=null}else if(s.cl>=0)s.a++}G.stoff=[]}
+
 // ===== OBERFLÄCHE =====
 {
 const $=s=>document.querySelector(s);
@@ -2531,7 +2589,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='7a05aafddb0d';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='5bb454397c55';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3389,18 +3447,18 @@ Object.assign(ACT,{scTal:v=>{const f=UI.scf;const k=+v;f.tal=k===0?0:f.tal===k?k
  task:v=>{G.tasks=G.tasks||{};G.tasks[v]=!G.tasks[v];save();renderAll()}});
 Object.assign(CH,{scReg:v=>{UI.scf.reg=v},scPos:v=>{UI.scf.pos=v},scAge:v=>{UI.scf.age=+v},scPrice:v=>{UI.scf.price=+v}});
 // ---------- Mitarbeiter ----------
-SCR.staff=()=>{if(!G.staff||!G.stm)staffInit();for(const[k]of STAFF)if(!G.stm[k])staffMarketRole(k);const areas=[...new Set(STAFF.map(r=>r[2]))];const bill=staffBill();const n=STAFF.filter(r=>G.staff[r[0]]).length;
- const row=([k,nm,,eff])=>{const s=G.staff[k];return `<tr><td><b>${nm}</b><div class="small mu">${eff}</div></td>${s?`<td>${esc(s.n)} <span class="small mu">${s.a} J.</span></td><td>${sbar(s.q)}</td><td class="num">${fmtM(s.w)}</td><td class="num">${s.c}</td>
+SCR.staff=()=>{if(!G.staff||!G.stm)staffInit();if(UI.stt2==='markt')return `<h2>Mitarbeiter</h2>${stSub('markt')}<div style="margin-top:14px">${smkHTML()}</div>`;for(const[k]of STAFF)if(!G.stm[k])staffMarketRole(k);const areas=[...new Set(STAFF.map(r=>r[2]))];const bill=staffBill();const n=STAFF.filter(r=>G.staff[r[0]]).length;
+ const row=([k,nm,,eff])=>{const s=G.staff[k];return `<tr><td><b>${nm}</b><div class="small mu">${eff}</div></td>${s?`<td>${esc(s.n)} <span class="small mu">${s.a} J.</span> <span title="${SAT_L[stSat(s)]}">${SAT_I[stSat(s)]}</span>${(G.stoff||[]).some(o=>o.k===k)?' <span class="tag y">umworben</span>':''}</td><td>${sbar(s.q)}</td><td class="num">${fmtM(s.w)}</td><td class="num">${s.c}</td>
   <td style="white-space:nowrap"><button class="btn sm" data-a="stfC" data-v="${k}">Ersetzen</button> <button class="btn sm" data-a="stfN" data-v="ext:${k}:0">Verlängern</button> <button class="btn sm" data-a="stfF" data-v="${k}">${UI.stff===k?'Sicher? Abfindung '+fmtM(niceRound(Math.max(0,s.c-G.y+1)*s.w*.5)):'Entlassen'}</button></td>`
   :`<td colspan="4"><span class="tag r">unbesetzt</span></td><td><button class="btn sm on" data-a="stfC" data-v="${k}">Einstellen</button></td>`}</tr>`};
- return `<h2>Mitarbeiter</h2><div class="grid g3" style="margin-bottom:14px"><div class="card"><div class="small mu">Besetzte Stellen</div><div class="big">${n} / ${STAFF.length}</div></div><div class="card"><div class="small mu">Gehälter pro Jahr</div><div class="big">${fmtM(bill)}</div></div><div class="card"><div class="small mu">Durchschnittliche Qualität</div><div class="big">${n?Math.round(Object.values(G.staff).filter(s=>s.cl===G.uc).reduce((a,s)=>a+s.q,0)/n):'–'}</div></div></div>
+ return `<h2>Mitarbeiter</h2>${stSub('team')}<div style="height:14px"></div>${stOffHTML()}<div class="grid g3" style="margin-bottom:14px"><div class="card"><div class="small mu">Besetzte Stellen</div><div class="big">${n} / ${STAFF.length}</div></div><div class="card"><div class="small mu">Gehälter pro Jahr</div><div class="big">${fmtM(bill)}</div></div><div class="card"><div class="small mu">Durchschnittliche Qualität</div><div class="big">${n?Math.round(Object.values(G.staff).filter(s=>s.cl===G.uc).reduce((a,s)=>a+s.q,0)/n):'–'}</div></div></div>
  <div class="card" style="margin-bottom:14px"><h3>Aufgaben übertragen</h3><p class="small mu" style="margin:0 0 8px">Übertragene Aufgaben erledigt der zuständige Mitarbeiter selbstständig. Wie gut, hängt von seiner Qualität ab: Ein starker Mitarbeiter trifft fast immer die richtige Entscheidung, ein schwacher liegt öfter daneben.</p>
   <div class="grid g2" style="gap:6px 14px">${TASKS.map(([k,r,t,d])=>{const s=G.staff[r];const on=G.tasks&&G.tasks[k];return `<label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-a="task" data-v="${k}" ${on&&s?'checked':''} ${s?'':'disabled'}><span><b>${t}</b> <span class="small mu">→ ${STAFF.find(x=>x[0]===r)[1]}${s?` (${esc(s.n)}, Qualität ${s.q})`:' – Stelle unbesetzt'}</span><br><span class="small mu">${d}</span></span></label>`}).join('')}</div></div>
  ${areas.map(a=>`<div class="card scroll" style="margin-bottom:14px"><h3>${a}</h3><table class="sttab"><thead><tr><th>Stelle</th><th>Mitarbeiter</th><th>Qualität</th><th class="num">Gehalt/Jahr</th><th class="num">Vertrag bis</th><th></th></tr></thead><tbody>${STAFF.filter(r=>r[2]===a).map(row).join('')}</tbody></table></div>`).join('')}
- <p class="small mu">Die Qualität (0–100) bestimmt, wie stark ein Mitarbeiter wirkt. Bessere Leute verlangen mehr Gehalt; bei kleinen Vereinen wollen Spitzenkräfte einen Aufschlag. Neue Bewerber gibt es zu jeder Saison.</p>`};
+ ${(G.sthist||[]).length?`<div class="card scroll" style="margin-bottom:14px"><h3>Wechsel</h3><table><tbody>${G.sthist.slice(0,15).map(h=>`<tr><td class="small">${seasonLbl(h.y)}</td><td>${esc(h.t)}</td></tr>`).join('')}</tbody></table></div>`:''}<p class="small mu">Zufriedenheit: 😀 sehr zufrieden · 🙂 zufrieden · ☹️ unzufrieden – unzufriedene Mitarbeiter lassen sich leichter abwerben. Die Qualität (0–100) bestimmt, wie stark ein Mitarbeiter wirkt. Bessere Leute verlangen mehr Gehalt; bei kleinen Vereinen wollen Spitzenkräfte einen Aufschlag. Neue Bewerber gibt es zu jeder Saison.</p>`};
 function staffModal(k,msg){const r=STAFF.find(x=>x[0]===k);const cur=G.staff[k];const list=G.stm[k]||[];
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${r[1]} – Bewerber</h2><button class="btn sm" data-a="close">✕</button></div><p class="mu" style="margin:4px 0 10px">${r[3]}${cur?` Aktuell: <b>${esc(cur.n)}</b>, Qualität ${cur.q}, ${fmtM(cur.w)}/Jahr. Beim Ersetzen wird eine Abfindung fällig.`:''}</p>${msg?`<div class="card" style="margin-bottom:10px">${esc(msg)}</div>`:''}
- <table><thead><tr><th>Name</th><th class="num">Alter</th><th>Qualität</th><th class="num">Gehaltsforderung</th><th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td><b>${esc(c.n)}</b></td><td class="num">${c.a}</td><td>${sbar(c.q)}</td><td class="num">${fmtM(c.dem)}/Jahr</td><td><button class="btn sm on" data-a="stfN" data-v="hire:${k}:${i}">Verhandeln</button></td></tr>`).join('')}</tbody></table>`,true)}
+ <table><thead><tr><th>Name</th><th class="num">Alter</th><th>Qualität</th><th class="num">Gehaltsforderung</th><th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td><b>${esc(c.n)}</b></td><td class="num">${c.a}</td><td>${sbar(c.q)}</td><td class="num">${fmtM(c.dem)}/Jahr</td><td style="white-space:nowrap"><button class="btn sm on" data-a="stfN" data-v="hire:${k}:${i}">Verhandeln</button> <button class="btn sm" data-a="stfRej" data-v="${k}:${i}">Ablehnen</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Keine Bewerber – neue melden sich in Kürze.</td></tr>'}</tbody></table><p class="small mu" style="margin:8px 0 0">Mehr Auswahl: im <a href="#" data-a="stMk" data-v="${k}">Mitarbeiter-Markt</a> nach ${r[1]} suchen – auch Vereinslose.</p>`,true)}
 function staffNegModal(kind,k,i,res){const o=staffNegTarget(kind,k,i);const role=STAFF.find(x=>x[0]===k);const show=kind==='hire'?modal2:modal;
  if(res&&res.end)return show(`<h2 style="margin:0 0 8px">${res.ok?'Einigung erzielt!':'Keine Einigung'}</h2><p>${esc(res.msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn on" data-a="stfNok" autofocus>OK</button></div>`);
  if(!o)return closeModal();const dem=kind==='hire'?o.dem:o.edem;const pat=kind==='hire'?o.pat:o.epat;
@@ -3804,6 +3862,37 @@ function tvNegModal(i,msg){const g=tvEuHomeGames().find(x=>x.i===i);if(!g)return
 Object.assign(ACT,{tvNeg:v=>tvNegModal(+v),tvPkg:()=>{const m=tvEuPkg();toast(m||'Paketvertrag abgeschlossen.');save();renderAll()},
  tvAsk:v=>{const i=UI.tvn;const g=tvEuHomeGames().find(x=>x.i===i);if(!g)return;const r=tvEuAsk(g,+v,num('#tvf_'+v));save();if(r.ok){closeModal();toast(r.msg);renderAll()}else tvNegModal(i,r.msg)},
  tvAcc:v=>{const i=UI.tvn;const g=tvEuHomeGames().find(x=>x.i===i);if(!g)return;const o=tvEuNeg(g).offers[+v];const r=tvEuSign(g,+v,o.fee);save();closeModal();toast(r.msg);renderAll()}});
+
+// ---------- Mitarbeiter-Markt (Oberfläche) ----------
+const stSub=t=>subnav([['team','Unser Team'],['markt','Mitarbeiter-Markt']],t,'stt2');
+function stOffHTML(){const o=G.stoff||[];if(!o.length)return '';return `<div class="card" style="margin-bottom:14px;border-color:var(--acc)"><h3>Abwerbeversuche</h3>${o.map((x,i)=>{const s=G.staff[x.k];const role=STAFF.find(r=>r[0]===x.k)[1];return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--ln)"><span>${badge(C(x.cid),18)} <b>${esc(C(x.cid).name)}</b> will ${esc(role)} <b>${esc(x.n)}</b> – ${fmtM(x.fee)} Entschädigung <span class="small mu">(${x.want?'er würde gern wechseln':'er ist unentschlossen'})</span></span>
+ <span class="row">${mIn('so'+i,niceRound(x.fee*1.2),110)}<button class="btn sm" data-a="soCnt" data-v="${i}">Nachverhandeln</button><button class="btn sm on" data-a="soAcc" data-v="${i}">Annehmen</button><button class="btn sm" data-a="soRaise" data-v="${i}" title="Er bleibt, du zahlst 10 % mehr Gehalt">Halten (+10 % Gehalt)</button><button class="btn sm" data-a="soRej" data-v="${i}">Ablehnen</button></span></div>`}).join('')}</div>`}
+function smkHTML(){smkInit();const f=UI.smf||(UI.smf={k:'',q:0,co:'',open:false});
+ let list=G.smk.filter(s=>(!f.k||s.k===f.k)&&s.q>=f.q&&(!f.co||(f.co==='free'?s.cl<0:s.cl>=0&&C(s.cl).c===f.co))&&(!f.open||stWill(s)===2));
+ list.sort((a,b)=>b.q-a.q);const shown=list.slice(0,60);
+ return `<div class="card row" style="margin-bottom:14px"><select data-ch="smK"><option value="">Alle Stellen</option>${STAFF.map(r=>`<option value="${r[0]}" ${f.k===r[0]?'selected':''}>${r[1]}</option>`).join('')}</select>
+ <select data-ch="smCo"><option value="">Alle Länder</option><option value="free" ${f.co==='free'?'selected':''}>Nur vereinslos</option>${COUNTRIES.map(c=>`<option value="${c.c}" ${f.co===c.c?'selected':''}>${c.n}</option>`).join('')}</select>
+ <label class="small">Qualität ab <input type="number" data-ch="smQ" value="${f.q}" min="0" max="99" style="width:72px"></label><label class="small"><input type="checkbox" data-ch="smO" ${f.open?'checked':''}> nur wechselbereit</label><span class="small mu">${list.length} Treffer</span></div>
+ <div class="card scroll"><table><thead><tr><th>Stelle</th><th>Name</th><th class="num">Alter</th><th>Verein</th><th>Qualität</th><th class="num">Gehalt</th><th class="num">Vertrag</th><th>Wechsel</th><th class="num">Ablöse ca.</th><th></th></tr></thead><tbody>
+ ${shown.map(s=>{const w=stWill(s);const role=STAFF.find(r=>r[0]===s.k)[1];const cur=G.staff[s.k];return `<tr><td><b>${role}</b>${cur&&cur.cl===G.uc?`<div class="small mu">bei uns: Q ${cur.q}</div>`:''}</td><td>${esc(s.n)}</td><td class="num">${s.a}</td><td class="small">${s.cl>=0?`<span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(s.cl),16)}${esc(C(s.cl).name)}</span>`:'<span class="tag g">vereinslos</span>'}</td><td>${sbar(s.q)}</td><td class="num">${fmtM(s.w)}</td><td class="num">${s.cl>=0?s.c:'–'}${s.cl>=0&&s.c<=G.y?' <span class="tag y">läuft aus</span>':''}</td><td><span class="tag ${w===2?'g':w===1?'y':'r'}">${WILL_L[w]}</span></td><td class="num">${s.cl>=0?fmtM(stRef(s)):'–'}</td><td>${w===0?'':`<button class="btn sm ${s.deal?'on':'red'}" data-a="smOpen" data-v="${s.id}">${s.cl<0?'Verpflichten':s.deal?'Vertrag':'Abwerben'}</button>`}</td></tr>`}).join('')||'<tr><td colspan="10" class="mu">Keine passenden Mitarbeiter.</td></tr>'}</tbody></table></div>
+ <p class="small mu">Wechselbereitschaft hängt von Vereinsgröße und Liga, Restlaufzeit und Gehalt ab. Bei Vereinen wird zuerst die Entschädigung verhandelt, danach der Vertrag mit dem Mitarbeiter. Vereinslose kosten keine Ablöse.</p>`}
+function smModal(id,msg){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return closeModal();const role=STAFF.find(r=>r[0]===s.k);const cur=G.staff[s.k];const d=s.deal&&s.deal.exp>=G.step?s.deal:null;const free=s.cl<0;const dem=stDem(s);const t=s.tk;
+ const contract=`<div class="cgrid" style="margin:0"><div><div class="cfrow"><span>Jahresgehalt</span>${mIn('sm_w',dem,140)}</div><div class="cfrow"><span>Laufzeit</span><select id="sm_y">${[1,2,3,4].map(y=>`<option value="${y}" ${y===2?'selected':''}>${y} Jahr${y>1?'e':''} (bis ${G.y+y-1})</option>`).join('')}</select></div></div>
+  <div>${cur&&cur.cl===G.uc?`<p class="small" style="margin:0 0 6px">Bisher: <b>${esc(cur.n)}</b> (Q ${cur.q}, bis ${cur.c})</p><label class="small"><input type="radio" name="smold" value="0" checked> freistellen – Abfindung ${fmtM(niceRound(Math.max(0,cur.c-G.y+1)*cur.w*.5))}</label><br>${!free?`<label class="small"><input type="radio" name="smold" value="1"> im Gegenzug an ${esc(C(s.cl).name)} abgeben (ohne Abfindung, wenn er gut genug ist)</label>`:''}`:'<p class="small mu" style="margin:0">Die Stelle ist bei uns unbesetzt.</p>'}
+  <p class="small mu" style="margin:6px 0 0">Forderung etwa ${fmtM(dem)} pro Jahr · Geduld <span style="color:var(--acc);letter-spacing:2px">${'●'.repeat(Math.max(0,s.pat||0))}</span></p></div></div>
+  <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn red" data-a="smSign" data-v="${s.id}">Vertrag anbieten</button></div>`;
+ modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${role[1]}: ${esc(s.n)}</h2><button class="btn sm" data-a="close">✕</button></div>
+ <p class="mu" style="margin:4px 0 10px">${s.a} Jahre · Qualität ${s.q} · ${free?'vereinslos':'bei '+esc(C(s.cl).name)+', Vertrag bis '+s.c+', '+fmtM(s.w)+'/Jahr'} · <span class="tag ${stWill(s)===2?'g':'y'}">${WILL_L[stWill(s)]}</span></p>
+ ${msg?`<div class="card" style="margin-bottom:10px;font-style:italic">${esc(msg)}</div>`:''}
+ <div class="card">${free?`<h3 style="margin:0 0 8px">Vertrag</h3>${contract}`:`
+  <div class="negstep ${d?'done':'cur'}"><span class="nsn">1</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Entschädigung mit ${badge(C(s.cl),18)} ${esc(C(s.cl).name)}</h3>${d?`<p style="margin:0"><span class="tag g">Einigung</span> <b>${fmtM(d.fee)}</b> · gilt noch ${Math.max(1,d.exp-G.step+1)} Wochen</p>`:`<div class="row">${mIn('sm_f',stRef(s),140)}<button class="btn red" data-a="smClub" data-v="${s.id}">Angebot an ${esc(C(s.cl).name)}</button><span class="small mu">Richtwert ${fmtM(stRef(s))}${t&&t.n?' · noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':''):''}</span></div>`}</div></div>
+  <div class="negstep ${d?'cur':'wait'}"><span class="nsn">2</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Vertrag mit ${esc(s.n)}</h3>${d?contract:'<p class="small mu" style="margin:0">Erst nach der Einigung mit dem Verein.</p>'}</div></div>`}</div>`,true)}
+Object.assign(ACT,{stMk:v=>{closeModal();UI.stt2='markt';UI.smf={k:v,q:0,co:'',open:false};ACT.nav('staff')},stt2:v=>{UI.stt2=v;renderAll()},smOpen:v=>smModal(+v),
+ smClub:v=>{const r=stClubNeg(+v,num('#sm_f'));save();smModal(+v,r.msg)},
+ smSign:v=>{const sw=document.querySelector('input[name=smold]:checked');const r=stPoach(+v,num('#sm_w'),+$('#sm_y').value,sw&&sw.value==='1');save();if(r.end){closeModal();toast(r.msg);renderAll()}else smModal(+v,r.msg)},
+ stfRej:v=>{const[k,i]=v.split(':');staffReject(k,+i);save();toast('Bewerber abgelehnt – ein neuer meldet sich in 1–2 Wochen.');staffModal(k)},
+ soAcc:v=>{stOffAcc(+v);save();toast('Wechsel bestätigt.');renderAll()},soRej:v=>{toast(stOffRej(+v));save();renderAll()},soRaise:v=>{toast(stOffRaise(+v));save();renderAll()},soCnt:v=>{toast(stOffCnt(+v,num('#so'+v)));save();renderAll()}});
+Object.assign(CH,{smK:v=>{UI.smf.k=v;renderAll()},smCo:v=>{UI.smf.co=v;renderAll()},smQ:v=>{UI.smf.q=+v||0;renderAll()},smO:(v,el)=>{UI.smf.open=el.checked;renderAll()}});
 
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

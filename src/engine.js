@@ -395,7 +395,7 @@ function finishStep(userRes){
  const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
- tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
+ tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
  // Training & Erholung
  weeklyTraining(st.k);
  // KI-Transfers, Angebote
@@ -1460,11 +1460,11 @@ function staffMarket(){G.stm={};for(const[k]of STAFF)staffMarketRole(k)}
 function staffBill(){let s=0;for(const k in G.staff||{}){const x=G.staff[k];if(x&&x.cl===G.uc)s+=x.w}return s}
 function staffHire(k,i,yrs){const c=(G.stm[k]||[])[i];if(!c)return 'Bewerber nicht gefunden.';const old=G.staff[k];
  if(old&&old.cl===G.uc){const sev=niceRound(Math.max(0,old.c-G.y+1)*old.w*.5);book('Abfindungen',-sev);news(STAFF.find(x=>x[0]===k)[1]+' '+old.n+' wurde freigestellt (Abfindung '+fmtM(sev)+').','board')}
- G.staff[k]={k,n:c.n,a:c.a,q:c.q,w:c.dem,c:G.y+yrs-1,cl:G.uc};G.stm[k].splice(i,1);G.stm[k].push(Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0}));const nx=G.stm[k][G.stm[k].length-1];nx.dem=nx.w;
+ G.staff[k]={k,n:c.n,a:c.a,q:c.q,w:c.dem,c:G.y+yrs-1,cl:G.uc,sat:2};G.stm[k].splice(i,1);G.stm[k].push(Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0}));const nx=G.stm[k][G.stm[k].length-1];nx.dem=nx.w;
  news('Neuer '+STAFF.find(x=>x[0]===k)[1]+': '+c.n+' (Qualität '+c.q+').','board');return ''}
 function staffFire(k){const o=G.staff[k];if(!o)return;const sev=niceRound(Math.max(0,o.c-G.y+1)*o.w*.5);book('Abfindungen',-sev);delete G.staff[k];news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' wurde entlassen (Abfindung '+fmtM(sev)+').','board')}
 function staffExtend(k,yrs){const o=G.staff[k];if(!o)return;o.w=niceRound(o.w*(1.03+o.q/1000));o.c=Math.max(o.c,G.y)+yrs;news('Vertrag mit '+o.n+' verlängert bis '+o.c+'.','board')}
-function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();
+function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();stSeasonSat();
  for(const k in G.staff){const o=G.staff[k];if(o.c<G.y){news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' hat den Verein verlassen (Vertrag ausgelaufen).','board');delete G.staff[k]}else{o.a++;if(o.a<50&&R()<.5)o.q=Math.min(99,o.q+1)}}
  staffMarket()}
 
@@ -1844,3 +1844,61 @@ function tvEuPkg(){const e=tvEuInit();const o=tvEuPkgOffer();if(!o)return 'Gerad
 function tvEuPayHome(i,opp,k){const e=tvEuInit();const stage=Math.floor((i-8)/2);const V=tvEuValue(k,stage,opp);let fee,why;
  if(e.deals[i]){fee=e.deals[i].fee;why=e.deals[i].n}else if(e.pkg&&e.pkg.k===k){fee=niceRound(V*e.pkg.rate);why=e.pkg.n+' (Paket)'}else{fee=niceRound(V*.5);why='Notvergabe';news('Keine TV-Vereinbarung für das Heimspiel gegen '+C(opp).name+' – die Rechte gingen kurzfristig für nur '+fmtM(fee)+' weg.','board')}
  book('TV Europapokal',fee);return{fee,why}}
+
+// ---------- Mitarbeiter-Markt: Abwerben, Vereinslose, Abwerbeversuche, Zufriedenheit ----------
+const SAT_L=['unzufrieden','zufrieden','sehr zufrieden'],SAT_I=['☹️','🙂','😀'];
+const stSat=s=>s.sat==null?1:s.sat;
+function mkStaffAt(k,q,cid){const c=cid>=0?C(cid):UC();const pool=NPS[NATPOOL[c.c]||'ENG'];q=clamp(Math.round(q),15,99);return{id:(G.smn=(G.smn||0)+1),k,n:pick(pool[0])+' '+pick(pool[1]),a:ri(28,63),q,w:staffWage(k,q),c:cid>=0?G.y+ri(0,3):G.y,cl:cid,wr:R(),co:c.c}}
+function smkClub(){const L=G.L.filter(X=>X.ids&&X.ids.length);const mine=L.filter(X=>X.ci===UL().ci);const top=L.filter(X=>X.t===1);const pool=R()<.4?mine:top;const X=pick(pool.length?pool:L);return pick(X.ids)}
+function smkNew(free){const k=pick(STAFF.map(r=>r[0]));if(free){const q=clamp(UC().ts*.8+gauss()*14,20,92);const s=mkStaffAt(k,q,-1);s.co=pick(COUNTRIES.slice(0,40)).c;s.w=niceRound(s.w*.85);return s}
+ const cid=smkClub();const c=C(cid);if(!c||c.id===G.uc||c.nat)return null;return mkStaffAt(k,c.ts*.85+gauss()*9-6,cid)}
+function smkInit(){if(G.smk&&G.smk.length)return;G.smk=[];for(let i=0;i<150;i++){const s=smkNew(false);if(s)G.smk.push(s)}for(let i=0;i<30;i++)G.smk.push(smkNew(true))}
+function stWill(s){if(s.cl<0)return 2;const c=C(s.cl);if(!c)return 2;let v=(UC().ts-c.ts)/8+(s.c<=G.y?1.5:0)+s.wr*2.2-1-(s.q>UC().ts+12?1:0)+(G.L[UC().lg].t<G.L[c.lg].t?1:0);return v>=1?2:v>=-.6?1:0}
+const WILL_L=['will bleiben','unentschlossen','offen'];
+function stRef(s){if(s.cl<0)return 0;return niceRound(Math.max(.5,s.c-G.y+1)*s.w*.9*(s.q>=70?1.3:1))}
+function stClubNeg(id,fee){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return{msg:'Nicht mehr verfügbar.'};if(s.cl<0)return{ok:1,msg:'Vereinslos – keine Entschädigung nötig.'};
+ if(stWill(s)===0)return{msg:s.n+' will bei '+C(s.cl).name+' bleiben.'};if(s.blk&&s.blk>G.step)return{msg:C(s.cl).name+' will vorerst nicht mehr verhandeln.'};
+ const t=s.tk||(s.tk={n:0,max:niceRound(stRef(s)*(1.05+R()*.35))});fee=Math.round(fee);
+ if(fee>=t.max){s.deal={fee,exp:G.step+4};return{ok:1,msg:C(s.cl).name+' ist einverstanden: '+fmtM(fee)+' Entschädigung. Jetzt mit '+s.n+' über den Vertrag sprechen.'}}
+ t.n++;if(t.n>=3){s.blk=G.step+3;s.tk=null;return{msg:C(s.cl).name+' bricht die Gespräche ab. Frühestens in 3 Wochen wieder.'}}
+ return{msg:C(s.cl).name+': „Darunter geben wir ihn nicht her.“ Gefordert sind eher '+fmtM(niceRound(t.max*(1+.08*(2-t.n))))+'. (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
+function stDem(s){if(s.dem==null){s.dem=niceRound(Math.max(s.w*(s.cl<0?1:1.12),staffWage(s.k,s.q))*(stWill(s)===1?1.1:1));s.pat=3}return s.dem}
+function stPoach(id,wage,yrs,swap){const s=(G.smk||[]).find(x=>x.id===id);if(!s)return{end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===s.k)[1];
+ if(s.cl>=0&&(!s.deal||s.deal.exp<G.step))return{msg:'Zuerst mit '+C(s.cl).name+' über die Entschädigung einigen.'};const fee=s.cl>=0?s.deal.fee:0;
+ if(UC().money<fee)return{msg:'Für die Entschädigung reicht das Geld nicht.'};yrs=clamp(+yrs||2,1,4);const dem=Math.round(stDem(s)*(1+Math.max(0,yrs-2)*.02));wage=Math.round(wage);
+ if(wage<dem*.97){if(wage>=dem*.82){s.pat--;if(s.pat<=0){G.smk=G.smk.filter(x=>x!==s);return{end:1,msg:s.n+' hat genug und sagt ab.'}}s.dem=niceRound(dem-(dem-wage)*(.25+R()*.25));return{msg:'„Da müssen Sie noch etwas drauflegen.“ Neue Forderung: '+fmtM(s.dem)+' pro Jahr.'}}
+  s.pat-=2;if(s.pat<=0){G.smk=G.smk.filter(x=>x!==s);return{end:1,msg:s.n+' ist verärgert und sagt ab.'}}return{msg:'„Das ist weit unter meinem Wert.“ Forderung: '+fmtM(dem)+' pro Jahr.'}}
+ const old=G.staff[s.k];let oldTxt='';
+ if(old&&old.cl===G.uc){if(swap&&s.cl>=0&&old.q>=s.q-18){oldTxt=old.n+' wechselt im Gegenzug zu '+C(s.cl).name+'.';G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:old.n+' ('+role+') an '+C(s.cl).name+' abgegeben'})}
+  else{const sev=niceRound(Math.max(0,old.c-G.y+1)*old.w*.5);book('Abfindungen',-sev);oldTxt=old.n+' wurde freigestellt (Abfindung '+fmtM(sev)+')'+(swap&&s.cl>=0?' – '+C(s.cl).name+' wollte ihn nicht':'')+'.'}}
+ if(fee){book('Ablöse Mitarbeiter',-fee);C(s.cl).money+=fee}
+ G.staff[s.k]={k:s.k,n:s.n,a:s.a,q:s.q,w:wage,c:G.y+yrs-1,cl:G.uc,sat:2};G.smk=G.smk.filter(x=>x!==s);
+ const from=s.cl>=0?C(s.cl).name:'vereinslos';G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:s.n+' ('+role+') '+(s.cl>=0?'von '+from+' geholt, Ablöse '+fmtM(fee):'vereinslos verpflichtet')});if(G.sthist.length>30)G.sthist.length=30;
+ news('Neuer '+role+': '+s.n+' (Qualität '+s.q+') kommt '+(s.cl>=0?'von '+from+(fee?' für '+fmtM(fee)+' Entschädigung':''):'als Vereinsloser')+'. '+oldTxt,'board');return{ok:1,end:1,msg:s.n+' unterschreibt bis '+(G.y+yrs-1)+'. '+oldTxt}}
+// Bewerber ablehnen: Nachrücker nach 1–2 Wochen
+function staffReject(k,i){const c=(G.stm[k]||[])[i];if(!c)return;G.stm[k].splice(i,1);(G.stmq=G.stmq||[]).push({k,at:G.step+ri(1,2)})}
+// Abwerbeversuche anderer Vereine
+function stOffWeek(){G.stoff=(G.stoff||[]).filter(o=>G.step-o.w<3&&G.staff[o.k]&&G.staff[o.k].cl===G.uc&&G.staff[o.k].n===o.n);
+ for(const k in G.staff){const s=G.staff[k];if(s.cl!==G.uc||G.stoff.some(o=>o.k===k))continue;const pr=.003+(s.q>=70?.006:0)+(stSat(s)===0?.012:0);if(R()>pr)continue;
+  const big=G.C.filter(c=>!c.nat&&!c.guest&&c.id!==G.uc&&G.L[c.lg]&&c.ts>UC().ts+2&&c.ts<UC().ts+20);if(!big.length)continue;const b=pick(big);
+  const ref=Math.max(20000,niceRound(Math.max(.5,s.c-G.y+1)*s.w*.9*(s.q>=70?1.3:1)));const fee=niceRound(ref*(.8+R()*.4));
+  G.stoff.push({k,n:s.n,cid:b.id,fee,max:niceRound(fee*(1.1+R()*.3)),want:R()<[.9,.6,.3][stSat(s)],w:G.step});
+  news(b.name+' will unseren '+STAFF.find(x=>x[0]===k)[1]+' '+s.n+' abwerben und bietet '+fmtM(fee)+' Entschädigung.','offer')}}
+function stOffAcc(i){const o=G.stoff[i];if(!o)return;const s=G.staff[o.k];const role=STAFF.find(x=>x[0]===o.k)[1];book('Entschädigung Mitarbeiter',o.fee);C(o.cid).money-=o.fee;delete G.staff[o.k];G.stoff.splice(i,1);
+ G.sthist=G.sthist||[];G.sthist.unshift({y:G.y,t:o.n+' ('+role+') an '+C(o.cid).name+' verloren, Entschädigung '+fmtM(o.fee)});news(o.n+' wechselt als '+role+' zu '+C(o.cid).name+'. Wir erhalten '+fmtM(o.fee)+'.','board')}
+function stOffRej(i){const o=G.stoff[i];if(!o)return'';const s=G.staff[o.k];G.stoff.splice(i,1);if(s&&o.want){s.sat=Math.max(0,stSat(s)-1);return s.n+' ist enttäuscht, dass er nicht wechseln darf.'}return 'Angebot abgelehnt.'}
+function stOffRaise(i){const o=G.stoff[i];if(!o)return'';const s=G.staff[o.k];G.stoff.splice(i,1);if(!s)return'';s.w=niceRound(s.w*1.1);s.sat=Math.min(2,stSat(s)+1);return s.n+' bleibt – mit 10 % mehr Gehalt ('+fmtM(s.w)+'/Jahr).'}
+function stOffCnt(i,amt){const o=G.stoff[i];if(!o)return'';const c=C(o.cid);amt=Math.round(amt);if(amt<=o.fee)return 'Die Forderung liegt unter dem Angebot.';
+ if(amt<=o.max){o.fee=niceRound(amt);o.cnt=(o.cnt||0)+1;return c.name+' akzeptiert '+fmtM(o.fee)+'. Du kannst jetzt annehmen.'}
+ if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
+ G.stoff.splice(i,1);return c.name+' zieht das Angebot zurück.'}
+// wöchentlich: Markt bewegt sich, Nachrücker, Abwerbeversuche
+function stWeek(){smkInit();
+ for(let n=0;n<4;n++){const emp=G.smk.filter(s=>s.cl>=0&&!s.deal);if(!emp.length)break;const s=pick(emp);G.smk=G.smk.filter(x=>x!==s);
+  if(s.q>=88&&R()<.4){const to=smkClub();if(C(to)&&to!==s.cl&&to!==G.uc)news(s.n+' ('+STAFF.find(x=>x[0]===s.k)[1]+', Qualität '+s.q+') wechselt von '+C(s.cl).name+' zu '+C(to).name+'.','transfer')}
+  const nw=smkNew(false);if(nw)G.smk.push(nw)}
+ if(R()<.35){const fr=G.smk.filter(s=>s.cl<0);if(fr.length>20)G.smk=G.smk.filter(x=>x!==pick(fr));G.smk.push(smkNew(true))}
+ G.stmq=(G.stmq||[]).filter(q=>{if(G.step<q.at)return true;const nx=Object.assign(mkStaff(q.k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0});nx.dem=nx.w;(G.stm[q.k]=G.stm[q.k]||[]).push(nx);return false});
+ stOffWeek()}
+function stSeasonSat(){const ok=G.hist&&G.hist[0]?G.hist[0].ok:true;for(const k in G.staff||{}){const s=G.staff[k];if(s.cl!==G.uc)continue;let v=stSat(s)+(ok?1:-1);if(s.w<staffWage(k,s.q)*.9)v--;s.sat=clamp(v,0,2)}
+ if(G.smk)for(const s of G.smk){if(s.cl>=0&&s.c<G.y){s.cl=-1;s.tk=null;s.deal=null}else if(s.cl>=0)s.a++}G.stoff=[]}
