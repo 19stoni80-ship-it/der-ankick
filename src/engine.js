@@ -426,14 +426,29 @@ function weeklyTraining(kind){trInit();calInit();
 // ---- Transfers ----
 function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
+// ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
+function dealOf(pid){const d=G.deals&&G.deals[pid];const p=P(pid);if(!d||!p)return null;if(p.cl!==d.from||d.exp<G.step){delete G.deals[pid];return null}return d}
+function clubNegotiate(pid,fee){const p=P(pid),cl=UC();if(p.cl<0)return{ok:1,msg:''};if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};if(p.pend)return{ok:0,msg:'Für '+pname(p)+' ist bereits ein Wechsel vereinbart.'};
+ G.deals=G.deals||{};G.talks=G.talks||{};const club=C(p.cl);fee=Math.round(fee||0);
+ const t=G.talks[pid]&&G.talks[pid].from===p.cl&&G.talks[pid].y===G.y?G.talks[pid]:(G.talks[pid]={from:p.cl,y:G.y,n:0,ask:askPrice(p)*(.93+R()*.1),block:-1});
+ if(t.block>=G.step)return{ok:0,msg:club.name+' will vorerst nicht mehr über '+pname(p)+' sprechen. Versuch es in ein paar Wochen wieder.'};
+ if(cl.money<fee)return{ok:0,msg:'So viel Geld hast du nicht auf dem Konto ('+fmtM(cl.money)+').'};
+ if(fee>=t.ask){const f=niceRound(fee);G.deals[pid]={from:p.cl,fee:f,exp:G.step+4};delete G.talks[pid];
+  return{ok:1,msg:'Einigung mit '+club.name+': '+fmtM(f)+' Ablöse für '+pname(p)+'. Jetzt mit dem Spieler über den Vertrag verhandeln.'}}
+ t.n++;if(t.n>=3){t.block=G.step+2;t.n=0;return{ok:0,msg:club.name+' bricht die Gespräche ab: „Mit diesen Angeboten kommen wir nicht zusammen.“'}}
+ if(fee<t.ask*.7)return{ok:0,msg:club.name+': „Das ist nicht ernst gemeint. Unter '+fmtM(niceRound(t.ask*1.05))+' brauchen wir nicht zu reden.“ (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'};
+ return{ok:0,msg:club.name+' lehnt ab und fordert '+fmtM(niceRound(t.ask*1.02))+'. (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
+function dealCancel(pid){if(G.deals)delete G.deals[pid]}
+// ---- Schritt 2: Vertrag mit dem Spieler ----
 function tryBuy(pid,fee,wage,yrs,bo){
  const p=P(pid),cl=UC();const free=p.cl<0;if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};
+ if(!free){const d=dealOf(pid);if(!d)return{ok:0,msg:'Zuerst musst du dich mit '+C(p.cl).name+' auf die Ablöse einigen.'};fee=d.fee}
  if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
  if(!free&&cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
- if(!free){const ask=askPrice(p);if(fee<ask*(.93+R()*.1))return{ok:0,msg:C(p.cl).name+' lehnt ab: „Unter '+fmtM(niceRound(ask*1.02))+' brauchen wir gar nicht zu reden.“'};}
  bo=cleanBo(bo,p);const tw=wage+bonusVal(p,bo,yrs);if(cl.money<(free?0:fee)+(bo.hg||0))return{ok:0,msg:'Ablöse und Handgeld übersteigen deinen Kontostand.'};
  if(p.s>cl.ts+12&&tw<playerDemand(p,G.uc)*1.6)return{ok:0,msg:pname(p)+' hat kein Interesse an einem Wechsel zu einem Verein dieser Größe.'};
  const dem=playerDemand(p,G.uc);if(tw<dem*(.94+R()*.08))return{ok:0,msg:'Der Berater von '+pname(p)+' winkt ab: Gehalt und Boni sind ihm zusammen zu wenig (gefordert ca. '+fmtM(dem)+' pro Jahr).',dem};
+ if(!free)dealCancel(pid);
  if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
  if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
  moveP(p,G.uc);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');

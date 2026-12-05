@@ -178,6 +178,9 @@ tr.lugrp td{background:#f3f5f8;font-weight:700;font-size:12px;text-transform:upp
 .bnch{display:flex;gap:7px;align-items:center;border:1px solid var(--ln);border-radius:8px;padding:5px 6px;background:var(--p2);cursor:grab;font-size:13px;line-height:1.2}.bnch:hover{border-color:#9aa7b6;background:#fff}.bnch b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 @media (max-width:760px){.pitchrow{flex-direction:column}.benchcol{width:100%;max-height:none;flex-direction:row;flex-wrap:wrap}.bnch{flex:1 1 140px}}
 @keyframes cashfl{0%{background:#fff2b3}100%{background:transparent}}.cash.flash{animation:cashfl 1.2s ease-out;border-radius:6px}
+.negstep{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ln)}.negstep:last-of-type{border-bottom:0}
+.negstep .nsn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#e3e8ee;color:var(--mu)}
+.negstep.cur .nsn{background:var(--acc);color:#fff}.negstep.done .nsn{background:var(--ok);color:#fff}.negstep.wait{opacity:.6}
 input.money{text-align:right;font-variant-numeric:tabular-nums}
 .sptab td{vertical-align:middle}.sptab tr.star td{background:#f3fbf4}
 .boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
@@ -1061,14 +1064,29 @@ function weeklyTraining(kind){trInit();calInit();
 // ---- Transfers ----
 function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
+// ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
+function dealOf(pid){const d=G.deals&&G.deals[pid];const p=P(pid);if(!d||!p)return null;if(p.cl!==d.from||d.exp<G.step){delete G.deals[pid];return null}return d}
+function clubNegotiate(pid,fee){const p=P(pid),cl=UC();if(p.cl<0)return{ok:1,msg:''};if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};if(p.pend)return{ok:0,msg:'Für '+pname(p)+' ist bereits ein Wechsel vereinbart.'};
+ G.deals=G.deals||{};G.talks=G.talks||{};const club=C(p.cl);fee=Math.round(fee||0);
+ const t=G.talks[pid]&&G.talks[pid].from===p.cl&&G.talks[pid].y===G.y?G.talks[pid]:(G.talks[pid]={from:p.cl,y:G.y,n:0,ask:askPrice(p)*(.93+R()*.1),block:-1});
+ if(t.block>=G.step)return{ok:0,msg:club.name+' will vorerst nicht mehr über '+pname(p)+' sprechen. Versuch es in ein paar Wochen wieder.'};
+ if(cl.money<fee)return{ok:0,msg:'So viel Geld hast du nicht auf dem Konto ('+fmtM(cl.money)+').'};
+ if(fee>=t.ask){const f=niceRound(fee);G.deals[pid]={from:p.cl,fee:f,exp:G.step+4};delete G.talks[pid];
+  return{ok:1,msg:'Einigung mit '+club.name+': '+fmtM(f)+' Ablöse für '+pname(p)+'. Jetzt mit dem Spieler über den Vertrag verhandeln.'}}
+ t.n++;if(t.n>=3){t.block=G.step+2;t.n=0;return{ok:0,msg:club.name+' bricht die Gespräche ab: „Mit diesen Angeboten kommen wir nicht zusammen.“'}}
+ if(fee<t.ask*.7)return{ok:0,msg:club.name+': „Das ist nicht ernst gemeint. Unter '+fmtM(niceRound(t.ask*1.05))+' brauchen wir nicht zu reden.“ (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'};
+ return{ok:0,msg:club.name+' lehnt ab und fordert '+fmtM(niceRound(t.ask*1.02))+'. (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
+function dealCancel(pid){if(G.deals)delete G.deals[pid]}
+// ---- Schritt 2: Vertrag mit dem Spieler ----
 function tryBuy(pid,fee,wage,yrs,bo){
  const p=P(pid),cl=UC();const free=p.cl<0;if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};
+ if(!free){const d=dealOf(pid);if(!d)return{ok:0,msg:'Zuerst musst du dich mit '+C(p.cl).name+' auf die Ablöse einigen.'};fee=d.fee}
  if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
  if(!free&&cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
- if(!free){const ask=askPrice(p);if(fee<ask*(.93+R()*.1))return{ok:0,msg:C(p.cl).name+' lehnt ab: „Unter '+fmtM(niceRound(ask*1.02))+' brauchen wir gar nicht zu reden.“'};}
  bo=cleanBo(bo,p);const tw=wage+bonusVal(p,bo,yrs);if(cl.money<(free?0:fee)+(bo.hg||0))return{ok:0,msg:'Ablöse und Handgeld übersteigen deinen Kontostand.'};
  if(p.s>cl.ts+12&&tw<playerDemand(p,G.uc)*1.6)return{ok:0,msg:pname(p)+' hat kein Interesse an einem Wechsel zu einem Verein dieser Größe.'};
  const dem=playerDemand(p,G.uc);if(tw<dem*(.94+R()*.08))return{ok:0,msg:'Der Berater von '+pname(p)+' winkt ab: Gehalt und Boni sind ihm zusammen zu wenig (gefordert ca. '+fmtM(dem)+' pro Jahr).',dem};
+ if(!free)dealCancel(pid);
  if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
  if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
  moveP(p,G.uc);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
@@ -2159,7 +2177,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='5c57abd7db51';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='e272f4643c59';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -2467,8 +2485,15 @@ function playerModal(id,msg){
   <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Verkaufen ${p.tl?'<span class="tag y">auf der Transferliste</span>':''}</h3><div class="row"><label>Ablöseforderung <input type="text" inputmode="numeric" class="money" id="tp" value="${fmtN(p.tp||niceRound(pval(p)))}" step="${pval(p)>2e6?100000:10000}" style="width:150px"></label></div><p class="small mu" style="margin:6px 0 8px">Marktwert ${fmtM(pval(p))}. Je höher die Forderung über dem Marktwert liegt, desto seltener kommen Angebote.</p><div class="row"><button class="btn ${p.tl?'':'on'}" data-a="tl" data-v="${id}">${p.tl?'Forderung ändern':'Auf Transferliste setzen'}</button>${p.tl?`<button class="btn" data-a="tloff" data-v="${id}">Von Transferliste nehmen</button>`:''}</div></div>
   <div class="card"><h3>Verleihen ${p.lo?'<span class="tag y">auf der Leihliste</span>':''}</h3><div class="row"><label>Leihgebühr <input type="text" inputmode="numeric" class="money" id="lpf" value="${fmtN(p.lf||loanRef(p))}" step="10000" style="width:130px"></label><label>Leihverein zahlt <select id="lpw">${[[.5,'50 %'],[.75,'75 %'],[1,'100 %']].map(([v,t])=>`<option value="${v}" ${(p.lws||.75)===v?'selected':''}>${t}</option>`).join('')}</select> Gehalt</label></div><p class="small mu" style="margin:6px 0 8px">Übliche Leihgebühr ca. ${fmtM(loanRef(p))}. Leihe bis Saisonende.</p><div class="row"><button class="btn ${p.lo?'':'on'}" data-a="lo" data-v="${id}">${p.lo?'Bedingungen ändern':'Zum Verleih anbieten'}</button>${p.lo?`<button class="btn" data-a="looff" data-v="${id}">Nicht mehr verleihen</button>`:''}</div></div></div>
   <div class="row" style="margin-top:12px"><button class="btn" data-a="release" data-v="${id}">${UI.confirmRel===id?'Sicher? Abfindung '+fmtM(rel):'Entlassen'}</button></div>`}
- else{const ask=p.cl>=0?askPrice(p):0;const dem=playerDemand(p,G.uc);
-  act=`<div class="card" style="margin-top:12px"><h3>${p.cl>=0?'Transferangebot':'Vertragsangebot'}</h3><div class="row">${p.cl>=0?`<label>Ablöse <input type="text" inputmode="numeric" class="money" id="bf" value="${fmtN(ask)}" step="50000" style="width:150px"></label>`:''}<label>Jahresgehalt <input type="text" inputmode="numeric" class="money" id="bw" value="${fmtN(dem)}" step="5000" style="width:140px"></label><label>Laufzeit <select id="by">${[1,2,3,4,5].map(y=>`<option value="${y}" ${y===3?'selected':''}>${y} J.</option>`).join('')}</select></label><button class="btn red" data-a="buy" data-v="${id}">Angebot abgeben</button></div>${boForm(p,'bb')}${p.cl>=0&&!p.ln?`<h3 style="margin-top:14px">Leihangebot (bis Saisonende)</h3><div class="row"><label>Leihgebühr <input type="text" inputmode="numeric" class="money" id="lf" value="${fmtN(niceRound(Math.max(10000,pval(p)*.06)))}" step="10000" style="width:140px"></label><label>Gehaltsanteil <select id="lw"><option value=".5">50 %</option><option value=".75">75 %</option><option value="1" selected>100 %</option></select></label><button class="btn" data-a="loanIn" data-v="${id}">Ausleihen</button></div>`:''}
+ else{const dem=playerDemand(p,G.uc);const d=p.cl>=0?dealOf(p.id):null;const t=G.talks&&G.talks[p.id];const club=p.cl>=0?C(p.cl):null;
+  const contract=`<div class="row"><label>Jahresgehalt <input type="text" inputmode="numeric" class="money" id="bw" value="${fmtN(dem)}" step="5000" style="width:140px"></label><label>Laufzeit <select id="by">${[1,2,3,4,5].map(y=>`<option value="${y}" ${y===3?'selected':''}>${y} J.</option>`).join('')}</select></label><button class="btn red" data-a="buy" data-v="${id}">Vertrag anbieten</button></div>${boForm(p,'bb')}`;
+  act=`<div class="card" style="margin-top:12px">${p.cl>=0?`
+   <div class="negstep ${d?'done':'cur'}"><span class="nsn">1</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Ablöse mit ${badge(club,18)} ${esc(club.name)} verhandeln</h3>
+   ${d?`<p style="margin:0"><span class="tag g">Einigung</span> <b>${fmtM(d.fee)}</b> Ablöse · gilt noch ${Math.max(1,d.exp-G.step+1)} Wochen <button class="btn sm" data-a="dealX" data-v="${id}">Verhandlung abbrechen</button></p>`
+   :`<div class="row"><label>Ablöse <input type="text" inputmode="numeric" class="money" id="bf" value="${fmtN(niceRound(pval(p)))}" step="50000" style="width:150px"></label><button class="btn red" data-a="clubOffer" data-v="${id}">Angebot an ${esc(club.name)}</button><span class="small mu">Marktwert ${fmtM(pval(p))}${p.tl&&p.tp?' · steht für '+fmtM(p.tp)+' auf der Transferliste':''}${t&&t.y===G.y&&t.n?' · '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+' übrig':''}</span></div>`}</div></div>
+   <div class="negstep ${d?'cur':'wait'}"><span class="nsn">2</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Vertrag mit ${esc(pname(p))}</h3>${d?contract:'<p class="small mu" style="margin:0">Erst nach der Einigung mit dem Verein spricht der Spieler mit dir über Gehalt, Laufzeit und Prämien.</p>'}</div></div>`
+   :`<h3>Vertragsangebot <span class="small mu" style="font-family:inherit;text-transform:none">– vereinslos, keine Ablöse</span></h3>${contract}`}
+  ${p.cl>=0&&!p.ln?`<h3 style="margin-top:14px">Leihangebot (bis Saisonende)</h3><div class="row"><label>Leihgebühr <input type="text" inputmode="numeric" class="money" id="lf" value="${fmtN(niceRound(Math.max(10000,pval(p)*.06)))}" step="10000" style="width:140px"></label><label>Gehaltsanteil <select id="lw"><option value=".5">50 %</option><option value=".75">75 %</option><option value="1" selected>100 %</option></select></label><button class="btn" data-a="loanIn" data-v="${id}">Ausleihen</button></div>`:''}
   <p class="small mu" style="margin:6px 0 0">Kontostand: ${fmtM(UC().money)}${p.cl>=0&&!windowOpen()?' · <span style="color:var(--acc2)">Transferfenster geschlossen – bei Einigung wechselt er '+nextWindowLbl()+'</span>':''}</p></div>`}
  modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p)}<h2 style="margin:0">${esc(pname(p))}</h2></div><button class="btn sm" data-a="close" aria-label="Schließen">✕</button></div>
  <p class="mu" style="margin:4px 0 12px">${POSN[p.p]} · ${p.a} Jahre · Nation ${p.n} · ${cl?esc(cl.name):'vereinslos'} ${statusTxt(p)}</p>
@@ -2654,7 +2679,9 @@ const ACT={
  tloff:v=>{const p=P(+v);p.tl=0;save();playerModal(p.id,'Von der Transferliste genommen.')},
  looff:v=>{const p=P(+v);p.lo=0;save();playerModal(p.id,'Nicht mehr auf der Leihliste.')},
  release:v=>{const p=P(+v);if(UI.confirmRel!==p.id){UI.confirmRel=p.id;return playerModal(p.id)}const rel=niceRound(Math.max(0,p.c-G.y+1)*p.w*.5);book('Abfindungen',-rel);moveP(p,-1);UI.confirmRel=null;news(pname(p)+' wurde entlassen.','transfer');save();closeModal()},
- buy:v=>{const p=P(+v);const fee=p.cl>=0?num('#bf'):0;const r=tryBuy(p.id,fee,num('#bw'),+$('#by').value,readBo('bb'));if(r.ok)save();playerModal(p.id,r.msg)},
+ buy:v=>{const p=P(+v);const r=tryBuy(p.id,0,num('#bw'),+$('#by').value,readBo('bb'));save();playerModal(p.id,r.msg)},
+ clubOffer:v=>{const p=P(+v);const r=clubNegotiate(p.id,num('#bf'));save();playerModal(p.id,r.msg)},
+ dealX:v=>{dealCancel(+v);save();playerModal(+v,'Die Verhandlung mit dem Verein ist beendet.')},
  live:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
  instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();reportModal()},
  toAufst:()=>{UI.scr='aufst';closeModal()},
