@@ -318,6 +318,9 @@ function phPick(q,clubSet){const seed=hash((q.f||'')+(q.l||'')+q.id);const g=phG
  if(best<0)best=pool[st];q.ph=best;PHC[best]++;if(used)used.add(best)}
 function photoAv(p,size){phAssignAll();if(p.ph==null)phPick(p,null);const t=p.ph;const W=size,H=Math.round(size*PHOTO_AV.h/PHOTO_AV.w);const c=t%PHOTO_AV.c,rr=Math.floor(t/PHOTO_AV.c);
  return `<span class="phav" role="img" aria-label="Spielerfoto" style="width:${W}px;height:${H}px;background-size:${W*PHOTO_AV.c}px ${H*PHOTO_AV.r}px;background-position:-${c*W}px -${rr*H}px"></span>`}
+// Comic-Avatar: fester, praktisch einmaliger Schlüssel je Spieler (Zufallszahl + Hautton-Gruppe nach Herkunft)
+function avAssign(p){G.avn=(G.avn||0)+1;const seed=(hash('av'+p.id)^Math.imul(G.avn,2654435761))>>>0;const grp=avGroup(p,avRand(seed^0x51ed27));p.av=seed+'|'+grp}
+function avFromKey(k,age){const[s,g]=String(k).split('|');return avatarOpts(+s||1,g||null,age)}
 function faceSVG(p,size=58){if((G.avs||'foto')==='foto'&&typeof PHOTO_AV!=='undefined')return photoAv(p,size);if(!p.av)avAssign(p);{const o=avFromKey(p.av,p.a);o.id='p'+p.id+'_'+size;const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}const seed=hash((p.f||'')+(p.l||'')+p.id);const r=avRand(seed^0x9e3779b9);const o=avatarOpts(seed,avGroup(p,r),p.a);o.id='p'+p.id+'_'+size;
  const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}
 function playerModal(id,msg){
@@ -987,8 +990,20 @@ CH.shopPr=(v,el)=>{const k=el.dataset.k;G.shop.pr[k]=clamp(Math.round(+v||1),1,1
 
 Object.assign(ACT,{avs:v=>{G.avs=v;save();renderAll()}});
 Object.assign(ACT,{mcAsk:()=>{toast(mcAsk());save();renderAll()},mcYes:()=>{mcAccept();save();toast('Vertrag verlängert!');renderAll()},mcNo:()=>{G.mc.off=null;G.mc.ask=G.y;save();renderAll()}});
-Object.assign(ACT,{ctOpen:v=>contractModal(+v),ctClose:()=>closeModal2(),ctOk:()=>{closeModal2();closeModal()},
- ctGo:v=>{const p=P(+v);const bo={};for(const[k]of BONI){const el=$('#ct_'+k);if(el)bo[k]=num(el)}contractModal(p.id,tryExtend(p,num('#ct_w'),+$('#ct_y').value,bo,$('#ct_p').value))}});
+function contractModal(id,r){const p=P(id);if(!p)return;const dem=extDemand(p);const proms=Object.entries(PROMS).filter(([k,v])=>v[3](p));
+ const done=r&&r.end;
+ modal2(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p,40)}<h2 style="margin:0">Vertrag: ${esc(pname(p))}</h2></div><button class="btn sm" data-a="ctClose" aria-label="Schließen">✕</button></div>
+ <p class="mu" style="margin:6px 0 10px">${p.a} Jahre · Stärke ${Math.round(p.s)} · Moral ${Math.round(p.mo)} · bisher ${fmtM(p.w)}/Jahr bis ${p.c}${p.prom?' · Versprechen: '+PROMS[p.prom.k][0]:''}</p>
+ ${r&&r.msg?`<div class="card" style="border-color:${r.ok?'var(--ok)':'var(--led)'};margin-bottom:10px">${esc(r.msg)}</div>`:''}
+ ${done?`<div class="row" style="justify-content:flex-end"><button class="btn red" data-a="ctOk">OK</button></div>`:`
+ <div class="row"><label>Jahresgehalt <input type="text" inputmode="numeric" class="money" id="ct_w" value="${fmtN(dem)}" style="width:140px"></label>
+  <label>Verlängern um <select id="ct_y">${[1,2,3,4,5].map(y=>`<option value="${y}" ${y===(p.a>=31?1:p.a<=24?4:2)?'selected':''}>${y} Jahr${y>1?'e':''} (bis ${Math.max(p.c,G.y)+y})</option>`).join('')}</select></label>
+  <label>Versprechen <select id="ct_p"><option value="">keines</option>${proms.map(([k,v])=>`<option value="${k}" ${p.prom&&p.prom.k===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
+ <p class="small mu" style="margin:6px 0 0">Forderung etwa ${fmtM(dem)} pro Jahr. Prämien und Handgeld zählen mit; ein Versprechen senkt die Forderung, muss aber gehalten werden.</p>
+ ${boForm(p,'ct')}
+ <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-a="ctClose">Abbrechen</button><button class="btn red" data-a="ctGo" data-v="${p.id}">Vertrag anbieten</button></div>`}`)}
+Object.assign(ACT,{ctOpen:v=>contractModal(+v),ctClose:()=>closeModal2(),ctOk:()=>{closeModal2();closeModal();renderAll()},
+ ctGo:v=>{const p=P(+v);const bo={};for(const[k]of BONI){const el=$('#ct_'+k);if(el)bo[k]=num(el)}const r=tryExtend(p,num('#ct_w'),+$('#ct_y').value,bo,$('#ct_p').value);save();contractModal(p.id,r)}});
 // ---------- Spielstände: 5 Speicherplätze (Speichern, Laden, Löschen) ----------
 const SLOTS=5;
 const slotKey=n=>'slot'+n,slotMetaKey=n=>'meta'+n,slotLS=n=>'flutlicht_slot'+n+'_v1',slotLSM=n=>'flutlicht_meta'+n+'_v1';
