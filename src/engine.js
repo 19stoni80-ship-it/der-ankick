@@ -369,7 +369,7 @@ function finishStep(userRes){
  // Laufende Einnahmen/Ausgaben
  book('Gehälter',-Math.round(wageBill()/ns));if(G.staff)book('Mitarbeiter',-Math.round(staffBill()/ns));G.fan=clamp(G.fan+stf('fb')*.15+stf('pr')*.08,0,100);G.conf=clamp(G.conf+stf('pr')*.06,0,100);
  book('TV-Gelder',Math.round(L.tv*1e6*.5/ns*(1+flL()*.01)));
- if(G.sp.main)book('Sponsor',Math.round(G.sp.main.fix/ns));const bn=G.sp.ban.reduce((s,b)=>s+(b?b.fix:0),0);if(bn)book('Bandenwerbung',Math.round(bn/ns));
+ spWeek(); if(G.sp.main)book('Sponsor',Math.round(G.sp.main.fix/ns));const bn=G.sp.ban.reduce((s,b)=>s+(b?b.fix:0),0);if(bn)book('Bandenwerbung',Math.round(bn/ns));
  if(G.sp.stad)book('Stadionname',Math.round(G.sp.stad.fix/ns));
  shopWeek(!!rep.att);facilityWeek();youthWeek();
  stdWeek(homeK);
@@ -695,10 +695,27 @@ function sponsorSeason(){
  s.so=s.stad?[]:shuffle(STADNAMES.slice()).slice(0,3).map(mkStad);
  // Premiumpartner Eder & Steiner GmbH: sehr starker Sponsor, bietet immer mit
  const ES='Eder & Steiner GmbH';const prem=UC().ts>=78;// Premiumpartner nur bei sehr guten Vereinen
- const boost=(o,f)=>{if(!prem)return o;const sc=x=>niceRound(x*f);o.fix=sc(o.fix);o.max=sc(o.max);o.win=sc(o.win||0);if(o.eq)for(const k of SP_EU){o.eq[k]=sc(o.eq[k]);o.et[k]=sc(o.et[k])}if(o.me!=null){o.me=sc(o.me);o.po=sc(o.po);o.u20=sc(o.u20)}o.pat+=2;o.top=1;return o};
+ const boost=(o,f)=>spBoost(o,f,prem);
  if(!s.main&&s.offers.length)s.offers.splice(prem?0:ri(0,s.offers.length),0,boost(mkMain(ES),1.8));
  if(!s.stad&&s.stad!==undefined)s.so.splice(prem?0:ri(0,s.so.length),0,boost(mkStad('Eder & Steiner'),1.7));
  if(s.ban.includes(null)&&!s.ban.some(b=>b&&b.n===ES))s.bo.splice(prem?0:ri(0,s.bo.length),0,boost(mkBan(ES),2.2));
+ for(const o of [...s.offers,...s.so,...s.bo])o.exp=G.step+(o.top?ri(6,12):ri(2,9));
+}
+const SP_ES='Eder & Steiner GmbH';
+function spBoost(o,f,prem){if(!prem)return o;const sc=x=>niceRound(x*f);o.fix=sc(o.fix);o.max=sc(o.max);o.win=sc(o.win||0);if(o.eq)for(const k of SP_EU){o.eq[k]=sc(o.eq[k]);o.et[k]=sc(o.et[k])}if(o.me!=null){o.me=sc(o.me);o.po=sc(o.po);o.u20=sc(o.u20)}o.pat+=2;o.top=1;return o}
+// Laufender Sponsorenmarkt: Angebote laufen nach einigen Wochen ab, neue Interessenten melden sich
+function spWeek(){const s=G.sp;if(!s)return;const now=G.step;const prem=UC().ts>=78;const out=[];
+ for(const[k,lst]of[['m','offers'],['s','so'],['b','bo']]){const L=s[lst]||(s[lst]=[]);for(const o of L)if(o.exp==null)o.exp=now+ri(1,6);
+  const keep=L.filter(o=>o.exp>now);if(k==='m')L.filter(o=>o.exp<=now).forEach(o=>out.push(o.n));s[lst]=keep}
+ if(out.length)news((out.length>1?'Die Sponsoren '+out.join(', ')+' haben ihre Angebote':'Der Sponsor '+out[0]+' hat sein Angebot')+' für das Trikot zurückgezogen.','board');
+ if(s.main)s.offers=[];if(s.stad)s.so=[];if(!s.ban.includes(null))s.bo=[];
+ const used=new Set([s.main&&s.main.n,s.stad&&s.stad.n,...s.ban.filter(Boolean).map(b=>b.n),...s.offers.map(o=>o.n),...s.bo.map(o=>o.n)]);
+ const pickName=pool=>shuffle(pool.filter(x=>!used.has(x)))[0];
+ const add=(lst,o,f)=>{if(o.n===SP_ES||o.n==='Eder & Steiner Arena')spBoost(o,f,prem);o.exp=now+(o.top?ri(5,10):ri(3,9));s[lst].push(o);used.add(o.n);return o};
+ const window=G.sched[now]&&(G.sched[now].k==='V'||G.sched[now].k==='W')?1.4:1;
+ if(!s.main){const L=s.offers;let tries=L.length<3?3:L.length<5?1:0;while(tries--&&(L.length<2||R()<(L.length<3?.6:.35)*window)){const n=!L.some(o=>o.n===SP_ES)&&R()<.12?SP_ES:pickName(SPONSORS);if(!n)break;const o=add('offers',mkMain(n),1.8);news('Neues Angebot: '+o.n+' möchte Hauptsponsor werden ('+fmtM(o.fix)+' pro Saison).','board')}}
+ if(!s.stad){const L=s.so;if(L.length<4&&R()<(L.length<1?.5:.15)){const base=!L.some(o=>o.n==='Eder & Steiner Arena')&&R()<.15?'Eder & Steiner':shuffle(STADNAMES.slice())[0];if(!L.some(o=>o.n===base+' Arena')){const o=add('so',mkStad(base),1.7);news('Neues Angebot für den Stadionnamen: „'+o.n+'“ ('+fmtM(o.fix)+' pro Saison).','board')}}}
+ if(s.ban.includes(null)){const L=s.bo;let tries=L.length<3?2:L.length<7?1:0;while(tries--&&R()<(L.length<3?.7:.3)*window){const n=!L.some(o=>o.n===SP_ES)&&R()<.08?SP_ES:pickName(SPONSORS.concat(BANNAMES));if(!n)break;add('bo',mkBan(n),2.2)}}
 }
 const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:G.sp.bo;
 function signSp(kind,i,fix,win,yrs){const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
