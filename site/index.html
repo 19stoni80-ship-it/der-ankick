@@ -4,105 +4,154 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Der Ankick – Der Fußballmanager im Browser</title>
-<meta name="description" content="Der Ankick: Fußballmanager im Browser. 13 Länder, 30 Ligen, 577 Vereine der Saison 2026/27. Aufstellung, Transfers, Stadionausbau, Europapokal und Nationalteams.">
+<meta name="description" content="Der Ankick: Fußballmanager im Browser. 13 Länder, 30 Ligen, 577 Vereine der Saison 2026/27. Aufstellung, Transfers, U23, Nachwuchsturniere, Stadionneubau, TV-Gelder, Europapokal und Nationalteams.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --night:#07090d;      /* Flutlichtnacht */
-  --pitch:#1f7a35;      /* Rasen */
-  --acc:#d62828;        /* Vereinsrot, wie im Spiel */
-  --acc2:#b81f1f;
-  --gold:#f0a500;
-  --paper:#f3f5f8;
-  --ink:#18212c;
-  --mu:#5b6878;
-  --ln:#d5dce5;
-  --disp:"Saira Condensed",Barlow,sans-serif;
-  --sans:Barlow,system-ui,sans-serif;
+  --night:#07090d;--night2:#0d1219;--pitch:#1f7a35;--pitch2:#2a9c47;--acc:#d62828;--acc2:#b81f1f;--gold:#f0a500;
+  --paper:#f3f5f8;--ink:#18212c;--mu:#5b6878;--ln:#d5dce5;
+  --disp:"Saira Condensed",Barlow,sans-serif;--sans:Barlow,system-ui,sans-serif;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}
-.wrap{width:min(1180px,100% - 48px);margin:0 auto}
+.wrap{width:min(1200px,100% - 48px);margin:0 auto}
 h1,h2,h3,h4{font-family:var(--disp);letter-spacing:.01em;line-height:1.05;margin:0}
 
-/* ---------- Kopf ---------- */
-.top{position:absolute;inset:0 0 auto 0;z-index:5;padding:20px 0}
+/* Kopf */
+.top{position:fixed;inset:0 0 auto 0;z-index:50;padding:14px 0;transition:background .25s,padding .25s,box-shadow .25s}
+.top.solid{background:rgba(7,9,13,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:9px 0;box-shadow:0 1px 0 rgba(255,255,255,.08)}
 .top .wrap{display:flex;align-items:center;gap:24px}
-.brand{font:800 26px/1 var(--disp);color:#fff;text-decoration:none;letter-spacing:.02em}
+.brand{font:800 26px/1 var(--disp);color:#fff;text-decoration:none;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
 .brand b{color:var(--acc)}
-.top nav{margin-left:auto;display:flex;gap:26px;align-items:center}
-.top nav a{color:rgba(255,255,255,.82);text-decoration:none;font-weight:600;font-size:15.5px}
+.brand i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 22%,#dfe4ea 23% 60%,#b9c2cc 61%);box-shadow:inset 0 0 0 2px #fff;position:relative;flex:none}
+.brand i::after{content:"";position:absolute;inset:8px;background:var(--night);clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}
+.top nav{margin-left:auto;display:flex;gap:24px;align-items:center}
+.top nav a{color:rgba(255,255,255,.8);text-decoration:none;font-weight:600;font-size:15.5px}
 .top nav a:hover{color:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:12px 22px;font:700 16px/1.2 var(--sans);text-decoration:none;cursor:pointer;border:1.5px solid transparent;background:#fff;color:var(--ink)}
-.btn[disabled]{opacity:.6;cursor:default}
-.btn.red{background:linear-gradient(180deg,#e43b3b,var(--acc2));color:#fff;border-color:#a81b1b;box-shadow:0 6px 18px rgba(214,40,40,.3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:13px 24px;font:700 16px/1.2 var(--sans);text-decoration:none;cursor:pointer;border:1.5px solid transparent;background:#fff;color:var(--ink);transition:transform .15s,filter .15s,background .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn[disabled]{opacity:.6;cursor:default;transform:none}
+.btn.red{background:linear-gradient(180deg,#e43b3b,var(--acc2));color:#fff;border-color:#a81b1b;box-shadow:0 8px 22px rgba(214,40,40,.32)}
 .btn.red:hover{filter:brightness(1.07)}
-.btn.line{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
-.btn.line:hover{border-color:#fff;background:rgba(255,255,255,.07)}
+.btn.line{background:rgba(255,255,255,.04);color:#fff;border-color:rgba(255,255,255,.4)}
+.btn.line:hover{border-color:#fff;background:rgba(255,255,255,.09)}
 .btn.ghost{background:#fff;border-color:var(--ln)}
 .btn.ghost:hover{border-color:#9aa7b6}
 .top .btn{padding:9px 18px;font-size:15px}
+.top nav a.btn{color:#fff}
 
-/* ---------- Bühne ---------- */
-.hero{position:relative;min-height:100vh;min-height:100svh;background:var(--night);color:#fff;overflow:hidden;display:flex;align-items:flex-end}
-.hero::before{content:"";position:absolute;inset:0;background:url(img/foto-stadion.jpg) center 40%/cover;opacity:.55}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,9,13,.96) 0%,rgba(7,9,13,.88) 45%,rgba(7,9,13,.35) 80%,rgba(7,9,13,.2) 100%),linear-gradient(180deg,rgba(7,9,13,.7) 0%,transparent 30%,transparent 62%,var(--night) 100%)}
-.hero .wrap{position:relative;z-index:2;padding:140px 0 70px}
-.kick{display:inline-block;font:700 14px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#fff;background:var(--acc);padding:7px 10px;border-radius:4px;margin-bottom:22px}
-.hero h1{font-size:clamp(68px,12vw,168px);font-weight:800;line-height:.86;margin:0 0 22px;text-transform:uppercase;text-shadow:0 6px 40px rgba(0,0,0,.45)}
+/* Bühne */
+.hero{position:relative;min-height:100vh;min-height:100svh;background:var(--night);color:#fff;overflow:hidden;display:flex;align-items:center}
+.hero::before{content:"";position:absolute;inset:0;background:url(img/foto-stadion.jpg) center 40%/cover;opacity:.5;transform:scale(1.04)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,9,13,.97) 0%,rgba(7,9,13,.9) 38%,rgba(7,9,13,.45) 70%,rgba(7,9,13,.55) 100%),linear-gradient(180deg,rgba(7,9,13,.75) 0%,transparent 26%,transparent 70%,var(--night) 100%)}
+.hero .wrap{position:relative;z-index:2;padding:130px 0 70px;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:40px;align-items:center}
+.kick{display:inline-flex;align-items:center;gap:8px;font:700 13.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#fff;background:var(--acc);padding:8px 11px;border-radius:4px;margin-bottom:22px}
+.kick::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.hero h1{font-size:clamp(66px,10.5vw,150px);font-weight:800;line-height:.84;margin:0 0 24px;text-transform:uppercase;text-shadow:0 6px 40px rgba(0,0,0,.45)}
 .hero h1 b{color:var(--acc);display:block}
-.hero .lead{font-size:clamp(18px,2vw,21px);line-height:1.55;max-width:34em;color:rgba(255,255,255,.9);margin:0 0 32px}
-.hero .cta{display:flex;gap:14px;flex-wrap:wrap}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:64px;border-top:1px solid rgba(255,255,255,.18)}
+.hero .lead{font-size:clamp(18px,1.8vw,20.5px);line-height:1.55;max-width:31em;color:rgba(255,255,255,.88);margin:0 0 32px}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.stack{position:relative;height:520px}
+.stack .s{position:absolute;border-radius:12px;overflow:hidden;box-shadow:0 40px 80px -20px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.14);background:#fff}
+.stack .s img{width:100%}
+.stack .s1{width:88%;right:-4%;top:0;transform:rotate(1.5deg)}
+.stack .s2{width:62%;left:0;top:44%;transform:rotate(-3deg)}
+.stack .s3{width:46%;right:2%;top:58%;transform:rotate(3deg)}
+.stack .tag{position:absolute;z-index:3;background:#fff;color:var(--ink);font:700 14px/1.2 var(--sans);padding:9px 13px;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.4);display:flex;gap:8px;align-items:center}
+.stack .tag em{font-style:normal;font:800 19px/1 var(--disp);color:var(--pitch)}
+.stack .t1{left:6%;top:22%}.stack .t2{right:-2%;top:46%}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:56px;border-top:1px solid rgba(255,255,255,.18);max-width:620px}
 .stats div{padding:18px 18px 0 0}
-.stats b{display:block;font:800 clamp(36px,4.6vw,58px)/1 var(--disp);color:#fff}
-.stats span{color:rgba(255,255,255,.7);font-size:15px;font-weight:500}
+.stats b{display:block;font:800 clamp(34px,4vw,52px)/1 var(--disp);color:#fff}
+.stats span{color:rgba(255,255,255,.66);font-size:14.5px;font-weight:500}
 
-/* ---------- Abschnitte ---------- */
+/* Laufband */
+.ticker{background:var(--acc);color:#fff;overflow:hidden;white-space:nowrap;font:700 17px/1 var(--disp);text-transform:uppercase;letter-spacing:.06em}
+.ticker div{display:inline-block;padding:14px 0;animation:run 50s linear infinite}
+.ticker span{margin:0 26px}.ticker span::after{content:"⚽";margin-left:52px;opacity:.7}
+@keyframes run{to{transform:translateX(-50%)}}
+
+/* Abschnitte */
 section{padding:110px 0}
 .kicker{font:700 13px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--acc);margin:0 0 14px}
-.sec{font-size:clamp(40px,5.2vw,64px);font-weight:800;text-transform:uppercase;margin:0 0 18px}
-.intro{font-size:19px;color:var(--mu);max-width:40em;margin:0 0 54px}
-.feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:center;margin-bottom:110px}
+.sec{font-size:clamp(40px,5.2vw,66px);font-weight:800;text-transform:uppercase;margin:0 0 18px}
+.intro{font-size:19px;color:var(--mu);max-width:42em;margin:0 0 54px}
+.feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:center;margin-bottom:120px}
 .feat:last-child{margin-bottom:0}
 .feat.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
 .feat.flip .txt{order:2}
-.feat h3{font-size:clamp(32px,3.4vw,44px);text-transform:uppercase;margin:0 0 14px}
+.feat .num{font:800 15px/1 var(--disp);color:var(--acc);letter-spacing:.14em;margin-bottom:10px;display:block}
+.feat h3{font-size:clamp(32px,3.4vw,46px);text-transform:uppercase;margin:0 0 14px}
 .feat p{margin:0 0 16px;color:#334050}
 .feat ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.feat li{padding-left:26px;position:relative;color:#334050}
-.feat li::before{content:"";position:absolute;left:0;top:.55em;width:12px;height:12px;border-radius:50%;background:var(--pitch);box-shadow:inset 0 0 0 3px #bfe3c7}
-.shot{border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,24,40,.35),0 0 0 1px rgba(16,24,40,.08);background:#fff}
+.feat li{padding-left:28px;position:relative;color:#334050}
+.feat li::before{content:"";position:absolute;left:0;top:.5em;width:14px;height:14px;border-radius:50%;background:var(--pitch);box-shadow:inset 0 0 0 3.5px #bfe3c7}
+.shot{border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,24,40,.38),0 0 0 1px rgba(16,24,40,.08);background:#fff;position:relative}
 .shot img{width:100%}
+.shot.bar{padding-top:30px;background:#e8ecf1}
+.shot.bar::before{content:"";position:absolute;left:14px;top:11px;width:9px;height:9px;border-radius:50%;background:#ff5f57;box-shadow:15px 0 #febc2e,30px 0 #28c840}
 
-.dark{background:var(--night);color:#fff}
+/* Kachelraster neue Funktionen */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.tile{grid-column:span 2;background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
+.tile:hover{transform:translateY(-3px);box-shadow:0 22px 40px -22px rgba(16,24,40,.35)}
+.tile.w3{grid-column:span 3}
+.tile .ph{aspect-ratio:16/9;overflow:hidden;background:#dfe5ec;border-bottom:1px solid var(--ln)}
+.tile .ph img{width:100%;height:100%;object-fit:cover;object-position:left top}
+.tile .bd{padding:20px 22px 22px}
+.tile b{display:block;font:800 23px/1.1 var(--disp);text-transform:uppercase;margin-bottom:6px}
+.tile p{margin:0;color:var(--mu);font-size:15.5px;line-height:1.5}
+.pill{display:inline-block;font:700 11.5px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--pitch);background:#e3f3e7;border-radius:20px;padding:5px 9px;margin-bottom:10px}
+
+/* dunkel */
+.dark{background:var(--night);color:#fff;position:relative;overflow:hidden}
 .dark .intro{color:rgba(255,255,255,.72)}
+.dark::before{content:"";position:absolute;inset:auto -10% -40% -10%;height:70%;background:radial-gradient(ellipse at center,rgba(31,122,53,.35),transparent 65%);pointer-events:none}
+.dark .wrap{position:relative}
 .comps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.comp{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:24px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01))}
-.comp b{display:block;font:800 26px/1.05 var(--disp);text-transform:uppercase;margin:12px 0 8px}
+.comp{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:24px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.01))}
+.comp b{display:block;font:800 26px/1.05 var(--disp);text-transform:uppercase;margin:14px 0 8px}
 .comp p{margin:0;color:rgba(255,255,255,.72);font-size:15.5px}
-.comp .ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:22px;background:rgba(255,255,255,.08)}
+.comp .ic{width:46px;height:46px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:rgba(255,255,255,.08)}
 .wide{margin-top:56px;border-radius:14px;overflow:hidden;box-shadow:0 30px 70px -20px rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.12)}
 
+/* Saisonablauf */
+.season{display:grid;grid-template-columns:repeat(5,1fr);gap:0;position:relative;margin-top:10px}
+.season::before{content:"";position:absolute;left:0;right:0;top:27px;height:4px;background:linear-gradient(90deg,var(--pitch),var(--gold),var(--acc));border-radius:4px}
+.season div{position:relative;padding:0 18px 0 0}
+.season i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#fff;border:4px solid var(--paper);box-shadow:0 0 0 2px var(--ln);font-style:normal;font-size:24px;position:relative;margin-bottom:16px}
+.season b{display:block;font:800 22px/1.1 var(--disp);text-transform:uppercase}
+.season small{display:block;font-weight:700;color:var(--acc);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:2px 0 6px}
+.season p{margin:0;color:var(--mu);font-size:15.5px}
+
+/* Verein */
 .photos{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px}
 .photos figure{margin:0;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:4/3;background:#ccd}
 .photos figure:first-child{grid-column:span 2;grid-row:span 2;aspect-ratio:auto}
-.photos img{width:100%;height:100%;object-fit:cover}
-.photos figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;color:#fff;font:700 18px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.03em;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.photos img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.photos figure:hover img{transform:scale(1.04)}
+.photos figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;color:#fff;font:700 18px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.03em;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.photos figcaption span{display:block;font:500 13.5px/1.3 var(--sans);text-transform:none;letter-spacing:0;opacity:.85;margin-top:3px}
 
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.card3{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:26px}
-.card3 b{display:block;font:800 24px/1.1 var(--disp);text-transform:uppercase;margin-bottom:8px}
-.card3 p{margin:0;color:var(--mu);font-size:16px}
+/* Handbuch-Teaser */
+.hb{background:linear-gradient(135deg,#0f1620,#16263a);color:#fff;border-radius:22px;padding:56px;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:48px;align-items:center;position:relative;overflow:hidden}
+.hb::after{content:"";position:absolute;right:-80px;top:-80px;width:320px;height:320px;border-radius:50%;border:40px solid rgba(255,255,255,.04)}
+.hb h2{font-size:clamp(38px,4.6vw,58px);text-transform:uppercase;margin:0 0 14px}
+.hb p{color:rgba(255,255,255,.78);margin:0 0 26px;font-size:18px}
+.toc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative;z-index:1}
+.toc a{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);text-decoration:none;font-weight:600;font-size:15.5px;transition:background .15s}
+.toc a:hover{background:rgba(255,255,255,.13)}
+.toc em{font-style:normal;font:800 14px/1 var(--disp);color:var(--gold);min-width:20px}
 
-/* ---------- Anmeldung ---------- */
+/* Anmeldung */
 .login{background:linear-gradient(180deg,#e9eef4,var(--paper))}
 .login .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:72px;align-items:start}
 .steps{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:22px;counter-reset:s}
@@ -110,7 +159,7 @@ section{padding:110px 0}
 .steps li::before{content:counter(s);width:52px;height:52px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center;font:800 26px/1 var(--disp)}
 .steps b{display:block;font:800 22px/1.1 var(--disp);text-transform:uppercase;margin:4px 0 4px}
 .steps span{color:var(--mu)}
-.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:32px;box-shadow:0 24px 50px -24px rgba(16,24,40,.3)}
+.card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:32px;box-shadow:0 30px 60px -28px rgba(16,24,40,.35);border-top:5px solid var(--acc)}
 .card h3{font-size:34px;text-transform:uppercase;margin:0 0 6px}
 .card .sub{color:var(--mu);margin:0 0 22px}
 .field{display:block;font-weight:600;font-size:15px;margin-bottom:16px}
@@ -125,41 +174,58 @@ section{padding:110px 0}
 .card .row{display:flex;gap:10px;flex-wrap:wrap}
 .card .row .btn{flex:1 1 170px;width:auto;white-space:nowrap}
 .small{font-size:14.5px;color:var(--mu);margin:18px 0 0}
+.small a{color:var(--ink);font-weight:600}
 .who,.pwc{display:none}
 .card.in #lform{display:none}.card.in .who{display:block}
 .card.pwmode .who,.card.pwmode #lform{display:none}.card.pwmode .pwc{display:block}
 .who p{margin:0 0 18px;font-size:18px}
 .note{background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;font-size:15px;margin:0 0 18px}
 
-footer{background:var(--night);color:rgba(255,255,255,.65);padding:36px 0;font-size:15px}
+footer{background:var(--night);color:rgba(255,255,255,.62);padding:40px 0;font-size:15px}
 footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
 footer .brand{font-size:22px}
+footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:hover{color:#fff}
 
+/* Einblenden */
+.rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+.rv.on{opacity:1;transform:none}
+
+@media (max-width:1080px){
+  .hero .wrap{grid-template-columns:1fr}.stack{display:none}
+  .bento{grid-template-columns:1fr 1fr}.tile,.tile.w3{grid-column:span 1}
+  .hb{grid-template-columns:1fr;padding:40px}
+  .season{grid-template-columns:1fr;gap:22px}.season::before{left:27px;right:auto;top:0;bottom:0;width:4px;height:auto}
+  .season div{display:grid;grid-template-columns:58px 1fr;gap:0 18px}.season i{grid-row:span 3;margin:0}
+}
 @media (max-width:980px){
   .feat,.feat.flip{grid-template-columns:1fr;gap:30px}.feat.flip .txt{order:0}
-  .comps{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr}
+  .comps{grid-template-columns:1fr 1fr}
   .login .grid{grid-template-columns:1fr;gap:40px}
   .photos{grid-template-columns:1fr 1fr}
+  .top nav a:not(.btn):not(.hbk){display:none}
 }
 @media (max-width:640px){
   .wrap{width:calc(100% - 32px)}
-  .top nav a:not(.btn){display:none}
+  .top nav .hbk{display:none}
   section{padding:76px 0}.feat{margin-bottom:76px}
   .stats{grid-template-columns:1fr 1fr}.comps{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr}.toc{grid-template-columns:1fr}
   .photos{grid-template-columns:1fr}.photos figure:first-child{grid-column:auto;grid-row:auto;aspect-ratio:4/3}
-  .card{padding:24px}
+  .card{padding:24px}.hb{padding:30px 22px}
 }
 </style>
 </head>
 <body>
 
-<header class="top">
+<header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="/">DER <b>ANKICK</b></a>
+    <a class="brand" href="/"><i aria-hidden="true"></i><span>DER <b>ANKICK</b></span></a>
     <nav aria-label="Hauptmenü">
       <a href="#spiel">Das Spiel</a>
+      <a href="#neu">Funktionen</a>
       <a href="#wettbewerbe">Wettbewerbe</a>
       <a href="#verein">Dein Verein</a>
+      <a class="hbk" href="/handbuch.html">Handbuch</a>
       <a class="btn red" href="#anmelden">Anmelden</a>
     </nav>
   </div>
@@ -168,65 +234,99 @@ footer .brand{font-size:22px}
 <main>
 <section class="hero" aria-label="Der Ankick">
   <div class="wrap">
-    <span class="kick">Saison 2026/27</span>
-    <h1>Der <b>Ankick</b></h1>
-    <p class="lead">Der Fußballmanager im Browser. Du übernimmst einen Verein, stellst die Mannschaft auf, verhandelst mit Spielern und Sponsoren, baust das Stadion aus und führst deinen Klub Saison für Saison nach oben – bis in den Europapokal.</p>
-    <div class="cta">
-      <a class="btn red" href="#anmelden">Anmelden und spielen</a>
-      <a class="btn line" href="#spiel">Mehr über das Spiel</a>
+    <div>
+      <span class="kick">Saison 2026/27 läuft</span>
+      <h1>Der <b>Ankick</b></h1>
+      <p class="lead">Der Fußballmanager im Browser. Übernimm einen Verein, stell die Elf auf, verhandle mit Spielern, Beratern und Sponsoren, fördere deine U23 und den Nachwuchs, bau ein neues Stadion – und führe deinen Klub Saison für Saison bis in den Europapokal.</p>
+      <div class="cta">
+        <a class="btn red" href="#anmelden">Anmelden und spielen</a>
+        <a class="btn line" href="/handbuch.html">📖 Zum Handbuch</a>
+      </div>
+      <div class="stats">
+        <div><b data-n="13">13</b><span>Länder</span></div>
+        <div><b data-n="30">30</b><span>Ligen</span></div>
+        <div><b data-n="577">577</b><span>Vereine</span></div>
+        <div><b data-n="15500">15.500</b><span>Spieler</span></div>
+      </div>
     </div>
-    <div class="stats">
-      <div><b>13</b><span>Länder</span></div>
-      <div><b>30</b><span>Ligen</span></div>
-      <div><b>577</b><span>Vereine</span></div>
-      <div><b>15.500</b><span>Spieler</span></div>
+    <div class="stack" aria-hidden="true">
+      <div class="s s1"><img src="img/news.jpg" alt=""></div>
+      <div class="s s2"><img src="img/aufstellung2.jpg" alt=""></div>
+      <div class="s s3"><img src="img/entwicklung.jpg" alt=""></div>
+      <div class="tag t1">⚽ <span>Live-Ticker</span> <em>2:1</em></div>
+      <div class="tag t2">📈 <span>Entwicklung</span> <em>+4</em></div>
     </div>
   </div>
 </section>
 
+<div class="ticker" aria-hidden="true"><div>
+  <span>Kampfmannschaft</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>TV-Rechte</span><span>Stadionneubau</span><span>Mitarbeiter-Markt</span><span>Europapokal</span><span>WM &amp; EM</span>
+  <span>Kampfmannschaft</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>TV-Rechte</span><span>Stadionneubau</span><span>Mitarbeiter-Markt</span><span>Europapokal</span><span>WM &amp; EM</span>
+</div></div>
+
 <section id="spiel">
   <div class="wrap">
     <p class="kicker">Das Spiel</p>
-    <h2 class="sec">Jede Woche zählt</h2>
-    <p class="intro">Im Stil der großen Manager-Klassiker: Du triffst die Entscheidungen, das Spiel rechnet jede Partie, jede Verletzung und jeden Euro durch. Ein Klick auf „Weiter“, und die nächste Woche beginnt.</p>
+    <h2 class="sec">Du hast das Sagen</h2>
+    <p class="intro">Vom Montagstraining bis zum Pokalfinale: Jede Woche triffst du die Entscheidungen, die deinen Verein formen. Das Spiel läuft Tag für Tag im Kalender – du bestimmst das Tempo.</p>
 
-    <div class="feat">
+    <div class="feat rv">
       <div class="txt">
-        <h3>Aufstellung und Taktik</h3>
-        <p>Ziehe deine Spieler per Drag &amp; Drop auf ihre Positionen. Neben jedem Namen steht die Stärke auf genau dieser Position – so siehst du sofort, wer passt.</p>
+        <span class="num">01 · Matchday</span>
+        <h3>Aufstellung &amp; Taktik</h3>
+        <p>Wähle aus zahlreichen Formationen, zieh deine Spieler auf das Feld und stelle Ausrichtung, Einsatz, Pressing und Spielweise ein. Die Partie verfolgst du live im Ticker – mit Einwechslungen und Umstellungen in der Halbzeit.</p>
         <ul>
-          <li>Formation, Ausrichtung, Einsatz und Spielweise</li>
-          <li>Pressing und Abseitsfalle für jede Partie</li>
-          <li>Automatisch aufstellen: stärkste, formstärkste oder jüngste Elf</li>
+          <li>Automatisch die beste Elf aufstellen lassen</li>
+          <li>Form, Fitness, Sperren und Verletzungen auf einen Blick</li>
+          <li>Live-Spiel mit Anzeigetafel, Noten und Statistik</li>
         </ul>
       </div>
-      <div class="shot"><img src="img/aufstellung.jpg" alt="Aufstellungsbildschirm mit Spielfeld, Spielerfotos und Taktikeinstellungen" width="1440" height="900" loading="lazy"></div>
+      <div class="shot bar"><img src="img/aufstellung2.jpg" alt="Aufstellung und Taktik im Spiel" loading="lazy"></div>
     </div>
 
-    <div class="feat flip">
+    <div class="feat flip rv">
       <div class="txt">
-        <h3>Der Saisonkalender</h3>
-        <p>Oben im Spiel siehst du jederzeit die aktuelle Woche: Liga am Samstag, Pokal und Europapokal unter der Woche, Länderspielpausen zu den echten Terminen.</p>
+        <span class="num">02 · Transfers</span>
+        <h3>Verhandeln wie die Profis</h3>
+        <p>Gehalt, Laufzeit, Handgeld, Punkt- und Torprämien, Ausstiegsklauseln: Jede Verhandlung zeigt dir live, wie nah dein Angebot an der Forderung liegt. Auch beim Verkauf handelst du Erfolgsprämien und Weiterverkaufsbeteiligungen aus.</p>
         <ul>
-          <li>Testspiele, Trainingslager und Termine taggenau planen</li>
-          <li>Trainingslager in den Alpen, in Belek, Marbella oder Dubai</li>
-          <li>Autogrammstunde, Fan-Stammtisch, Sponsorenabend und mehr</li>
+          <li>Spieler, Mitarbeiter und dein eigener Managervertrag</li>
+          <li>Einzelne Spieler gezielt scouten lassen</li>
+          <li>Leihgeschäfte mit Statistik der verliehenen Spieler</li>
         </ul>
       </div>
-      <div class="shot"><img src="img/kalender.jpg" alt="Kalender in Monatsansicht mit Liga-, Europapokal- und Länderspielterminen" width="1440" height="900" loading="lazy"></div>
+      <div class="shot bar"><img src="img/vertrag.jpg" alt="Vertragsverhandlung" loading="lazy"></div>
     </div>
 
-    <div class="feat">
+    <div class="feat rv">
       <div class="txt">
-        <h3>Transfers und Verträge</h3>
-        <p>Rund 15.500 Spieler – eine Stärke von 0 bis 100, ein Talent von einem halben bis zu fünf Sternen. Wie gut ein junger Spieler aus dem Ausland wirklich ist, verrät dir erst dein Scout.</p>
+        <span class="num">03 · Saisonplanung</span>
+        <h3>Dein Kalender</h3>
+        <p>Trainingslager, Testspiele, Sponsorenabende und Jugendturniere planst du direkt im Kalender. Jeder Tag zählt: Training, Regeneration und Termine wollen gut verteilt sein.</p>
         <ul>
-          <li>Ablöse, Leihe, Ausstiegsklausel und Gegenangebote</li>
-          <li>Prämien für Tore, Vorlagen, Titel und Länderspiele</li>
-          <li>Versprechen wie Stammplatz oder Kapitänsamt</li>
+          <li>Wochenplan mit Kondition, Technik, Taktik und Torschuss</li>
+          <li>Trainingslager und Testspiele frei buchen</li>
+          <li>Wochenbericht mit allem, was passiert ist</li>
         </ul>
       </div>
-      <div class="shot"><img src="img/liga.jpg" alt="Ligatabelle mit Ergebnissen und Torjägerliste" width="1440" height="900" loading="lazy"></div>
+      <div class="shot bar"><img src="img/kalender.jpg" alt="Kalender im Spiel" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section id="neu" style="background:#e9eef4">
+  <div class="wrap">
+    <p class="kicker">Funktionen</p>
+    <h2 class="sec">Mehr als elf Freunde</h2>
+    <p class="intro">Ein ganzer Verein will geführt werden – von der Jugend über die U23 bis zur Stadionbaustelle.</p>
+    <div class="bento">
+      <div class="tile w3 rv"><div class="ph"><img src="img/u23.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Kader</span><b>U23-Mannschaft</b><p>Eine eigene Reservemannschaft in der U23-Liga: Spielpraxis für Talente und Rückkehrer, Aufgaben an den U23-Trainer übertragbar.</p></div></div>
+      <div class="tile w3 rv"><div class="ph"><img src="img/turnier.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Nachwuchs</span><b>Jugendturniere</b><p>Im Sommer und Winter eigene Turniere veranstalten – mit Sponsor, Finalrunde und Auszeichnungen für Torschützenkönig, besten Spieler und Torhüter.</p></div></div>
+      <div class="tile rv"><div class="ph"><img src="img/entwicklung.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Analyse</span><b>Entwicklungsbericht</b><p>Zur Winterpause und zum Saisonende: Wer hat sich verbessert, wer abgebaut?</p></div></div>
+      <div class="tile rv"><div class="ph"><img src="img/tv.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Finanzen</span><b>TV-Gelder</b><p>Liga-TV-Topf, Pokalprämien und eigene Verhandlungen für Europapokal-Heimspiele.</p></div></div>
+      <div class="tile rv"><div class="ph"><img src="img/mitarbeiter.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Verein</span><b>Mitarbeiter-Markt</b><p>Trainer und Experten abwerben, vereinslose verpflichten und auf Schulungen schicken.</p></div></div>
+      <div class="tile w3 rv"><div class="ph"><img src="img/neubau.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Infrastruktur</span><b>Stadionneubau</b><p>Grundstück wählen, finanzieren mit Kredit, Fan-Anleihe und Namenssponsor – dann Bauphase mit Meilensteinen und große Eröffnung.</p></div></div>
+      <div class="tile w3 rv"><div class="ph"><img src="img/liga.jpg" alt="" loading="lazy"></div><div class="bd"><span class="pill">Statistik</span><b>Ranglisten in jedem Bewerb</b><p>Torschützen, Assistgeber und Scorer – in Liga, Pokal und Europapokal, dazu die ewige Historie deines Vereins.</p></div></div>
     </div>
   </div>
 </section>
@@ -234,34 +334,67 @@ footer .brand{font-size:22px}
 <section class="dark" id="wettbewerbe">
   <div class="wrap">
     <p class="kicker">Wettbewerbe</p>
-    <h2 class="sec">Vom Abstiegskampf bis ins Finale</h2>
-    <p class="intro">Alle Ligen der Saison 2026/27 mit ihren echten Größen – die Namen von Vereinen und Spielern sind abgewandelt. In Österreich gibt es sogar Meister- und Qualifikationsgruppe samt Play-off.</p>
+    <h2 class="sec">Jede Woche zählt</h2>
+    <p class="intro">Liga, Landespokal, Europapokal und Länderspiele laufen parallel – mit echten Terminen der Saison 2026/27.</p>
     <div class="comps">
-      <div class="comp"><span class="ic" aria-hidden="true">⚽</span><b>30 Ligen</b><p>Von der Bundesliga bis zur dritten Liga, mit Auf- und Abstieg in 13 Ländern.</p></div>
-      <div class="comp"><span class="ic" aria-hidden="true">🏆</span><b>Landespokal</b><p>K.-o.-Runden mit Auslosung, Verlängerung und Elfmeterschießen.</p></div>
-      <div class="comp"><span class="ic" aria-hidden="true">⭐</span><b>Europapokal</b><p>Ligaphase im neuen Format, Play-offs, Hin- und Rückspiel bis zum Finale.</p></div>
-      <div class="comp"><span class="ic" aria-hidden="true">🌍</span><b>Nationalteams</b><p>Nations League, EM 2028 und WM 2030 – deine Spieler werden berufen.</p></div>
+      <div class="comp rv"><span class="ic">🏟️</span><b>30 Ligen</b><p>13 Länder mit mehreren Spielklassen, Auf- und Abstieg und Relegation.</p></div>
+      <div class="comp rv"><span class="ic">🏆</span><b>Landespokal</b><p>K.-o.-Runden von den Amateuren bis zum Finale – inklusive TV-Prämien je Runde.</p></div>
+      <div class="comp rv"><span class="ic">⭐</span><b>Europapokal</b><p>Drei Bewerbe mit Ligaphase, Play-offs und Finale – der Lohn für eine starke Saison.</p></div>
+      <div class="comp rv"><span class="ic">🌍</span><b>Nationalteams</b><p>Nations League, WM und EM mit Gruppen und Turnierbaum. Deine Spieler werden abgestellt.</p></div>
     </div>
-    <div class="wide"><img src="img/stadion.jpg" alt="Stadionbildschirm mit Tribünen, Eintrittspreisen und Flutlicht" width="1440" height="900" loading="lazy"></div>
+    <div class="wide rv"><img src="img/stadion.jpg" alt="Stadionansicht im Spiel" loading="lazy"></div>
   </div>
 </section>
 
-<section id="verein">
+<section id="saison">
+  <div class="wrap">
+    <p class="kicker">Ablauf</p>
+    <h2 class="sec">Eine Saison im Ankick</h2>
+    <p class="intro">Von der Vorbereitung bis zur Bilanz: So sieht ein Jahr als Manager aus.</p>
+    <div class="season">
+      <div class="rv"><i>☀️</i><small>Juni – Juli</small><b>Vorbereitung</b><p>Transferfenster, Trainingslager, Testspiele und das Sommer-Jugendturnier.</p></div>
+      <div class="rv"><i>⚽</i><small>August – Dezember</small><b>Hinrunde</b><p>Liga, Pokal und Europapokal laufen an. Die U23 sammelt Spielpraxis.</p></div>
+      <div class="rv"><i>❄️</i><small>Jänner</small><b>Winterpause</b><p>Entwicklungsbericht, Wintertransfers und das Hallen-Jugendturnier.</p></div>
+      <div class="rv"><i>🔥</i><small>Februar – Mai</small><b>Rückrunde</b><p>Titelkampf, K.-o.-Runden und Abstiegsangst bis zum letzten Spieltag.</p></div>
+      <div class="rv"><i>📊</i><small>Saisonende</small><b>Bilanz</b><p>Prämien, TV-Gelder, Vorstandsurteil und neue Saisonziele.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="verein" style="padding-top:20px">
   <div class="wrap">
     <p class="kicker">Dein Verein</p>
-    <h2 class="sec">Bau dir deinen Klub</h2>
-    <p class="intro">Mehr Plätze, besseres Licht, ein größerer Fanshop: Jeder Ausbau kostet Geld und Zeit – und zahlt sich über Jahre aus.</p>
+    <h2 class="sec">Bau dir was auf</h2>
+    <p class="intro">Am Vereinsgelände wächst dein Klub mit: Stadion, Trainingszentrum, Nachwuchsakademie, Fanshop und Geschäftsstelle bringen Einnahmen, Talente und Ansehen.</p>
     <div class="photos">
-      <figure><img src="img/foto-stadion.jpg" alt="Stadion mit roter Fassade im Herbst" width="1100" height="614" loading="lazy"><figcaption>Stadion</figcaption></figure>
-      <figure><img src="img/foto-tc.jpg" alt="Trainingsgelände mit mehreren Plätzen aus der Luft" width="1100" height="614" loading="lazy"><figcaption>Trainingscampus</figcaption></figure>
-      <figure><img src="img/foto-yc.jpg" alt="Jugendcampus mit Trainingsplätzen" width="1100" height="614" loading="lazy"><figcaption>Jugendcampus</figcaption></figure>
-      <figure><img src="img/foto-shop.jpg" alt="Fanshop des Vereins" width="1100" height="614" loading="lazy"><figcaption>Fanshop</figcaption></figure>
-      <figure><img src="img/foto-office.jpg" alt="Geschäftsstelle des Vereins" width="1100" height="614" loading="lazy"><figcaption>Geschäftsstelle</figcaption></figure>
+      <figure class="rv"><img src="img/foto-stadion.jpg" alt="Stadion bei Flutlicht" loading="lazy"><figcaption>Stadion<span>Tribünen ausbauen oder neu bauen</span></figcaption></figure>
+      <figure class="rv"><img src="img/foto-tc.jpg" alt="Trainingszentrum" loading="lazy"><figcaption>Trainingszentrum<span>Bessere Trainingswirkung</span></figcaption></figure>
+      <figure class="rv"><img src="img/foto-yc.jpg" alt="Nachwuchszentrum" loading="lazy"><figcaption>Nachwuchs<span>Mehr und bessere Talente</span></figcaption></figure>
+      <figure class="rv"><img src="img/foto-shop.jpg" alt="Fanshop" loading="lazy"><figcaption>Fanshop<span>Merchandising-Einnahmen</span></figcaption></figure>
+      <figure class="rv"><img src="img/foto-office.jpg" alt="Geschäftsstelle" loading="lazy"><figcaption>Geschäftsstelle<span>Sponsoren und Verwaltung</span></figcaption></figure>
     </div>
-    <div class="cards" style="margin-top:40px">
-      <div class="card3"><b>Sponsoren</b><p>Hauptsponsor, Stadionname und Bandenwerbung – mit Grundbetrag und Prämien selbst verhandelt.</p></div>
-      <div class="card3"><b>Mitarbeiter</b><p>Co-Trainer, Scouts, Ärzte und 17 weitere Stellen. Gute Leute nehmen dir ganze Aufgaben ab.</p></div>
-      <div class="card3"><b>Nachwuchs</b><p>Jedes Jahr ein neuer Jahrgang. U15, U17 und U19 spielen um eigene Meisterschaften.</p></div>
+  </div>
+</section>
+
+<section id="handbuch" style="padding-top:20px">
+  <div class="wrap">
+    <div class="hb rv">
+      <div>
+        <p class="kicker" style="color:var(--gold)">Handbuch</p>
+        <h2>Alles, was ein Manager wissen muss</h2>
+        <p>Vom ersten Spieltag bis zum Stadionneubau: Das Handbuch erklärt jeden Bereich des Spiels Schritt für Schritt – mit Tipps für Einsteiger und Profis.</p>
+        <a class="btn red" href="/handbuch.html">Handbuch öffnen</a>
+      </div>
+      <ul class="toc">
+        <li><a href="/handbuch.html#start"><em>1</em>Erste Schritte</a></li>
+        <li><a href="/handbuch.html#ablauf"><em>2</em>Kalender &amp; Weiter</a></li>
+        <li><a href="/handbuch.html#kader"><em>3</em>Kader &amp; U23</a></li>
+        <li><a href="/handbuch.html#aufstellung"><em>4</em>Aufstellung &amp; Spiel</a></li>
+        <li><a href="/handbuch.html#transfers"><em>6</em>Transfers</a></li>
+        <li><a href="/handbuch.html#nachwuchs"><em>7</em>Nachwuchs</a></li>
+        <li><a href="/handbuch.html#finanzen"><em>9</em>Finanzen &amp; TV</a></li>
+        <li><a href="/handbuch.html#stadion"><em>10</em>Stadion &amp; Neubau</a></li>
+      </ul>
     </div>
   </div>
 </section>
@@ -286,7 +419,7 @@ footer .brand{font-size:22px}
         <label class="field">Passwort<span class="pw"><input id="lp" name="password" type="password" autocomplete="current-password" required><button type="button" class="eye" data-for="lp" aria-label="Passwort anzeigen" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         <p class="err" id="lerr" role="alert"></p>
         <button class="btn red" type="submit" id="lbtn">Anmelden und spielen</button>
-        <p class="small">Noch keinen Zugang? Den vergibt der Spielleiter.</p>
+        <p class="small">Noch keinen Zugang? Den vergibt der Spielleiter. Zum Einlesen: das <a href="/handbuch.html">Handbuch</a>.</p>
       </form>
 
       <div class="who">
@@ -312,7 +445,8 @@ footer .brand{font-size:22px}
 
 <footer>
   <div class="wrap">
-    <span class="brand">DER <b>ANKICK</b></span>
+    <span class="brand"><span>DER <b>ANKICK</b></span></span>
+    <nav aria-label="Fußzeile"><a href="/handbuch.html">Handbuch</a><a href="#anmelden">Anmelden</a></nav>
     <span>Fußballmanager im Browser · Vereins- und Spielernamen sind abgewandelt</span>
   </div>
 </footer>
@@ -362,6 +496,16 @@ footer .brand{font-size:22px}
     $('#pbtn').disabled=false;
   });
   $('#lout').addEventListener('click',async()=>{try{await api('/api/logout',{method:'POST',body:{}})}catch(_){}location.href='/'});
+})();
+</script>
+<script>
+(function(){
+  const top=document.getElementById('top');
+  const f=()=>top.classList.toggle('solid',scrollY>40);f();addEventListener('scroll',f,{passive:true});
+  const els=document.querySelectorAll('.rv');
+  if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion:reduce)').matches){els.forEach(e=>e.classList.add('on'));return}
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});
+  els.forEach(e=>io.observe(e));
 })();
 </script>
 </body>

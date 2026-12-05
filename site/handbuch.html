@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handbuch – Der Ankick</title>
+<meta name="description" content="Das Handbuch zu Der Ankick: Erste Schritte, Kalender, Kader und U23, Aufstellung, Transfers und Verhandlungen, Nachwuchs, Mitarbeiter, Finanzen und TV-Gelder, Stadion und Neubau, Wettbewerbe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#07090d;--pitch:#1f7a35;--acc:#d62828;--acc2:#b81f1f;--gold:#f0a500;--paper:#f6f7f9;--ink:#18212c;--mu:#5b6878;--ln:#dde3ea;
+  --disp:"Saira Condensed",Barlow,sans-serif;--sans:Barlow,system-ui,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--disp);letter-spacing:.01em;line-height:1.05;margin:0}
+.wrap{width:min(1240px,100% - 48px);margin:0 auto}
+
+.top{position:sticky;top:0;z-index:40;background:rgba(7,9,13,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.brand{font:800 24px/1 var(--disp);text-decoration:none;color:#fff;letter-spacing:.02em}
+.brand b{color:var(--acc)}
+.top .lbl{font:700 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);border-left:1px solid rgba(255,255,255,.2);padding-left:18px}
+.top nav{margin-left:auto;display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:9px;padding:9px 16px;font:700 15px/1.2 var(--sans);text-decoration:none;border:1.5px solid transparent;cursor:pointer}
+.btn.red{background:linear-gradient(180deg,#e43b3b,var(--acc2));color:#fff;border-color:#a81b1b}
+.btn.line{color:#fff;border-color:rgba(255,255,255,.35)}
+.btn.line:hover{border-color:#fff}
+.menu{display:none}
+
+.head{background:var(--night);color:#fff;position:relative;overflow:hidden}
+.head::before{content:"";position:absolute;inset:0;background:url(img/foto-office.jpg) center/cover;opacity:.28}
+.head::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--night) 20%,rgba(7,9,13,.6))}
+.head .wrap{position:relative;z-index:1;padding:70px 0 60px}
+.kicker{font:700 13px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--acc);margin:0 0 14px}
+.head h1{font-size:clamp(52px,7vw,96px);text-transform:uppercase;margin:0 0 16px}
+.head p{max-width:40em;color:rgba(255,255,255,.82);font-size:19px;margin:0 0 26px}
+.search{position:relative;max-width:460px}
+.search input{width:100%;font:500 17px/1.2 var(--sans);padding:14px 16px 14px 46px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff}
+.search input::placeholder{color:rgba(255,255,255,.55)}
+.search input:focus{outline:none;border-color:#fff;background:rgba(255,255,255,.14)}
+.search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);opacity:.7}
+.hits{font-size:14.5px;color:rgba(255,255,255,.65);margin-top:10px;min-height:1.4em}
+
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px;padding:48px 0 100px}
+aside{position:sticky;top:88px;align-self:start;max-height:calc(100vh - 110px);overflow:auto}
+aside ol{list-style:none;margin:0;padding:0;counter-reset:c}
+aside li{counter-increment:c}
+aside ol a{display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:9px;text-decoration:none;font-weight:600;font-size:15.5px;color:#3b4756;border-left:3px solid transparent}
+aside ol a::before{content:counter(c,decimal-leading-zero);font:800 13px/1 var(--disp);color:#9aa6b4;min-width:20px}
+aside ol a:hover{background:#eceff3}
+aside ol a.on{background:#fff;color:var(--ink);border-left-color:var(--acc);box-shadow:0 2px 8px rgba(16,24,40,.06)}
+aside ol a.on::before{color:var(--acc)}
+aside .side-cta{margin-top:22px;padding:18px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px}
+aside .side-cta b{display:block;font:800 20px/1.1 var(--disp);text-transform:uppercase;margin-bottom:6px}
+aside .side-cta .btn{margin-top:12px}
+
+article section{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:44px 48px;margin-bottom:28px}
+article section.hide{display:none}
+.chap{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.chap span{width:52px;height:52px;flex:none;border-radius:13px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:24px}
+.chap h2{font-size:clamp(34px,3.6vw,46px);text-transform:uppercase}
+.chap small{display:block;font:700 12.5px/1 var(--sans);letter-spacing:.14em;color:var(--acc);text-transform:uppercase;margin-bottom:4px}
+article h3{font-size:25px;text-transform:uppercase;margin:32px 0 10px}
+article p{margin:0 0 14px;color:#2f3b49}
+article ul,article ol.n{margin:0 0 16px;padding-left:22px;color:#2f3b49}
+article li{margin-bottom:6px}
+article li::marker{color:var(--acc)}
+kbd,.ui{font:600 14.5px/1 var(--sans);background:#eef1f5;border:1px solid #d3dae3;border-bottom-width:2px;border-radius:6px;padding:3px 7px;white-space:nowrap;color:var(--ink)}
+.ui.r{background:var(--acc);border-color:#a81b1b;color:#fff}
+figure{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 18px 40px -24px rgba(16,24,40,.35)}
+figure img{width:100%}
+figcaption{font-size:14.5px;color:var(--mu);padding:10px 14px;background:#f7f9fb;border-top:1px solid var(--ln)}
+.tip,.warn,.info{border-radius:12px;padding:16px 18px 16px 54px;margin:20px 0;position:relative;font-size:16px}
+.tip::before,.warn::before,.info::before{position:absolute;left:18px;top:15px;font-size:21px}
+.tip{background:#eaf6ee;border:1px solid #bfe3c7}.tip::before{content:"💡"}
+.warn{background:#fff6e5;border:1px solid #f0d58a}.warn::before{content:"⚠️"}
+.info{background:#eef3fb;border:1px solid #c9d8f0}.info::before{content:"ℹ️"}
+.tip b,.warn b,.info b{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;margin:16px 0 20px;font-size:15.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{font:700 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--mu);background:#f7f9fb}
+td:first-child{font-weight:600;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.box{border:1px solid var(--ln);border-radius:12px;padding:18px 20px;background:#fbfcfd}
+.box b{display:block;font:800 20px/1.1 var(--disp);text-transform:uppercase;margin-bottom:6px}
+.box p{margin:0;font-size:15.5px;color:var(--mu)}
+.steps{list-style:none;padding:0;margin:18px 0;counter-reset:s;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;margin:0}
+.steps li::before{content:counter(s);width:40px;height:40px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font:800 20px/1 var(--disp)}
+.steps b{display:block}
+mark{background:#ffe58a;border-radius:3px;padding:0 2px}
+.empty{display:none;background:#fff;border:1px dashed var(--ln);border-radius:18px;padding:40px;text-align:center;color:var(--mu)}
+.totop{position:fixed;right:22px;bottom:22px;width:48px;height:48px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;text-decoration:none;font-size:20px;box-shadow:0 10px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+.totop.on{opacity:1;pointer-events:auto}
+footer{background:var(--night);color:rgba(255,255,255,.62);padding:34px 0;font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{text-decoration:none}footer a:hover{color:#fff}
+
+@media (max-width:960px){
+  .layout{grid-template-columns:1fr;gap:0;padding-top:24px}
+  aside{position:fixed;inset:64px 0 auto 0;max-height:calc(100vh - 64px);background:#fff;z-index:30;padding:16px 20px 24px;box-shadow:0 20px 40px rgba(0,0,0,.2);display:none}
+  aside.open{display:block}
+  .menu{display:inline-flex}
+  .top .lbl{display:none}
+  article section{padding:30px 24px}
+  .grid2{grid-template-columns:1fr}
+}
+@media (max-width:560px){.wrap{width:calc(100% - 28px)}.top nav .btn.red{display:none}td:first-child{white-space:normal}}
+@media print{.top,aside,.totop,.search,footer{display:none}.layout{display:block}article section{break-inside:avoid-page;border:0;padding:0}.head{background:none;color:var(--ink)}.head::before,.head::after{display:none}.head p{color:var(--ink)}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">DER <b>ANKICK</b></a>
+    <span class="lbl">Handbuch</span>
+    <nav>
+      <button class="btn line menu" type="button" id="menu" aria-expanded="false" aria-controls="side">☰ Inhalt</button>
+      <a class="btn line" href="/">Startseite</a>
+      <a class="btn red" href="/?anmelden">Spielen</a>
+    </nav>
+  </div>
+</header>
+
+<div class="head">
+  <div class="wrap">
+    <p class="kicker">Handbuch · Saison 2026/27</p>
+    <h1>Manager-Handbuch</h1>
+    <p>Alles, was du für deine Karriere im Ankick brauchst – vom ersten Klick bis zum Europapokalabend. Lies es von vorne bis hinten oder spring direkt zu dem Bereich, der dich gerade beschäftigt.</p>
+    <div class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Im Handbuch suchen, z. B. „Leihe“ oder „TV“" aria-label="Im Handbuch suchen">
+    </div>
+    <div class="hits" id="hits" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="wrap layout">
+<aside id="side" aria-label="Inhalt">
+  <ol>
+    <li><a href="#start">Erste Schritte</a></li>
+    <li><a href="#ablauf">Kalender &amp; Spielablauf</a></li>
+    <li><a href="#kader">Kader &amp; U23</a></li>
+    <li><a href="#aufstellung">Aufstellung &amp; Spiel</a></li>
+    <li><a href="#training">Training</a></li>
+    <li><a href="#transfers">Transfers &amp; Verhandlungen</a></li>
+    <li><a href="#nachwuchs">Nachwuchs &amp; Turniere</a></li>
+    <li><a href="#mitarbeiter">Mitarbeiter</a></li>
+    <li><a href="#finanzen">Finanzen, Sponsoren &amp; TV</a></li>
+    <li><a href="#stadion">Vereinsgelände &amp; Neubau</a></li>
+    <li><a href="#wettbewerbe">Wettbewerbe</a></li>
+    <li><a href="#verein">Vorstand, Fans &amp; Karriere</a></li>
+    <li><a href="#tipps">Tipps &amp; häufige Fragen</a></li>
+  </ol>
+  <div class="side-cta"><b>Bereit?</b>Melde dich an und übernimm deinen Verein.<br><a class="btn red" href="/?anmelden">Jetzt spielen</a></div>
+</aside>
+
+<article id="art">
+<div class="empty" id="empty">Zu deiner Suche wurde nichts gefunden. Versuch es mit einem anderen Begriff.</div>
+
+<section id="start">
+  <div class="chap"><span>🚀</span><div><small>Kapitel 1</small><h2>Erste Schritte</h2></div></div>
+  <p>Der Ankick ist ein Fußballmanager, der komplett im Browser läuft. Du brauchst nur einen Zugang, den du vom Spielleiter bekommst. Deine Spielstände liegen auf dem Server und sind auf jedem Gerät abrufbar.</p>
+  <ol class="steps">
+    <li><div><b>Anmelden</b>Auf der Startseite meldest du dich mit Benutzername und Passwort an. Beim ersten Mal legst du ein eigenes Passwort mit mindestens 8 Zeichen fest.</div></li>
+    <li><div><b>Neue Karriere starten</b>Wähle ein Land, eine Liga und deinen Verein. Kleine Vereine sind eine Herausforderung, große Klubs haben Geld, aber auch hohe Erwartungen.</div></li>
+    <li><div><b>Managervertrag annehmen</b>Der Vorstand legt dir einen Vertrag mit Saisonziel vor. Du kannst ihn annehmen oder über <span class="ui">Verhandeln</span> nachbessern.</div></li>
+    <li><div><b>Los geht's</b>Über den roten Knopf <span class="ui r">Weiter ›</span> rechts oben läuft die Zeit Tag für Tag weiter.</div></li>
+  </ol>
+  <h3>Der Bildschirm</h3>
+  <p>Oben siehst du deinen Verein, das Datum, die aktuelle Saisonphase und deinen Kontostand. Darunter liegt der Kalenderstreifen mit den nächsten Tagen. Links findest du das Menü mit allen Bereichen:</p>
+  <table>
+    <tr><th>Menüpunkt</th><th>Wofür</th></tr>
+    <tr><td>News</td><td>Nächstes Spiel, Lage im Verein, Tabelle, Transferangebote und Posteingang.</td></tr>
+    <tr><td>Kader</td><td>Profis, U23 und Entwicklungsbericht; Verträge, Leihen, Verkäufe.</td></tr>
+    <tr><td>Aufstellung</td><td>Formation, Taktik und Startelf.</td></tr>
+    <tr><td>Training</td><td>Wochenplan und Intensität.</td></tr>
+    <tr><td>Kalender</td><td>Testspiele, Trainingslager, Termine und Jugendturniere buchen.</td></tr>
+    <tr><td>Transfermarkt</td><td>Spieler suchen, scouten, kaufen, leihen; eigene Transferliste.</td></tr>
+    <tr><td>Nachwuchs</td><td>Jugendspieler, Talente, Jugendturniere.</td></tr>
+    <tr><td>Mitarbeiter</td><td>Eigenes Team, Mitarbeiter-Markt, Schulungen.</td></tr>
+    <tr><td>Finanzen</td><td>Laufende Saison, TV-Rechte, Bilanz der Geschäftsjahre, Kredit.</td></tr>
+    <tr><td>Sponsoren</td><td>Hauptsponsor, Bandenwerbung und Prämien.</td></tr>
+    <tr><td>Vereinsgelände</td><td>Stadion (inkl. Neubau), Trainings- und Nachwuchszentrum, Fanshop, Geschäftsstelle.</td></tr>
+    <tr><td>Ligen · Pokale · Nationalteams</td><td>Tabellen, Spielpläne, Ranglisten aller Wettbewerbe.</td></tr>
+    <tr><td>Historie · Optionen</td><td>Vereinsgeschichte, Karriere; Spielstände und Einstellungen.</td></tr>
+  </table>
+  <h3>Speichern</h3>
+  <p>Pro Zugang gibt es <b>5 Speicherplätze</b> und einen automatischen Spielstand. Unter <span class="ui">Optionen</span> → <span class="ui">Spielstände</span> speicherst und lädst du, über das Disketten-Symbol neben dem Kontostand geht es schneller.</p>
+  <div class="tip"><b>Tipp</b>Speichere vor großen Entscheidungen – etwa einem Stadionneubau oder einem Rekordtransfer – in einen eigenen Platz.</div>
+</section>
+
+<section id="ablauf">
+  <div class="chap"><span>📅</span><div><small>Kapitel 2</small><h2>Kalender &amp; Spielablauf</h2></div></div>
+  <p>Das Spiel läuft in Tagesschritten. Jeder Klick auf <span class="ui r">Weiter ›</span> führt dich zum nächsten Ereignis: einem Spieltag, einem Termin oder einer Entscheidung, die du treffen musst. Steht ein Spiel deiner Mannschaft an, wird es live gezeigt.</p>
+  <figure><img src="img/kalender.jpg" alt="Kalender" loading="lazy"><figcaption>Im Kalender planst du Testspiele, Trainingslager und Termine.</figcaption></figure>
+  <h3>Was du im Kalender buchen kannst</h3>
+  <div class="grid2">
+    <div class="box"><b>Testspiel</b><p>Freundschaftsspiele gegen Vereine deiner Wahl – Einnahmen, Spielpraxis und ein Blick auf neue Spieler.</p></div>
+    <div class="box"><b>Trainingslager</b><p>Mehrtägige Camps verbessern Fitness und Zusammenhalt. An diesen Tagen entfällt das normale Training.</p></div>
+    <div class="box"><b>Termine</b><p>Sponsorenabende, Öffentlichkeitsarbeit und Ähnliches – gut für Kasse und Stimmung, kosten aber Trainingszeit.</p></div>
+    <div class="box"><b>Jugendturnier</b><p>Im Sommer und Winter veranstaltest du eigene Turniere (siehe Kapitel 7).</p></div>
+  </div>
+  <h3>Wochenbericht &amp; Entscheidungen</h3>
+  <p>Am Ende jeder Woche fasst der Wochenbericht Ergebnisse, Verletzungen, Transfers und Finanzen zusammen. Manchmal erscheint <b>„Entscheidung gefragt“</b> – zum Beispiel bei Angeboten für deine Spieler oder Anfragen von Mitarbeitern. Diese musst du beantworten, bevor es weitergeht.</p>
+  <h3>Transferfenster</h3>
+  <p>Gekauft und verkauft wird im Sommer und im Winter. Ob das Fenster offen ist, steht in der Kopfzeile. Verlängerungen und Verhandlungen mit vereinslosen Spielern sind ganzjährig möglich.</p>
+</section>
+
+<section id="kader">
+  <div class="chap"><span>👥</span><div><small>Kapitel 3</small><h2>Kader &amp; U23</h2></div></div>
+  <p>Unter <span class="ui">Kader</span> verwaltest du alle Spieler. Die drei Reiter heißen <span class="ui">Profis</span>, <span class="ui">U23</span> und <span class="ui">Entwicklung</span>.</p>
+  <h3>Die Spielerwerte</h3>
+  <table>
+    <tr><th>Wert</th><th>Bedeutung</th></tr>
+    <tr><td>Stärke</td><td>Aktuelles Können von 1 bis 99, bezogen auf die Position.</td></tr>
+    <tr><td>Talent</td><td>Sterne zeigen, wie weit sich ein Spieler noch entwickeln kann. Unbekannte Spieler lassen sich scouten.</td></tr>
+    <tr><td>Form</td><td>Aktuelle Verfassung aus den letzten Spielen.</td></tr>
+    <tr><td>Fitness</td><td>Sinkt durch Spiele und hartes Training, steigt durch Regeneration.</td></tr>
+    <tr><td>Moral</td><td>Zufriedenheit; leidet bei wenig Einsatzzeit oder schlechten Ergebnissen.</td></tr>
+    <tr><td>Marktwert · Gehalt · Vertrag</td><td>Wirtschaftliche Seite des Spielers.</td></tr>
+  </table>
+  <p>Ein Klick auf einen Spielernamen öffnet das <b>Spielerdetailfenster</b> mit allen Werten, Statistiken je Wettbewerb und Aktionen wie Vertrag verlängern, auf die Transferliste setzen, verleihen oder in die U23 schicken.</p>
+  <h3>Die U23</h3>
+  <figure><img src="img/u23.jpg" alt="U23" loading="lazy"><figcaption>Die U23 spielt in einer eigenen U23-Liga.</figcaption></figure>
+  <p>Deine Reservemannschaft spielt in der U23-Liga und gibt Spielern Praxis, die in der Kampfmannschaft nicht zum Zug kommen. Spieler schiebst du mit <span class="ui">→ U23</span> und <span class="ui">↑ 1. Mannschaft</span> hin und her, Jugendspieler ab 17 holst du direkt hoch.</p>
+  <ul>
+    <li><b>Trainingsschwerpunkt:</b> Ausgewogen, Talente fördern (Spieler bis 23 entwickeln sich schneller), Form &amp; Fitness oder wie die 1. Mannschaft.</li>
+    <li><b>Aufgaben übertragen:</b> Hast du einen U23-Trainer eingestellt, kannst du ihm per Häkchen die U23-Aufgaben überlassen.</li>
+    <li>Ein <b>Co-Trainer U23</b> beschleunigt die Entwicklung zusätzlich.</li>
+  </ul>
+  <h3>Entwicklungsbericht</h3>
+  <figure><img src="img/entwicklung.jpg" alt="Entwicklungsbericht" loading="lazy"><figcaption>Der Bericht erscheint zur Winterpause und zum Saisonende.</figcaption></figure>
+  <p>Zur Winterpause und zum Saisonende zeigt ein Fenster, wie sich jeder Spieler von Kampfmannschaft, U23, Nachwuchs und den Leihspielern verändert hat: Stärke vorher und jetzt, Auf- und Absteiger, Marktwert und das Talent der Saison. Jederzeit abrufbar unter <span class="ui">Kader</span> → <span class="ui">Entwicklung</span>.</p>
+  <h3>Leihen</h3>
+  <p>Junge Spieler kannst du verleihen, damit sie anderswo spielen. In der Liste der verliehenen Spieler siehst du Einsätze, Tore, Vorlagen und Durchschnittsnote seit Leihbeginn.</p>
+</section>
+
+<section id="aufstellung">
+  <div class="chap"><span>📋</span><div><small>Kapitel 4</small><h2>Aufstellung &amp; Spiel</h2></div></div>
+  <figure><img src="img/aufstellung2.jpg" alt="Aufstellung" loading="lazy"><figcaption>Spieler per Klick oder Ziehen auf die Positionen setzen.</figcaption></figure>
+  <h3>Formation und Taktik</h3>
+  <p>Wähle eine Formation (etwa 4-4-2, 4-3-3 oder 4-2-3-1) und stelle die Taktik ein:</p>
+  <table>
+    <tr><th>Einstellung</th><th>Wirkung</th></tr>
+    <tr><td>Ausrichtung</td><td>Defensiv bis offensiv – mehr Torchancen oder mehr Sicherheit.</td></tr>
+    <tr><td>Einsatz</td><td>Höherer Einsatz bringt Zweikämpfe, kostet aber Fitness und erhöht das Kartenrisiko.</td></tr>
+    <tr><td>Spielweise</td><td>Kurzpass, Konter oder lange Bälle – passend zu deinem Kader wählen.</td></tr>
+    <tr><td>Pressing</td><td>Früher Ballgewinn gegen mehr Laufarbeit.</td></tr>
+  </table>
+  <div class="tip"><b>Tipp</b>Mit <span class="ui">Automatisch aufstellen</span> wählt das Spiel die beste Elf für die gewählte Formation. Danach kannst du einzelne Positionen anpassen.</div>
+  <p>Spieler auf der falschen Position verlieren an Stärke. Gesperrte und verletzte Spieler sind markiert; die Bank ist auf 9 Plätze begrenzt.</p>
+  <h3>Das Live-Spiel</h3>
+  <p>Spiele deiner Mannschaft laufen als Live-Ticker mit Anzeigetafel. Du kannst wechseln und die Taktik anpassen. Nach dem Abpfiff gibt es Noten für jeden Spieler und eine Statistik.</p>
+</section>
+
+<section id="training">
+  <div class="chap"><span>🏋️</span><div><small>Kapitel 5</small><h2>Training</h2></div></div>
+  <p>Jeder Wochentag hat bis zu zwei Einheiten (Vormittag und Nachmittag). Zur Wahl stehen <b>Kondition</b>, <b>Technik</b>, <b>Taktik</b>, <b>Torschuss</b> und <b>Regeneration</b>.</p>
+  <p>Fertige Wochenpläne: <span class="ui">Ausgewogen</span>, <span class="ui">Leistung</span>, <span class="ui">Erholung</span> und <span class="ui">Talente fördern</span>. An Spieltagen, bei Testspielen und im Trainingslager entfällt das Training; an Tagen mit Terminen gibt es nur eine Einheit.</p>
+  <div class="warn"><b>Achtung</b>Hartes Training in englischen Wochen kostet Fitness und erhöht die Verletzungsgefahr. Plane nach Spieltagen Regeneration ein.</div>
+  <p>Ein guter <b>Co-Trainer</b>, <b>Athletiktrainer</b> und ein ausgebautes <b>Trainingszentrum</b> verstärken die Wirkung des Trainings.</p>
+</section>
+
+<section id="transfers">
+  <div class="chap"><span>🤝</span><div><small>Kapitel 6</small><h2>Transfers &amp; Verhandlungen</h2></div></div>
+  <h3>Spieler finden</h3>
+  <p>Im <span class="ui">Transfermarkt</span> filterst du nach Position, Alter, Stärke und Preis. Die Reiter zeigen den Markt, die Transferliste, vereinslose Spieler und deine Scouting-Aufträge.</p>
+  <ul>
+    <li><b>Scouting:</b> Mit einem Scoutingauftrag durchsucht dein Chefscout eine Region nach Spielern.</li>
+    <li><b>Einzelne Spieler scouten:</b> Ist das Talent eines Spielers unbekannt, kannst du ihn gezielt beobachten lassen. Das kostet etwas Geld und dauert einige Wochen.</li>
+  </ul>
+  <h3>Kaufen in zwei Schritten</h3>
+  <ol class="steps">
+    <li><div><b>Ablöse mit dem Verein</b>Biete eine Summe. Der Verein nimmt an, lehnt ab oder nennt einen Gegenvorschlag. Ein Sportdirektor drückt die Preise.</div></li>
+    <li><div><b>Vertrag mit dem Spieler</b>Danach verhandelst du Gehalt, Laufzeit und Prämien mit dem Spieler.</div></li>
+  </ol>
+  <h3>Das Vertragsfenster</h3>
+  <figure><img src="img/vertrag.jpg" alt="Vertragsfenster" loading="lazy"><figcaption>Links der Grundvertrag und die Prämien, rechts das Gesamtpaket mit Zustimmungsbalken.</figcaption></figure>
+  <p>Alle Felder sind beim Öffnen mit den Forderungen des Spielers vorausgefüllt. Mit <kbd>−</kbd> und <kbd>+</kbd> oder per Eingabe passt du die Werte an. Rechts siehst du sofort, wie dein Paket bei Spieler und Berater ankommt.</p>
+  <table>
+    <tr><th>Baustein</th><th>Erklärung</th></tr>
+    <tr><td>Jahresgehalt · Laufzeit</td><td>Der Kern des Vertrags.</td></tr>
+    <tr><td>Handgeld</td><td>Einmalzahlung bei Unterschrift.</td></tr>
+    <tr><td>Nationalspieler-Prämie</td><td>Einmal fällig, wenn der Spieler erstmals einberufen wird.</td></tr>
+    <tr><td>Startelf-, Punkt-, Tor-, Vorlagenprämie</td><td>Leistungsprämien pro Einsatz oder Ereignis.</td></tr>
+    <tr><td>Ausstiegsklausel</td><td>Fixe Ablöse, zu der der Spieler gehen darf.</td></tr>
+  </table>
+  <p>Das gleiche Fenster gibt es für <b>Mitarbeiter</b> und deinen eigenen <b>Managervertrag</b>.</p>
+  <h3>Spieler verkaufen</h3>
+  <p>Angebote für deine Spieler landen in den News. Ein Klick auf den Namen öffnet den Spieler. Mit <span class="ui">Verhandeln</span> öffnest du das Verkaufsfenster und kannst neben der Ablöse Klauseln vereinbaren:</p>
+  <ul>
+    <li>Prämie nach einer bestimmten Anzahl an Einsätzen</li>
+    <li>Erfolgsprämien, etwa bei einem Titel oder im Europapokal</li>
+    <li>Weiterverkaufsbeteiligung in Prozent</li>
+  </ul>
+  <div class="info"><b>Gut zu wissen</b>Jede zusätzliche Klausel macht den Käufer zögerlicher. Die Erfolgswahrscheinlichkeit wird dir live angezeigt.</div>
+  <h3>Vertragsverlängerung</h3>
+  <p>Läuft ein Vertrag aus, kannst du ihn jederzeit im Spielerfenster verlängern. Unzufriedene Spieler verlangen mehr oder wollen gar nicht verlängern.</p>
+</section>
+
+<section id="nachwuchs">
+  <div class="chap"><span>🌱</span><div><small>Kapitel 7</small><h2>Nachwuchs &amp; Turniere</h2></div></div>
+  <p>Jedes Jahr kommt ein neuer Jahrgang in die Akademie. Wie viele und wie talentierte Spieler es sind, hängt vom <b>Nachwuchszentrum</b>, dem <b>Nachwuchsleiter</b> und dem <b>Ruf</b> deiner Akademie ab.</p>
+  <h3>Wohin mit den Talenten?</h3>
+  <p>In der Aufgabenliste des Nachwuchses legst du per Auswahlmenü fest, ob Jugendspieler direkt in die <b>Kampfmannschaft</b> oder in die <b>U23</b> geholt werden – oder ob das Spiel automatisch entscheidet.</p>
+  <h3>Jugendturniere</h3>
+  <figure><img src="img/turnier.jpg" alt="Jugendturnier" loading="lazy"><figcaption>Gruppenphase, Finalrunde und Auszeichnungen.</figcaption></figure>
+  <div class="grid2">
+    <div class="box"><b>☀️ Sommerturnier</b><p>8 Mannschaften, 2–3 Tage, in der Vorbereitung.</p></div>
+    <div class="box"><b>🏟️ Hallenturnier</b><p>6 Mannschaften, 1–2 Tage, in der Winterpause.</p></div>
+  </div>
+  <p>Du wählst Altersklasse, Größe (regional, national, international), Gäste, Preisgeld, Eintritt und einen Turniersponsor. Am Ende werden der <b>beste Spieler</b>, der <b>beste Torhüter</b> und der <b>Torschützenkönig</b> ausgezeichnet. Gute Auftritte steigern den Ruf deiner Akademie; Talente fremder Vereine kannst du danach ansprechen.</p>
+</section>
+
+<section id="mitarbeiter">
+  <div class="chap"><span>🧑‍💼</span><div><small>Kapitel 8</small><h2>Mitarbeiter</h2></div></div>
+  <p>Ein Verein lebt von seinen Leuten. Jede Stelle hat eine klare Wirkung:</p>
+  <table>
+    <tr><th>Bereich</th><th>Stellen</th></tr>
+    <tr><td>Sportliche Leitung</td><td>Sportdirektor, Co-Trainer, Torwart-, Athletiktrainer, Spielanalyst, Sportpsychologe</td></tr>
+    <tr><td>Medizin</td><td>Mannschaftsarzt, Physiotherapeut, Ernährungsberater</td></tr>
+    <tr><td>Scouting &amp; Nachwuchs</td><td>Chefscout, Scout, Nachwuchsleiter, Jugendcheftrainer</td></tr>
+    <tr><td>U23</td><td>U23-Trainer, Co-Trainer U23</td></tr>
+    <tr><td>Organisation</td><td>Teammanager, Zeugwart, Greenkeeper</td></tr>
+    <tr><td>Verwaltung</td><td>Pressesprecher, Marketingleiter, Fanbeauftragter, Ticketing-Leiter</td></tr>
+  </table>
+  <h3>Mitarbeiter-Markt</h3>
+  <figure><img src="img/mitarbeiter.jpg" alt="Mitarbeiter-Markt" loading="lazy"><figcaption>Filter nach Stelle, Land und Qualität.</figcaption></figure>
+  <p>Im Mitarbeiter-Markt findest du vereinslose Fachleute und Angestellte anderer Vereine. Bei Letzteren verhandelst du zuerst eine Entschädigung mit dem Verein. Bewerber kannst du ablehnen, und andere Klubs versuchen auch deine Leute abzuwerben – dann entscheidest du, ob du sie ziehen lässt, mehr zahlst oder ein Gegenangebot machst.</p>
+  <h3>Schulungen</h3>
+  <div class="grid2">
+    <div class="box"><b>Grundkurs</b><p>Wochenendseminar, eine Woche, kleiner Sprung.</p></div>
+    <div class="box"><b>Aufbaulehrgang</b><p>Verbandslehrgang mit Prüfung, zwei Wochen.</p></div>
+    <div class="box"><b>Lizenz- &amp; Expertenkurs</b><p>Internationaler Lehrgang, vier Wochen, größter Sprung.</p></div>
+    <div class="box"><b>Während des Kurses</b><p>Der Mitarbeiter arbeitet nur mit halber Wirkung.</p></div>
+  </div>
+</section>
+
+<section id="finanzen">
+  <div class="chap"><span>💶</span><div><small>Kapitel 9</small><h2>Finanzen, Sponsoren &amp; TV</h2></div></div>
+  <p>Unter <span class="ui">Finanzen</span> siehst du Einnahmen und Ausgaben der laufenden Saison, die TV-Rechte und die Bilanz früherer Geschäftsjahre. Bei Bedarf nimmst du einen Kredit auf.</p>
+  <h3>Einnahmen</h3>
+  <ul>
+    <li><b>Zuschauer:</b> Eintrittspreise legst du im Stadion fest. Zu teuer = leere Ränge.</li>
+    <li><b>Sponsoren:</b> Hauptsponsor (Trikot) und Bandenwerbung handelst du unter <span class="ui">Sponsoren</span> aus – mit Prämien für Titel und Europapokal.</li>
+    <li><b>Fanshop</b>, Transfers, Prämien und Testspiele.</li>
+  </ul>
+  <h3>TV-Gelder</h3>
+  <figure><img src="img/tv.jpg" alt="TV-Rechte" loading="lazy"><figcaption>Finanzen → TV-Rechte.</figcaption></figure>
+  <table>
+    <tr><th>Topf</th><th>So wird verteilt</th></tr>
+    <tr><td>Liga</td><td>Sockelbetrag für alle, Zuschlag für Live-Spiele, Platzierungsprämie zum Saisonende und eine Fünfjahreswertung.</td></tr>
+    <tr><td>Landespokal</td><td>Prämie je erreichter Runde, Extra für Live-Übertragungen.</td></tr>
+    <tr><td>Europapokal</td><td>In der Ligaphase gleich für alle Teilnehmer. Ab der K.-o.-Phase verhandelst du die Rechte an jedem Heimspiel selbst – einzeln oder als Paket.</td></tr>
+  </table>
+  <div class="info"><b>Absteiger</b>Wer absteigt, bekommt eine Fallschirmzahlung, um den Kader umzubauen.</div>
+</section>
+
+<section id="stadion">
+  <div class="chap"><span>🏟️</span><div><small>Kapitel 10</small><h2>Vereinsgelände &amp; Neubau</h2></div></div>
+  <p>Am Vereinsgelände baust du die Infrastruktur aus. Jeder Ausbau kostet Geld und Bauzeit, wirkt aber dauerhaft.</p>
+  <div class="grid2">
+    <div class="box"><b>Stadion</b><p>Tribünen, Steh- und Sitzplätze, Logen. Mehr Zuschauer, mehr Einnahmen, stärkerer Heimvorteil.</p></div>
+    <div class="box"><b>Trainingszentrum</b><p>Bessere Trainingswirkung für die Profis.</p></div>
+    <div class="box"><b>Nachwuchszentrum</b><p>Mehr und bessere Talente in jedem Jahrgang.</p></div>
+    <div class="box"><b>Fanshop · Geschäftsstelle</b><p>Merchandising-Umsatz und Verwaltung.</p></div>
+  </div>
+  <h3>Der Stadionneubau</h3>
+  <figure><img src="img/neubau.jpg" alt="Stadionneubau" loading="lazy"><figcaption>Vereinsgelände → Stadion → Neubau.</figcaption></figure>
+  <ol class="steps">
+    <li><div><b>Standort wählen</b>Am alten Standort (günstig, aber Ausweichstadion während der Bauzeit), am Stadtrand (altes Stadion bleibt bis zur Eröffnung) oder in der Innenstadt (am teuersten, dauerhaft mehr Zuschauer und VIP-Umsatz).</div></li>
+    <li><div><b>Größe festlegen</b>Plätze, Stehplatzanteil und Logen/VIP bestimmen Kosten und spätere Einnahmen.</div></li>
+    <li><div><b>Finanzieren</b>Eigenkapital, Baukredit, Fan-Anleihe, Namenssponsor und ein möglicher Zuschuss der Stadt. Der Vorstand muss zustimmen.</div></li>
+    <li><div><b>Bauen</b>Das Geld liegt auf einem eigenen Baukonto. Während der Bauphase gibt es Meilensteine und Ereignisse, auf die du reagierst.</div></li>
+    <li><div><b>Eröffnen</b>Mit einem Eröffnungsspiel zieht dein Verein in die neue Heimat.</div></li>
+  </ol>
+  <div class="warn"><b>Achtung</b>Ein Neubau bindet viel Geld über Jahre. Rechne Kreditraten und Zinsen in deine Planung ein.</div>
+</section>
+
+<section id="wettbewerbe">
+  <div class="chap"><span>🏆</span><div><small>Kapitel 11</small><h2>Wettbewerbe</h2></div></div>
+  <table>
+    <tr><th>Bewerb</th><th>Ablauf</th></tr>
+    <tr><td>Liga</td><td>30 Ligen in 13 Ländern mit Auf- und Abstieg, teils mit Play-offs.</td></tr>
+    <tr><td>Landespokal</td><td>K.-o.-Runden bis zum Finale.</td></tr>
+    <tr><td>Europapokal</td><td>Drei Bewerbe mit Ligaphase, Play-offs, K.-o.-Runden und Finale. Die Startplätze ergeben sich aus der Ligaplatzierung.</td></tr>
+    <tr><td>U23-Liga</td><td>Eigene Ligen für die Reserveteams (U23 Liga 1, 2 …).</td></tr>
+    <tr><td>Nationalteams</td><td>Nations League, WM und EM. Deine Spieler werden abgestellt und fehlen dann.</td></tr>
+  </table>
+  <p>Unter <span class="ui">Ligen</span> und <span class="ui">Pokale</span> findest du für jeden Bewerb Tabellen sowie Ranglisten für <b>Tore</b>, <b>Assists</b> und <b>Scorer</b>. Bei WM und EM kannst du jede Gruppe auswählen; nach der Gruppenphase erscheint der Turnierbaum.</p>
+</section>
+
+<section id="verein">
+  <div class="chap"><span>📣</span><div><small>Kapitel 12</small><h2>Vorstand, Fans &amp; Karriere</h2></div></div>
+  <figure><img src="img/news.jpg" alt="News" loading="lazy"><figcaption>„Lage im Verein“ in den News zeigt Vorstand, Fans und Ruf.</figcaption></figure>
+  <p>In den News siehst du die <b>Lage im Verein</b>: das Vertrauen von Vorstand und Fans und den Ruf des Klubs. Das Saisonziel des Vorstands ist der Maßstab. Verfehlst du es deutlich und das Vertrauen sinkt zu stark, kann der Vorstand dich entlassen.</p>
+  <ul>
+    <li>Siege, Titel und ein erfülltes Saisonziel stärken das Vertrauen.</li>
+    <li>Pressesprecher und Fanbeauftragter verbessern die Stimmung.</li>
+    <li>Am Saisonende gibt es die Bilanz, Prämien und neue Ziele.</li>
+  </ul>
+  <p>Gute Arbeit bleibt nicht unbemerkt: Andere Vereine können dir Angebote machen. In der <span class="ui">Historie</span> siehst du deine Karriere und die Geschichte deines Vereins.</p>
+</section>
+
+<section id="tipps">
+  <div class="chap"><span>💡</span><div><small>Kapitel 13</small><h2>Tipps &amp; häufige Fragen</h2></div></div>
+  <h3>Zehn Tipps für die erste Saison</h3>
+  <ol class="n">
+    <li>Prüfe vor dem ersten Spiel die Aufstellung – ideal mit <span class="ui">Automatisch aufstellen</span>.</li>
+    <li>Stell früh einen Co-Trainer, Physiotherapeuten und Chefscout ein.</li>
+    <li>Plane nach jedem Spieltag mindestens eine Regenerationseinheit.</li>
+    <li>Kaufe keine Spieler mit unbekanntem Talent für viel Geld – lass sie vorher scouten.</li>
+    <li>Verlängere Leistungsträger rechtzeitig, bevor sie ablösefrei gehen.</li>
+    <li>Gib Talenten in der U23 Spielpraxis, statt sie auf der Bank verkümmern zu lassen.</li>
+    <li>Nutze Leistungsprämien statt hoher Fixgehälter.</li>
+    <li>Bau zuerst Trainings- und Nachwuchszentrum aus, dann das Stadion.</li>
+    <li>Behalte das Saisonziel des Vorstands im Auge.</li>
+    <li>Speichere regelmäßig in einen eigenen Spielstand.</li>
+  </ol>
+  <h3>Häufige Fragen</h3>
+  <p><b>Warum kann ich einen Spieler nicht kaufen?</b><br>Das Transferfenster ist geschlossen, das Geld reicht nicht oder der Verein will nicht verkaufen. Vereinslose Spieler gehen immer.</p>
+  <p><b>Mein Spieler will nicht verlängern.</b><br>Mehr Einsatzzeit, bessere Ergebnisse oder ein attraktiveres Paket mit Prämien helfen.</p>
+  <p><b>Das Spiel meldet eine neue Version.</b><br>Dann wurde ein Update eingespielt. Lade die Seite neu – dein Spielstand bleibt auf dem Server erhalten.</p>
+  <p><b>Ich habe mein Passwort vergessen.</b><br>Wende dich an den Spielleiter, er setzt es zurück. Beim nächsten Anmelden vergibst du ein neues.</p>
+</section>
+</article>
+</div>
+
+<a class="totop" id="totop" href="#" aria-label="Nach oben">↑</a>
+
+<footer>
+  <div class="wrap">
+    <span>DER <b style="color:var(--acc)">ANKICK</b> · Manager-Handbuch</span>
+    <span><a href="/">Startseite</a> · <a href="/?anmelden">Anmelden</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const links=[...document.querySelectorAll('aside a[href^="#"]')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+  const side=document.getElementById('side'),menu=document.getElementById('menu');
+  menu.addEventListener('click',()=>{const o=side.classList.toggle('open');menu.setAttribute('aria-expanded',o)});
+  links.forEach(a=>a.addEventListener('click',()=>{side.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
+  const tt=document.getElementById('totop');
+  function spy(){
+    let cur=secs[0];for(const s of secs){if(!s.classList.contains('hide')&&s.getBoundingClientRect().top<140)cur=s}
+    links.forEach((a,i)=>a.classList.toggle('on',secs[i]===cur));
+    tt.classList.toggle('on',scrollY>700);
+  }
+  addEventListener('scroll',spy,{passive:true});spy();
+  // Suche
+  const q=document.getElementById('q'),hits=document.getElementById('hits'),empty=document.getElementById('empty');
+  const orig=new Map(secs.map(s=>[s,s.innerHTML]));
+  const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  function mark(node,re){
+    for(const n of [...node.childNodes]){
+      if(n.nodeType===3){const t=n.nodeValue;if(!re.test(t))continue;re.lastIndex=0;
+        const f=document.createDocumentFragment();let last=0;t.replace(re,(m,i)=>{f.append(t.slice(last,i));const k=document.createElement('mark');k.textContent=m;f.append(k);last=i+m.length;return m});f.append(t.slice(last));n.replaceWith(f)}
+      else if(n.nodeType===1&&!/^(SCRIPT|STYLE|MARK)$/.test(n.tagName))mark(n,re);
+    }
+  }
+  let tm;q.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(run,160)});
+  function run(){
+    const v=q.value.trim();let n=0;
+    secs.forEach(s=>{s.innerHTML=orig.get(s);
+      if(!v){s.classList.remove('hide');return}
+      const ok=s.textContent.toLowerCase().includes(v.toLowerCase());s.classList.toggle('hide',!ok);
+      if(ok){n++;mark(s,new RegExp(esc(v),'gi'))}
+      links[secs.indexOf(s)].parentElement.style.opacity=ok?'':'.35';
+    });
+    if(!v)links.forEach(a=>a.parentElement.style.opacity='');
+    hits.textContent=v?(n?`${n} Kapitel enthalten „${v}“`:''):'';
+    empty.style.display=v&&!n?'block':'none';
+    if(v&&n){const f=document.querySelector('article mark');if(f)f.scrollIntoView({block:'center'})}
+    spy();
+  }
+})();
+</script>
+</body>
+</html>

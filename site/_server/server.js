@@ -227,6 +227,7 @@ function serveStatic(req, res, url) {
   if (rel === '/' || rel === '') rel = '/index.html';
   if (rel === '/spiel') rel = '/spiel.html';
   if (rel === '/verwaltung') rel = '/verwaltung.html';
+  if (rel === '/handbuch') rel = '/handbuch.html';
   const need = PROTECTED[rel];
   if (need) {
     const u = currentUser(req);
