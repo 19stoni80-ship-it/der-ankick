@@ -326,7 +326,7 @@ function startSeason(){
  G.C.forEach(cl=>{cl.ts=teamStr(cl);if(cl.id!==G.uc)cl.money=Math.max(cl.money,niceRound(2e5+Math.pow(1.18,cl.ts-50)*2e5))});
  aiListPlayers();seasonGoal();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
- execPending();
+ execPending();devSnap();
 }
 function news(t,k){G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
 function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v}
@@ -408,7 +408,7 @@ function finishStep(userRes){
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6)G.fired=true;
- G.step++;CUR_COMP=null;if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
+ if(!G.devS)devSnap();G.step++;CUR_COMP=null;{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
  if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
  return rep;
@@ -561,7 +561,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeason(){
- G.ended=1;const out={tables:{},moves:[],champ:{}};const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
+ G.ended=1;const out={tables:{},moves:[],champ:{}};try{out.dev=devMake('S')}catch(e){}const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
  const n=L.ids.length;book('Prämien',niceRound(Math.max(L.tv*1e6*.3,L.t===1?3.5e6:L.t===2?1e6:3e5)*(n-pos)/(n-1)));
  // Bewertung
  const ok=pos<=G.goal.pos;out.goal=G.goal;out.ok=ok;G.conf=clamp(G.conf+(ok?18:-22)+(pos===1?10:0),0,100);G.mrep=clamp(G.mrep+(ok?5:-4)+(pos===1?8:0),0,100);
@@ -1992,3 +1992,21 @@ function nbSeason(){if(G.nbl&&G.y>=G.nbl.y0+G.nbl.yrs){news('Der Stadionkredit i
  if(G.stLock&&G.y>=G.stLock.until){news('Die Namensrechte von '+G.stLock.sp+' sind ausgelaufen – der Stadionname kann neu vergeben werden.','board');G.stLock=null}}
 function nbFinWeek(){const ns=G.sched.length;if(G.nbl&&G.y>=G.nbl.y0)book('Stadionkredit (Zins und Tilgung)',-Math.round(G.nbl.ann/ns));if(G.nba)book('Fan-Anleihe (Zinsen)',-Math.round(G.nba.amt*G.nba.r/100/ns))}
 const nbAwayCap=()=>G.nb&&G.nb.away?Math.min(15000,Math.round((G.nb.cap0||12000)*.6/500)*500):0;
+
+// ---------- Entwicklungsbericht (Winterpause und Saisonende) ----------
+function devSnap(){const o={y:G.y,p:{},yo:{}};const ids=UC().sq.concat(resSq());for(const id of ids){const p=P(id);if(p)o.p[id]=[Math.round(p.s*10)/10,Math.round(pval(p)),p.a]}for(const id in G.Y){const p=G.Y[id];o.yo[id]=[Math.round(p.s*10)/10,0,p.a]}G.devS=o}
+function devRow(p,base,grp){const b=base?base[0]:null;const d=b==null?null:Math.round((p.s-b)*10)/10;const v1=grp==='yth'?0:Math.round(pval(p));const apps=grp==='yth'?(p.yst&&p.yst[2]===G.y?p.yst[0]:0):grp==='u23'?(p.rst?p.rst[0]:0):(p.st?p.st[0]:0);
+ let why='';if(d!=null&&d<0){why=p.a>=31?'Alter':p.inj>2?'Verletzung':apps<3?'wenig Spielpraxis':'Formtief'}
+ return{id:p.id,n:pname(p),p:p.p,a:p.a,s0:b,s1:Math.round(p.s*10)/10,d,t:stars(p),apps,v0:base?base[1]:null,v1,why,grp}}
+function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC().sq.map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'kmp')),u23:resSq().map(P).filter(Boolean).map(p=>devRow(p,S.p[p.id]||S.yo[p.id],'u23')),yth:Object.values(G.Y).map(p=>devRow(p,S.yo[p.id],'yth'))};
+ const st={};for(const g in rows){const r=rows[g].filter(x=>x.s0!=null);st[g]={n:rows[g].length,avg0:r.length?r.reduce((s,x)=>s+x.s0,0)/r.length:0,avg1:r.length?r.reduce((s,x)=>s+x.s1,0)/r.length:0,up:r.filter(x=>x.d>0).length,down:r.filter(x=>x.d<0).length,v0:r.reduce((s,x)=>s+(x.v0||0),0),v1:r.reduce((s,x)=>s+(x.v1||0),0)}}
+ const all=[...rows.kmp,...rows.u23,...rows.yth].filter(x=>x.d!=null);const best=g=>rows[g].filter(x=>x.d!=null).sort((a,b)=>b.d-a.d)[0]||null;
+ const hl={up:{kmp:best('kmp'),u23:best('u23'),yth:best('yth')},down:all.slice().sort((a,b)=>a.d-b.d)[0]||null,
+  tal:rows.yth.filter(x=>x.d!=null&&x.t>=2).sort((a,b)=>(b.d+b.t*3)-(a.d+a.t*3))[0]||rows.yth.filter(x=>x.d!=null).sort((a,b)=>b.d-a.d)[0]||null,
+  stag:[...rows.kmp,...rows.u23].filter(x=>x.d!=null&&x.a<=23&&x.d<=.3).sort((a,b)=>a.d-b.d).slice(0,4)};
+ const tips=[];const ys=st.yth;if(ys.n&&ys.avg1-ys.avg0>=4)tips.push('Die Jugend hat sich stark entwickelt'+(facL('yc','int')>=2?' – das Internat zahlt sich aus.':'.'));
+ const old=rows.kmp.filter(x=>x.a>=31&&x.d!=null&&x.d<0);if(old.length>=2)tips.push(old.length+' Spieler über 31 bauen ab ('+old.slice(0,3).map(x=>x.n.split(' ').slice(-1)[0]).join(', ')+'). Im Sommer sollten wir uns nach Ersatz umsehen.');
+ if(rows.u23.length){const a=rows.u23.filter(x=>x.d!=null&&x.apps>=8&&x.a<=23),b=rows.kmp.filter(x=>x.d!=null&&x.apps<5&&x.a<=23);const ma=a.length?a.reduce((s,x)=>s+x.d,0)/a.length:0,mb=b.length?b.reduce((s,x)=>s+x.d,0)/b.length:0;if(a.length&&b.length&&ma>mb+.8)tips.push('U23-Spieler mit vielen Einsätzen haben deutlich mehr zugelegt (+'+ma.toFixed(1)+') als junge Reservisten der Kampfmannschaft (+'+mb.toFixed(1)+').')}
+ if(hl.stag.length)tips.push(hl.stag.length+' junge'+(hl.stag.length>1?' Spieler stagnieren':'r Spieler stagniert')+' – mehr Spielpraxis würde helfen.');
+ const k=st.kmp;if(k.avg1-k.avg0>=1.5)tips.push('Die Kampfmannschaft ist spürbar stärker geworden (+'+(k.avg1-k.avg0).toFixed(1)+' im Schnitt). Das Training greift.');else if(k.avg1-k.avg0<-.5)tips.push('Die Kampfmannschaft hat im Schnitt nachgelassen. Trainingsplan und Altersstruktur prüfen.');
+ const R={y:G.y,kind,rows,st,hl,tips:tips.slice(0,3)};G.devH=G.devH||[];G.devH=G.devH.filter(x=>!(x.y===R.y&&x.kind===R.kind));G.devH.unshift(R);if(G.devH.length>10)G.devH.length=10;return R}
