@@ -340,7 +340,7 @@ function attendance(cl,opp){
 function matchAtt(f){if(!f)return null;const st=G.sched[Math.min(G.step,G.sched.length-1)]||{};const fr=!!f.fr;
  const H=C(f.h),A=C(f.a);if(!H||!A)return null;
  if(f.neutral){const n=Math.round(clamp(Math.max(H.cap||0,A.cap||0)*1.3,15000,75000)/100)*100;return{n,cap:n,where:'neutral'}}
- if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1);return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
+ if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1,fr?'L':st.k==='P'||st.k==='E'?st.k:'L');return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
  if(!H.cap||H.nat)return null;const n=Math.round(attendance(H,G.uc)*(fr?.45:st.k==='E'?1.15:1));return{n:Math.min(n,H.cap),cap:H.cap,where:'away'}}
 const attTxt=a=>a?fmtN(a.n)+' Zuschauer'+(a.where!=='neutral'?' · '+Math.round(a.n/a.cap*100)+' % Auslastung'+(a.n>=a.cap?' – ausverkauft!':''):''):'';
 function expPts(us,them,home){const d=C(us).ts-C(them).ts+(home?2:-2);const pw=clamp(.37+d*.025,.05,.85);return 3*pw+.26}
@@ -365,7 +365,7 @@ function finishStep(userRes){
  if(userRes){
   const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
   const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
-  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1);rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1,st.k==='P'||st.k==='E'?st.k:'L');rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
   else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
   payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
@@ -1088,13 +1088,16 @@ function std(){if(!G.std||G.std.cl!==G.uc)stdInit();return G.std}
 function stdSync(){const s=G.std,cl=UC();let cap=0,rv=0;for(const[k]of STD_CAT){cap+=s.c[k];rv+=s.c[k]*s.pr[k]}cl.cap=cap;cl.price=cap?Math.max(1,Math.round(rv/cap)):10}
 const stdCold=()=>{const f=G.step/Math.max(1,G.sched.length);return f>.3&&f<.72};
 // Zuschauer je Block. mult: Pokal/Europa-Zuschlag
-function stdGate(opp,mult){
- const s=std(),cl=UC(),L=UL();const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
+// Eintrittspreise je Wettbewerb: L = Meisterschaft, P = Pokal, E = Europapokal
+const STD_COMP={L:['Meisterschaft',1],P:['Pokal',1.1],E:['Europapokal',1.35]};
+function stdPr(c){const s=std();if(!c||c==='L'||!STD_COMP[c])return s.pr;if(!s.prc)s.prc={};if(!s.prc[c]){s.prc[c]={};for(const[k]of STD_CAT)s.prc[c][k]=Math.max(1,Math.round(s.pr[k]*STD_COMP[c][1]))}return s.prc[c]}
+function stdGate(opp,mult,comp){
+ const s=std(),cl=UC(),L=UL();const PR=stdPr(comp),cf=STD_COMP[comp]?STD_COMP[comp][1]:1;const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
  const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1);const cold=stdCold();
  const out={by:{},tot:0,rev:0};
  for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
-  const ref=L.pr*m;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?.5+cl.ts/120:1;
-  const a=Math.round(clamp(D*(cp/cl.cap)*Math.pow(ref/s.pr[k],el)*w*pres,0,cp));out.by[k]=a;out.tot+=a;out.rev+=a*s.pr[k]}
+  const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?.5+cl.ts/120:1;
+  const a=Math.round(clamp(D*(cp/cl.cap)*Math.pow(ref/PR[k],el)*w*pres,0,cp));out.by[k]=a;out.tot+=a;out.rev+=a*PR[k]}
  return out}
 function stdSeatCost(k){const c=STD_CAT.find(x=>x[0]===k)[3];return Math.round(c*(1+UC().cap/150000))}
 function stdRoofCost(k){return Math.round((k==='steh_o'?450:550)*(1+UC().cap/150000))}
