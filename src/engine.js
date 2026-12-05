@@ -1498,11 +1498,12 @@ const PROMS={stamm:['Stammplatz-Garantie','Er soll in mindestens der Hälfte der
  kap:['Kapitänsamt','Er wird Kapitän der Mannschaft. Ein bisheriger Kapitän ist darüber nicht glücklich.',.94,p=>p.a>=25]};
 // ---- Vertragsverlängerung mit eigenen Spielern ----
 function extDemand(p){let d=playerDemand(p,G.uc);if(p.mo<40)d*=1.12;else if(p.mo>80)d*=.97;return niceRound(d)}
+function extNeed(p,yrs,pr){let need=extDemand(p)*(pr&&PROMS[pr]?PROMS[pr][2]:1);if(p.a>=31&&yrs<2)need*=1.05;if(p.a>=33&&yrs>=3)need*=.95;if(p.a<=23&&yrs>=4)need*=1.04;return need}
 function tryExtend(p,wage,yrs,bo,pk){if(!p||p.cl!==G.uc)return{ok:0,msg:'Nur eigene Spieler.'};if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen.'};
  if(p.noExt===G.y)return{ok:0,end:1,msg:pname(p)+' will in dieser Saison nicht mehr über einen neuen Vertrag reden.'};
  wage=Math.round(wage||0);yrs=clamp(+yrs||1,1,5);bo=cleanBo(bo,p);const pr=pk&&PROMS[pk]&&PROMS[pk][3](p)?pk:'';
  if(UC().money<(bo.hg||0))return{ok:0,msg:'Das Handgeld übersteigt deinen Kontostand.'};
- let need=extDemand(p)*(pr?PROMS[pr][2]:1);if(p.a>=31&&yrs<2)need*=1.05;if(p.a>=33&&yrs>=3)need*=.95;if(p.a<=23&&yrs>=4)need*=1.04;
+ let need=extNeed(p,yrs,pr);
  const ext=p.ext&&p.ext.y===G.y?p.ext:(p.ext={y:G.y,n:0,f:.95+R()*.08});const tw=wage+bonusVal(p,bo,yrs);
  if(tw>=need*ext.f){p.w=wage;p.c=Math.max(p.c,G.y)+yrs;signBonus(p,bo);if(pr)applyProm(p,pr);p.mo=clamp(p.mo+6,0,100);delete p.ext;
   news('Vertrag verlängert: '+pname(p)+' bleibt bis '+p.c+' ('+fmtM(wage)+'/Jahr'+(pr?', '+PROMS[pr][0]:'')+').','transfer');
