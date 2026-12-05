@@ -383,7 +383,7 @@ function finishStep(userRes){
  book('Gehälter',-Math.round(wageBill()/ns));if(G.staff)book('Mitarbeiter',-Math.round(staffBill()/ns));G.fan=clamp(G.fan+stf('fb')*.15+stf('pr')*.08,0,100);G.conf=clamp(G.conf+stf('pr')*.06,0,100);
  book('TV-Gelder',Math.round(L.tv*1e6*.5/ns*(1+flL()*.01)));
  spWeek(); if(G.sp.main)book('Sponsor',Math.round(G.sp.main.fix/ns));const bn=G.sp.ban.reduce((s,b)=>s+(b?b.fix:0),0);if(bn)book('Bandenwerbung',Math.round(bn/ns));
- if(G.sp.stad)book('Stadionname',Math.round(G.sp.stad.fix/ns));
+ if(G.sp.stad)book('Stadionname',Math.round(G.sp.stad.fix/ns));if(G.sp.taf)book('Anzeigetafel',Math.round(G.sp.taf.fix/ns));
  shopWeek(!!rep.att);facilityWeek();youthWeek();
  stdWeek(homeK);
  const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
@@ -721,13 +721,14 @@ function releaseYouth(id){delete G.Y[id]}
 // ---- Sponsoren, Bandenwerbung, Stadionname ----
 const BANNAMES=['Getränke Spritzig','Elektro Funke','Pizzeria Bella Napoli','Fahrschule Vollgas','Autowaschanlage Glanzstück','Bäckerei Knusper','Dachdecker Hoch Hinaus','Steuerbüro Zahlenfuchs','Tankstelle Superplus','Gärtnerei Grünfink','Friseur Schnittig','Schuhhaus Leisetritt','Kfz-Werkstatt Schraube','Brillen Durchblick','Druckerei Tintenklecks','Metzgerei Saftig','Umzüge Muskelkraft','Sanitätshaus Fit','Hotel Zur Post','Spielwaren Kunterbunt'];
 const STADNAMES=['Volt AG','Q-Tel','SicherDa','Pixelwerk','Bohnenstark','Rasant Logistik','Hopfenkönig','Weidenglück','Tiefschlaf','Eigenheim','Glanz','Sonnenschein'];
-const banSlots=()=>clamp(6+Math.floor(UC().cap/8000),6,16);
+const banSlots=()=>clamp(6+Math.floor(UC().cap/5000),6,20);
 function spBase(){const cl=UC(),L=UL();return(Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15)*(1+facL('office','office')*.07)*(1+flL()*.02)*(1+.1*stf('mkt'))*(.85+G.fan/100*.3)}
 const spVal=(fix,win)=>fix+(win||0)*14;
 const spPat=b=>b+Math.floor(facL('office','office')/2);
 function mkMain(n){const b=spBase()*(.7+R()*.35);const o=Object.assign(mkMainX(n,b),{yrs:ri(1,3),pat:spPat(3),msg:''});o.max=niceRound(spValM(o)*(1.15+R()*.25));return o}
 function mkBan(n){const b=spBase()*.015*(.7+R()*.6);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
 function mkStad(n){const b=spBase()*.66*(.7+R()*.5)*(.6+UC().cap/60000);return{n:n+' Arena',fix:niceRound(b*.85),win:0,yrs:ri(3,8),max:niceRound(b*(1.1+R()*.3)),pat:spPat(3),msg:''}}
+function mkTaf(n){const lv=TAF_LVL[(G.std&&G.std.tf)||0];const b=spBase()*.035*lv.v*(.7+R()*.5);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
 function stadName(){return G.sp&&G.sp.stad?G.sp.stad.n:(UC().stn||UC().name+' Stadion')}
 function sponsorSeason(){
  const s=G.sp;if(!s)return;if(!s.so)s.so=[];
@@ -738,34 +739,39 @@ function sponsorSeason(){
  const free=shuffle(SPONSORS.concat(BANNAMES).filter(x=>!used.has(x)));
  s.offers=s.main?[]:free.splice(0,4).map(mkMain);s.bo=free.splice(0,6).map(mkBan);
  s.so=s.stad?[]:shuffle(STADNAMES.slice()).slice(0,3).map(mkStad);
+ if(s.taf&&s.taf.y<G.y){news('Der Werbevertrag für die Anzeigetafel ('+s.taf.n+') ist ausgelaufen.','board');s.taf=null}
+ s.ao=s.taf?[]:free.splice(0,3).map(mkTaf);
  // Premiumpartner Eder & Steiner GmbH: sehr starker Sponsor, bietet immer mit
  const ES='Eder & Steiner GmbH';const prem=UC().ts>=78;// Premiumpartner nur bei sehr guten Vereinen
  const boost=(o,f)=>spBoost(o,f,prem);
  if(!s.main&&s.offers.length)s.offers.splice(prem?0:ri(0,s.offers.length),0,boost(mkMain(ES),1.8));
  if(!s.stad&&s.stad!==undefined)s.so.splice(prem?0:ri(0,s.so.length),0,boost(mkStad('Eder & Steiner'),1.7));
  if(s.ban.includes(null)&&!s.ban.some(b=>b&&b.n===ES))s.bo.splice(prem?0:ri(0,s.bo.length),0,boost(mkBan(ES),2.2));
- for(const o of [...s.offers,...s.so,...s.bo])o.exp=G.step+(o.top?ri(6,12):ri(2,9));
+ for(const o of [...s.offers,...s.so,...s.bo,...(s.ao||[])])o.exp=G.step+(o.top?ri(6,12):ri(2,9));
 }
 const SP_ES='Eder & Steiner GmbH';
 function spBoost(o,f,prem){if(!prem)return o;const sc=x=>niceRound(x*f);o.fix=sc(o.fix);o.max=sc(o.max);o.win=sc(o.win||0);if(o.eq)for(const k of SP_EU){o.eq[k]=sc(o.eq[k]);o.et[k]=sc(o.et[k])}if(o.me!=null){o.me=sc(o.me);o.po=sc(o.po);o.u20=sc(o.u20)}o.pat+=2;o.top=1;return o}
 // Laufender Sponsorenmarkt: Angebote laufen nach einigen Wochen ab, neue Interessenten melden sich
 function spWeek(){const s=G.sp;if(!s)return;const now=G.step;const prem=UC().ts>=78;const out=[];
- for(const[k,lst]of[['m','offers'],['s','so'],['b','bo']]){const L=s[lst]||(s[lst]=[]);for(const o of L)if(o.exp==null)o.exp=now+ri(1,6);
+ if(!s.ao)s.ao=[];{const n=banSlots();let add=0;while(s.ban.length<n){s.ban.push(null);add++}if(add)news('Durch den Stadionausbau gibt es '+add+' neue Bandenfläche'+(add>1?'n':'')+' zu vermarkten.','board')}
+ for(const[k,lst]of[['m','offers'],['s','so'],['b','bo'],['a','ao']]){const L=s[lst]||(s[lst]=[]);for(const o of L)if(o.exp==null)o.exp=now+ri(1,6);
   const keep=L.filter(o=>o.exp>now);if(k==='m')L.filter(o=>o.exp<=now).forEach(o=>out.push(o.n));s[lst]=keep}
  if(out.length)news((out.length>1?'Die Sponsoren '+out.join(', ')+' haben ihre Angebote':'Der Sponsor '+out[0]+' hat sein Angebot')+' für das Trikot zurückgezogen.','board');
- if(s.main)s.offers=[];if(s.stad)s.so=[];if(!s.ban.includes(null))s.bo=[];
+ if(s.main)s.offers=[];if(s.stad)s.so=[];if(s.taf)s.ao=[];if(!s.ban.includes(null))s.bo=[];
  const used=new Set([s.main&&s.main.n,s.stad&&s.stad.n,...s.ban.filter(Boolean).map(b=>b.n),...s.offers.map(o=>o.n),...s.bo.map(o=>o.n)]);
  const pickName=pool=>shuffle(pool.filter(x=>!used.has(x)))[0];
  const add=(lst,o,f)=>{if(o.n===SP_ES||o.n==='Eder & Steiner Arena')spBoost(o,f,prem);o.exp=now+(o.top?ri(5,10):ri(3,9));s[lst].push(o);used.add(o.n);return o};
  const window=G.sched[now]&&(G.sched[now].k==='V'||G.sched[now].k==='W')?1.4:1;
  if(!s.main){const L=s.offers;let tries=L.length<3?3:L.length<5?1:0;while(tries--&&(L.length<2||R()<(L.length<3?.6:.35)*window)){const n=!L.some(o=>o.n===SP_ES)&&R()<.12?SP_ES:pickName(SPONSORS);if(!n)break;const o=add('offers',mkMain(n),1.8);news('Neues Angebot: '+o.n+' möchte Hauptsponsor werden ('+fmtM(o.fix)+' pro Saison).','board')}}
  if(!s.stad){const L=s.so;if(L.length<4&&R()<(L.length<1?.5:.15)){const base=!L.some(o=>o.n==='Eder & Steiner Arena')&&R()<.15?'Eder & Steiner':shuffle(STADNAMES.slice())[0];if(!L.some(o=>o.n===base+' Arena')){const o=add('so',mkStad(base),1.7);news('Neues Angebot für den Stadionnamen: „'+o.n+'“ ('+fmtM(o.fix)+' pro Saison).','board')}}}
+ if(!s.taf){const L=s.ao;if(L.length<4&&R()<(L.length<1?.5:.2)){const n=pickName(SPONSORS.concat(BANNAMES));if(n){const o=mkTaf(n);o.exp=now+ri(3,9);L.push(o);used.add(n)}}}
  if(s.ban.includes(null)){const L=s.bo;let tries=L.length<3?2:L.length<7?1:0;while(tries--&&R()<(L.length<3?.7:.3)*window){const n=!L.some(o=>o.n===SP_ES)&&R()<.08?SP_ES:pickName(SPONSORS.concat(BANNAMES));if(!n)break;add('bo',mkBan(n),2.2)}}
 }
-const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:G.sp.bo;
+const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:kind==='a'?(G.sp.ao||(G.sp.ao=[])):G.sp.bo;
 function signSp(kind,i,fix,win,yrs){const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
  if(kind==='b'){const slot=s.ban.indexOf(null);if(slot<0){o.msg='Alle Bandenflächen sind belegt. Baue das Stadion aus, um mehr Werbefläche zu bekommen.';return{ok:0}}
   s.ban[slot]={n:o.n,fix,y:until};s.bo.splice(i,1);news('Bandenwerbung: '+o.n+' zahlt '+fmtM(fix)+' pro Saison bis '+lbl+'.','board');return{ok:1}}
+ if(kind==='a'){s.taf={n:o.n,fix,y:until};s.ao=[];news('Anzeigetafel: '+o.n+' wirbt ab sofort für '+fmtM(fix)+' pro Saison bis '+lbl+'.','board');return{ok:1}}
  if(kind==='s'){s.stad={n:o.n,fix,y:until};s.so=[];news('Das Stadion heißt ab sofort „'+o.n+'“ ('+fmtM(fix)+' pro Saison bis '+lbl+').','board');return{ok:1}}
  s.main={n:o.n,fix,win,y:until,eq:o.eq,et:o.et,u20:o.u20||0,me:o.me||0,po:o.po||0};s.offers=[];news('Neuer Hauptsponsor: '+o.n+' ('+fmtM(fix)+' pro Saison + '+fmtM(win)+' je Sieg und Erfolgsprämien).','board');return{ok:1};
 }
@@ -1077,6 +1083,10 @@ if(typeof module!=='undefined')module.exports={};
 const nfE=n=>Math.round(n).toLocaleString('de-DE');
 const STD_CAT=[['steh_o','Stehplätze, unüberdacht',.6,500,0],['steh_d','Stehplätze, überdacht',.75,800,1],['sitz_o','Sitzplätze, unüberdacht',.9,900,0],['sitz_d','Sitzplätze, überdacht',1.15,1300,1],['loge','Logenplätze (überdacht)',5,6000,1]];
 const STD_ROOF={steh_o:'steh_d',sitz_o:'sitz_d'};
+// Anzeigetafel: Ausbaustufen (Größe in m², Kosten, Bauzeit, Wert für Sponsoren, Zuschauer-Bonus)
+const TAF_LVL=[{n:'Ziffern-Anzeigetafel',m:6,c:0,w:0,v:1,att:0},{n:'LED-Anzeigetafel',m:24,c:250000,w:4,v:1.7,att:.01},{n:'Videowand',m:60,c:900000,w:6,v:2.6,att:.02},{n:'Zwei Videowände',m:120,c:2200000,w:8,v:3.8,att:.03},{n:'Videowürfel 360°',m:220,c:5500000,w:10,v:5.5,att:.045}];
+function tafBuild(){const st=std();st.tf=st.tf||0;if(st.tf>=TAF_LVL.length-1)return 'Die Anzeigetafel ist schon voll ausgebaut.';if(st.tfb)return 'An der Anzeigetafel wird schon gebaut.';
+ const n=TAF_LVL[st.tf+1];if(UC().money<n.c)return 'Dafür fehlt das Geld. Vielleicht ein Kredit?';book('Stadionausbau',-n.c);st.tfb={w:n.w};return ''}
 const FL_LVL=[{lux:0,c:0,w:0},{lux:400,c:200000,w:4},{lux:800,c:500000,w:5},{lux:1200,c:1100000,w:6},{lux:1600,c:2400000,w:7},{lux:2000,c:5000000,w:8}];
 const flNeed=()=>{const t=UL().t;return t===1?3:t===2?2:1};
 const FL_EURO=4;
@@ -1103,7 +1113,7 @@ const STD_COMP={L:['Meisterschaft',1],P:['Pokal',1.1],E:['Europapokal',1.35]};
 function stdPr(c){const s=std();if(!c||c==='L'||!STD_COMP[c])return s.pr;if(!s.prc)s.prc={};if(!s.prc[c]){s.prc[c]={};for(const[k]of STD_CAT)s.prc[c][k]=Math.max(1,Math.round(s.pr[k]*STD_COMP[c][1]))}return s.prc[c]}
 function stdGate(opp,mult,comp){
  const s=std(),cl=UC(),L=UL();const PR=stdPr(comp),cf=STD_COMP[comp]?STD_COMP[comp][1]:1;const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
- const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1);const cold=stdCold();
+ const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1);const cold=stdCold();
  const out={by:{},tot:0,rev:0};
  for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
   const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?.5+cl.ts/120:1;
@@ -1124,6 +1134,8 @@ function stdWeek(homeKind){const st=std(),cl=UC();const nm=k=>STD_CAT.find(x=>x[
    else{st.c[b.k]+=b.s;cl.fb+=b.s*.6;news('Stadionausbau abgeschlossen: '+nfE(b.s)+' neue '+nm(b.k)+'!','stadium')}
    stdSync()}}
  if(st.fb){st.fb.w--;if(st.fb.w<=0){st.fb=null;st.fl++;news('Das neue Flutlicht strahlt mit '+nfE(FL_LVL[st.fl].lux)+' Lux!','stadium')}}
+ if(st.tfb){st.tfb.w--;if(st.tfb.w<=0){st.tfb=null;st.tf=(st.tf||0)+1;news('Neue Anzeigetafel: '+TAF_LVL[st.tf].n+' ('+TAF_LVL[st.tf].m+' m²) ist in Betrieb!','stadium')}}
+ if(st.tf)book('Anzeigetafel (Unterhalt)',-Math.round(TAF_LVL[st.tf].c*.0015));
  book('Stadionunterhalt',-Math.round(cl.cap*1.2+st.c.loge*4));if(st.fl)book('Flutlicht',-Math.round(st.fl*1500));
  if(homeKind){const need=homeKind==='E'?Math.max(FL_EURO,flNeed()):flNeed();
   if(st.fl<need){const fine=niceRound((UL().tv*1e6*.01+20000)*(need-st.fl));book('Lizenzauflagen',-fine);G.conf=clamp(G.conf-1,0,100);
