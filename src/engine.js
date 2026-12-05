@@ -692,7 +692,7 @@ const injMult=()=>Math.max(.5,1.2-.06*facL('tc','gym')-.04*facL('tc','regen'));
 const recBonus=()=>facL('tc','regen')*1.5+facL('tc','gym')*.5;
 const youthGrowth=()=>1+.05*(facL('yc','pitch')+facL('yc','gym'))+.04*facL('yc','hall')+.03*facL('yc','leis');
 const youthIntake=()=>2+Math.floor((facL('yc','int')+facL('yc','class'))/2)+((G.yl||0)>=2?1:0)+(stf('nlz')>=.7?1:0);
-const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf('cs')*3;
+const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf('cs')*3+((G.nlzr==null?30:G.nlzr)-30)/8;
 
 // ---- Leihgeschäfte ----
 function tryLoan(pid,fee,ws){
@@ -742,6 +742,7 @@ function mkYouth(age){
 }
 function youthWeek(){const gm=youthGrowth()*(1+.3*stf('jt')+.15*stf('nlz'));for(const id in G.Y){const p=G.Y[id];const cap=p.pt-Math.max(0,19-p.a)*4;if(p.s<cap)p.s=Math.min(cap,p.s+(p.pt-p.s)*.006*gm*(1+(G.yl||0)*.1)*(.6+R()*.8))}}
 function youthSeason(){
+ if(G.nlzr!=null)G.nlzr=Math.round((30+(G.nlzr-30)*.85)*10)/10;
  const gone=[];for(const id in G.Y){const p=G.Y[id];p.a++;p.s=Math.round(p.s*10)/10;if(p.a>=19){gone.push(pname(p));delete G.Y[id]}}
  if(gone.length)news('Zu alt für die Jugend, nicht übernommen: '+gone.join(', '),'youth');
  const k=youthIntake();const nw=[];for(let i=0;i<k;i++)nw.push(mkYouth(14));
@@ -1316,7 +1317,7 @@ function stepGame(i){const st=G.sched[i];if(!st)return false;if(st.k==='L')retur
  if(st.k==='E')return !!euUserComp();return false}
 const gameDays=()=>{calInit();const o=[];for(let i=0;i<G.sched.length;i++)if(stepGame(i))o.push(G.cal.dates[i]);return o};
 const isPrepDay=t=>{const i=stepOfDay(t);return i>=0&&(G.sched[i].k==='V'||G.sched[i].k==='W')};
-const calOn=t=>{calInit();t=day0(t);return G.cal.ev.filter(e=>e.t==='camp'?t>=e.d&&t<addD(e.d,e.days):e.d===t)};
+const calOn=t=>{calInit();t=day0(t);return G.cal.ev.filter(e=>e.t==='camp'||e.t==='yt'?t>=e.d&&t<addD(e.d,e.days):e.d===t)};
 const campOn=t=>calOn(t).find(e=>e.t==='camp');
 function calDayCheck(t){calInit();t=day0(t);if(stepOfDay(t)<0)return 'Dieser Tag liegt außerhalb der Saison.';if(t<G.cal.dates[Math.min(G.step,G.sched.length-1)]||G.step>=G.sched.length)return 'Dieser Tag ist schon vorbei.';return ''}
 const nearGame=(t,r)=>gameDays().some(g=>Math.abs(dDiff(t,g))<=r);
@@ -1377,6 +1378,7 @@ function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.date
 }
  for(const f of G.cal.ev.filter(e=>e.t==='fr'&&e.d>=a&&e.d<z)){const hm=f.home!==false;if(f.played){const rs=hm?[G.uc,f.opp,f.res[0],f.res[1]]:[f.opp,G.uc,f.res[0],f.res[1]];if(!rep.fr)rep.fr=rs;(rep.frs=rep.frs||[]).push(rs);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name);continue}const r=hm?simMatch(G.uc,f.opp,{nat:1}):simMatch(f.opp,G.uc,{nat:1});const res=hm?[G.uc,f.opp,r.gh,r.ga]:[f.opp,G.uc,r.gh,r.ga];
   if(!rep.fr)rep.fr=res;(rep.frs=rep.frs||[]).push(res);f.played=1;f.res=res.slice(2);book('Testspiele',f.inc-f.gage);out.push('Testspiel '+(hm?'gegen ':'bei ')+C(f.opp).name)}
+ for(const y of G.cal.ev.filter(e=>e.t==='yt'&&!e.played&&addD(e.d,e.days-1)<z&&addD(e.d,e.days-1)>=a)){const T=ytPlay(y);out.push(YT_K[y.kind].n+' ('+y.ag+')');rep.yt=T.id}
  rep.cal=out;return out}
 
 
@@ -1587,9 +1589,10 @@ function scReport(m){const cl=UC();const q=scQ();
 const askOrFree=p=>p.cl<0?0:askPrice(p);
 
 // ---------- Aufgaben an Mitarbeiter übertragen ----------
-const TASKS=[['train','co','Trainingsplanung','Stellt jede Woche den Trainingsplan und die Intensität ein.'],['lineup','co','Aufstellung','Stellt vor jedem Spiel die Mannschaft auf.'],['friendly','tm','Testspiele','Vereinbart in freien Vorbereitungswochen Testspiele.'],['pr','pr','Öffentlichkeitsarbeit','Plant regelmäßig Termine mit Fans und Presse.'],['ext','sd','Vertragsverlängerungen','Verlängert auslaufende Verträge wichtiger Spieler.'],['sponsor','mkt','Sponsorenverträge','Schließt offene Sponsorenverträge ab.'],['scout','cs','Scouting','Schickt Scouts dorthin, wo der Kader Verstärkung braucht.'],['youth','nlz','Nachwuchs','Holt reife Talente ab 16 in die Kampfmannschaft.']];
+const TASKS=[['train','co','Trainingsplanung','Stellt jede Woche den Trainingsplan und die Intensität ein.'],['lineup','co','Aufstellung','Stellt vor jedem Spiel die Mannschaft auf.'],['friendly','tm','Testspiele','Vereinbart in freien Vorbereitungswochen Testspiele.'],['pr','pr','Öffentlichkeitsarbeit','Plant regelmäßig Termine mit Fans und Presse.'],['ext','sd','Vertragsverlängerungen','Verlängert auslaufende Verträge wichtiger Spieler.'],['sponsor','mkt','Sponsorenverträge','Schließt offene Sponsorenverträge ab.'],['scout','cs','Scouting','Schickt Scouts dorthin, wo der Kader Verstärkung braucht.'],['youth','nlz','Nachwuchs','Holt reife Talente ab 16 in die Kampfmannschaft.'],['yturn','nlz','Jugendturniere','Plant in jeder Vorbereitung ein Jugendturnier mit passendem Teilnehmerfeld.']];
 const taskOn=k=>G.tasks&&G.tasks[k]&&stf(TASKS.find(t=>t[0]===k)[1])>0;
 function tasksWeek(st){if(!G.tasks)return;const cl=UC();const sq=cl.sq.map(P);
+ if(taskOn('yturn'))ytAuto(st);
  if(taskOn('train')){const q=stf('co');const fit=sq.reduce((s,p)=>s+p.fi,0)/sq.length;let f,i;
   if(R()>q*.9+.1){f=pick(Object.keys(TR_PRESET));i=ri(0,2)}else if(fit<72){f='leicht';i=0}else if(st.k==='V'||st.k==='W'){f=fit>88?'hart':'jung';i=2}else{f=fit>85?'std':'jung';i=1}
   G.tp=TR_PRESET[f][1].map(d=>d.slice());G.trainInt=i}
@@ -1603,3 +1606,105 @@ function tasksWeek(st){if(!G.tasks)return;const cl=UC();const sq=cl.sq.map(P);
  if(taskOn('scout')){scInit();if(!G.sc.m.some(m=>m.auto)&&G.sc.m.length<scSlots()){const need=['TW','IV','AV','DM','ZM','OM','FL','ST'].map(p=>[p,sq.filter(x=>x.p===p).sort((a,b)=>b.s-a.s)[0]]).sort((a,b)=>(a[1]?a[1].s:0)-(b[1]?b[1].s:0))[0][0];scStart({pos:need,age:30,price:niceRound(Math.max(1e5,cl.money*.4)),focus:'now',auto:1})}}
  if(taskOn('youth')&&(st.k==='V'&&st.w===0||st.k==='W'&&st.w===0)){const q=stf('nlz');const avg=sq.reduce((s,p)=>s+p.s,0)/sq.length;for(const y of Object.values(G.Y).filter(p=>p.a>=16).sort((a,b)=>b.s-a.s)){if(cl.sq.length>=28)break;if(y.s>=avg-12+(1-q)*4||(y.a>=18&&y.pt>=avg+5)){const n=pname(y);if(!promoteYouth(y.id))news('Nachwuchsleiter: '+n+' rückt in die Kampfmannschaft auf.','youth')}}}}
 function tasksAfter(){if(taskOn('lineup')){const cl=UC();const q=stf('co');const a=autoLineupBy(cl,R()<(1-q)*.5?'str':'best');cl.xi=a.xi;cl.bench=a.bench}}
+
+// ---------- Jugendturniere (Sommer: Feld, Winter: Halle) ----------
+const YT_K={s:{n:'Sommerturnier',ico:'☀️',teams:8,days:[2,3],blk:'V',min:80},h:{n:'Hallenturnier',ico:'🏟️',teams:6,days:[1,2],blk:'W',min:24}};
+const YT_LV={reg:['Regional',1,1000],nat:['National',1.6,3000],int:['International',2.6,9000]};
+const YT_AG={U17:[[15,17],-8],U19:[[17,18],0]};
+const ytKindOf=t=>{const i=stepOfDay(t);if(i<0)return null;const k=G.sched[i].k;return k==='V'?'s':k==='W'?'h':null};
+const nlzR=()=>G.nlzr==null?30:G.nlzr;
+function ytTrad(kind){const ys=((G.ytrad||{})[kind]||[]);let n=0;for(let y=G.y-1;ys.includes(y);y--)n++;return Math.min(5,n)}
+function ytOwnHall(){return facL('yc','hall')>=1}
+function calCanYT(t,days){const e=calDayCheck(t);if(e)return e;t=day0(t);const kind=ytKindOf(t);if(!kind)return 'Jugendturniere gibt es nur in der Sommer- und Wintervorbereitung.';
+ const blk=G.sched[stepOfDay(t)].k;days=days||YT_K[kind].days[0];for(let k=0;k<days;k++){const d=addD(t,k);if(ytKindOf(d)!==kind||G.sched[stepOfDay(d)].k!==blk)return 'So viele Tage hat die Vorbereitung ab hier nicht mehr.'}
+ if(G.cal.ev.some(x=>x.t==='yt'&&ytKindOf(x.d)===kind))return 'In dieser Vorbereitung ist schon ein Jugendturnier geplant.';return ''}
+function ytPool(lvl,n){const cl=UC();let a=G.C.filter(c=>c.id!==G.uc&&!c.nat&&!c.guest&&G.L[c.lg]);
+ if(lvl==='reg')a=a.filter(c=>c.c===cl.c&&c.ts<=cl.ts+5).sort((x,y)=>Math.abs(x.ts-cl.ts)-Math.abs(y.ts-cl.ts)).slice(0,16);
+ else if(lvl==='nat')a=a.filter(c=>c.c===cl.c).sort((x,y)=>y.ts-x.ts).slice(0,14);
+ else a=a.filter(c=>c.c!==cl.c&&G.L[c.lg].t===1&&c.ts>=Math.min(78,Math.max(62,cl.ts-4))).sort((x,y)=>y.ts-x.ts).slice(0,40);
+ return n?shuffle(a).slice(0,n):a}
+function ytAccept(cid,o){const cl=UC(),c=C(cid);return clamp(.45+Math.min(.25,(o.prize||0)/200000)+(nlzR()-30)/200+ytTrad(o.kind)*.04-(c.ts-cl.ts)/45,.08,.95)}
+function ytSpOffers(kind,lvl){const tr=ytTrad(kind);const b={reg:8000,nat:20000,int:45000}[lvl]*(kind==='h'?.7:1)*(1+.1*tr);
+ return shuffle(SPONSORS.slice()).slice(0,3).map(n=>({n,v:niceRound(b*(.75+R()*.6))}))}
+function ytEst(o){const kind=o.kind,K=YT_K[kind],L=YT_LV[o.lvl];const g=K.teams-1;const tr=ytTrad(kind);
+ const org=niceRound((kind==='s'?6000:4000)*o.days*L[1]);const rent=kind==='h'&&!ytOwnHall()?5000*o.days:0;const trav=niceRound(g*L[2]*(kind==='s'?Math.max(1,o.days/2):1));
+ const pull=(o.teams&&o.teams.length?o.teams.slice(1).reduce((s,id)=>s+C(id).ts,0)/(o.teams.length-1):UC().ts)/62;
+ const pf=clamp(1.45-(o.price||0)/11,.15,1.5);let sp=Math.round((kind==='s'?420:650)*L[1]*(.5+G.fan/100)*(1+.08*tr)*pull*pf);
+ const cap=kind==='h'?(ytOwnHall()?400+facL('yc','hall')*500:2500):1e9;sp=Math.min(sp,cap);const spect=sp*o.days;const tix=Math.round(spect*(o.price||0));
+ const spon=o.sp?o.sp.v:0;const cost=org+rent+trav+(o.prize||0);return{org,rent,trav,prize:o.prize||0,tix,spon,spect,cap:cap<1e9?cap:0,net:tix+spon-cost}}
+function calBookYT(t,o){calInit();t=day0(t);const kind=ytKindOf(t);if(!kind)return 'Kein Vorbereitungstag.';const K=YT_K[kind];o.kind=kind;o.days=K.days.includes(o.days)?o.days:K.days[0];
+ const e=calCanYT(t,o.days);if(e)return e;if(!YT_AG[o.ag])o.ag='U19';if(!YT_LV[o.lvl])o.lvl='reg';
+ const want=(o.inv||[]).filter(id=>C(id)&&id!==G.uc).slice(0,K.teams-1);const acc=[],dec=[];
+ for(const id of want){if(R()<ytAccept(id,o))acc.push(id);else dec.push(id)}
+ const fill=ytPool(o.lvl).filter(c=>!acc.includes(c.id)&&!dec.includes(c.id));let fl=shuffle(fill).sort((a,b)=>ytAccept(b.id,o)-ytAccept(a.id,o));
+ while(acc.length<K.teams-1&&fl.length)acc.push(fl.shift().id);
+ if(acc.length<K.teams-1){const more=G.C.filter(c=>c.id!==G.uc&&!c.nat&&!c.guest&&G.L[c.lg]&&!acc.includes(c.id)&&c.c===UC().c);while(acc.length<K.teams-1&&more.length)acc.push(more.splice(ri(0,more.length-1),1)[0].id)}
+ const ev=calAdd({t:'yt',d:t,days:o.days,kind,ag:o.ag,lvl:o.lvl,teams:[G.uc,...acc],prize:Math.max(0,Math.round(o.prize||0)),price:Math.max(0,Math.round(o.price||0)),sp:o.sp||null,dec,auto:!!o.auto});
+ news(K.n+' ('+o.ag+', '+YT_LV[o.lvl][0]+') am '+fmtDay(t)+' geplant. Zusagen: '+acc.map(id=>C(id).name).join(', ')+(dec.length?'. Abgesagt: '+dec.map(id=>C(id).name).join(', '):'')+'.','youth');return {ev,acc,dec}}
+// Simulation
+function ytTalents(cid,ag,str){const c=C(cid);const[a0,a1]=YT_AG[ag][0];const out=[];
+ for(const pos of ['TW','IV','IV','AV','ZM','ZM','OM','FL','ST','ST']){const nat=rndNat(c.c);const pool=NPS[NATPOOL[nat]||'ENG'];const s=clamp(Math.round(str+gauss()*5),15,85);
+  const pt=clamp(Math.round(s+ri(0,16)+(c.ts-65)*.2+gauss()*4),s+2,95);out.push({id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pos,a:ri(Math.max(a0,16),a1),s,pt,cid})}
+ return out}
+function ytOurs(ag){const[a0,a1]=YT_AG[ag][0];return Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1).sort((a,b)=>b.s-a.s).slice(0,16)}
+function ytPlay(e){const K=YT_K[e.kind],hall=e.kind==='h';const ag=e.ag,off=YT_AG[ag][1];const q=scQ();
+ const T={id:(G.ytn=(G.ytn||0)+1),y:G.y,d:e.d,kind:e.kind,ag,lvl:e.lvl,teams:e.teams.slice(),str:{},pl:{},sc:{},gr:[],ko:[],fin:null};
+ for(const id of T.teams){if(id===G.uc){T.str[id]=ycUserStr(ag)+(hall?0:1);T.pl[id]=ytOurs(ag).map(p=>({id:p.id,f:p.f,l:p.l,p:p.p,s:p.s,own:1}))}
+  else{T.str[id]=ycAiStr(C(id),off)+(e.lvl==='int'?2:0);T.pl[id]=ytTalents(id,ag,T.str[id])}}
+ const W={ST:5,FL:3.5,OM:3,ZM:1.5,DM:.7,AV:.5,IV:.5,TW:.05};
+ const score=(id,n)=>{const ps=T.pl[id];for(let i=0;i<n;i++){let x;if(!ps.length)x=null;else{const ws=ps.map(p=>(W[p.p]||1)*Math.max(.3,p.s/40));let r=R()*ws.reduce((s,v)=>s+v,0),j=0;while(r>ws[j]&&j<ws.length-1){r-=ws[j];j++}x=ps[j]}
+   const k=x?(x.own?'u':'g')+x.id:'x'+id;const o=T.sc[k]||(T.sc[k]={n:x?pname(x):'Eigentor',cid:id,g:0,pid:x?x.id:null,own:x?!!x.own:false});o.g++}};
+ const game=(h,a,ko)=>{const sh=T.str[h],sa=T.str[a];const sc=hall?20:16,lm=hall?1.9:1.3;let gh=pois(lm*Math.exp((sh-sa)/sc)+.15),ga=pois(lm*Math.exp((sa-sh)/sc)+.1);score(h,gh);score(a,ga);
+  let pen=null;if(ko&&gh===ga){let ph=0,pa=0;for(let i=0;i<5;i++){if(R()<.75+(sh-sa)/200)ph++;if(R()<.75+(sa-sh)/200)pa++}while(ph===pa){if(R()<.75)ph++;if(R()<.75)pa++}pen=[ph,pa]}return{h,a,gh,ga,pen}};
+ // Gruppen
+ const ids=shuffle(T.teams.slice());const half=ids.length/2;const grs=[ids.slice(0,half),ids.slice(half)];
+ T.gr=grs.map(g=>{const tbl={};g.forEach(id=>tbl[id]=[0,0,0,0,0,0,0]);const res=[];for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const m=game(g[i],g[j]);res.push(m);addRes({tbl},m.h,m.a,m.gh,m.ga)}
+  const order=g.slice().sort((x,y)=>tbl[y][6]-tbl[x][6]||(tbl[y][4]-tbl[y][5])-(tbl[x][4]-tbl[x][5])||tbl[y][4]-tbl[x][4]||R()-.5);return{ids:g,tbl,res,order}});
+ const win=m=>m.gh>m.ga||(m.pen&&m.pen[0]>m.pen[1])?m.h:m.a;const los=m=>win(m)===m.h?m.a:m.h;
+ const sf=[game(T.gr[0].order[0],T.gr[1].order[1],1),game(T.gr[1].order[0],T.gr[0].order[1],1)];T.ko=sf;
+ const p3=game(los(sf[0]),los(sf[1]),1);T.p3=p3;
+ // Finale mit Ticker
+ const scB=JSON.parse(JSON.stringify(T.sc));const fm=game(win(sf[0]),win(sf[1]),1);T.fin=fm;
+ const evs=[];for(const k in T.sc){const d=T.sc[k].g-((scB[k]||{}).g||0);for(let i=0;i<d;i++)evs.push([ri(1,K.min),T.sc[k].cid===fm.h?0:1,T.sc[k].n])}
+ evs.sort((x,y)=>x[0]-y[0]);let ch=[0,0];for(const v of evs)ch[v[1]]++;
+ // Korrektur: Zahl der Ereignisse passt zu den Toren
+ fm.ev=evs;T.win=win(fm);
+ // Platzierung
+ const place={};place[T.win]=1;place[los(fm)]=2;place[win(p3)]=3;place[los(p3)]=4;T.gr.forEach(g=>g.order.slice(2).forEach((id,i)=>place[id]=5+i*2+T.gr.indexOf(g)));T.place=place;
+ // Auszeichnungen
+ const all=Object.values(T.sc).filter(x=>x.pid!=null);all.sort((a,b)=>b.g-a.g);T.top=all[0]?{n:all[0].n,cid:all[0].cid,g:all[0].g}:null;
+ const cand=[];for(const id of T.teams)for(const p of T.pl[id]){const g=(T.sc[(p.own?'u':'g')+p.id]||{}).g||0;cand.push({p,id,v:g*2.2+p.s/9+(5-Math.min(5,place[id]||8))*1.2+gauss()})}
+ cand.sort((a,b)=>b.v-a.v);T.mvp=cand[0]?{n:pname(cand[0].p),cid:cand[0].id,own:!!cand[0].p.own}:null;
+ // Talente der Gäste: gelten als gescoutet
+ T.tal=[];for(const id of T.teams)if(id!==G.uc)for(const p of T.pl[id]){p.est=clamp(Math.round((stars(p)+gauss()*(1-q)*1.1)*2)/2,.5,5);T.tal.push(p)}
+ const disc=T.tal.slice().sort((a,b)=>(b.est*10+b.s/5)-(a.est*10+a.s/5))[0];if(disc){disc.disc=1;T.disc=disc.id}
+ T.tal.sort((a,b)=>b.est-a.est||b.s-a.s);T.tal=T.tal.slice(0,14);
+ // Finanzen
+ const est=ytEst({...e,teams:e.teams});const prize=T.win===G.uc?0:e.prize;const att=Math.round(est.spect*(.85+R()*.3));const tix=Math.round(att*e.price);
+ const net=tix+est.spon-est.org-est.rent-est.trav-prize;book('Jugendturniere',net);T.fin$={tix,att,spon:est.spon,org:est.org,rent:est.rent,trav:est.trav,prize,net};
+ // Wirkung
+ const us=place[G.uc]||8;const tr=ytTrad(e.kind);const lv={reg:1,nat:2,int:4}[e.lvl];
+ const dr=lv+(us===1?3:us===2?2:us<=4?1:0)+tr*.5;G.nlzr=clamp(nlzR()+dr,0,100);T.dr=dr;
+ const boost=us===1?1.5:us<=2?1.25:1;for(const pp of T.pl[G.uc]){const p=G.Y[pp.id];if(!p)continue;p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.025*boost*(hall?.8:1)*(.7+R()*.6));p.mo=clamp((p.mo||70)+(us===1?10:6),0,100)}
+ G.fan=clamp(G.fan+(hall?2:1)+(us===1?1:0),0,100);
+ G.ytrad=G.ytrad||{s:[],h:[]};if(!G.ytrad[e.kind].includes(G.y))G.ytrad[e.kind].push(G.y);
+ G.ytr=G.ytr||[];G.ytr.unshift(T);if(G.ytr.length>6)G.ytr.length=6;
+ G.ythist=G.ythist||[];G.ythist.unshift({y:G.y,kind:e.kind,ag,lvl:e.lvl,win:C(T.win).name,us,top:T.top?T.top.n+' ('+T.top.g+')':'',mvp:T.mvp?T.mvp.n:'',net,att});if(G.ythist.length>40)G.ythist.length=40;
+ e.played=1;e.rid=T.id;
+ const ord=['','Sieger','Zweiter','Dritter','Vierter'];
+ news(K.n+' '+ag+': '+(T.win===G.uc?'Unsere '+ag+' gewinnt das Turnier!':'Sieger '+C(T.win).name+', wir wurden '+(ord[us]||us+'.')+'.')+' Finale '+C(fm.h).name+' – '+C(fm.a).name+' '+fm.gh+':'+fm.ga+(fm.pen?' ('+fm.pen[0]+':'+fm.pen[1]+' i.E.)':'')+'. Bester Spieler: '+(T.mvp?T.mvp.n:'–')+'. Zuschauer: '+fmtN0(att)+', Ergebnis '+(net>=0?'+':'')+fmtM(net)+'.','youth');
+ if(disc){const d=disc;news('Entdeckung beim '+K.n+': '+pname(d)+' ('+d.p+', '+d.a+' J.) von '+C(d.cid).name+' – geschätzt '+d.est.toLocaleString('de-DE')+' Sterne. Du kannst ihn für deine Jugend anfragen.','youth')}
+ return T}
+const fmtN0=n=>Math.round(n).toLocaleString('de-DE');
+function ytSignCost(t){return niceRound(Math.max(10000,(15000+(t.pt-60)*3500)*Math.max(.6,C(t.cid).ts/62)))}
+function ytSign(rid,pid){const T=(G.ytr||[]).find(x=>x.id===rid);if(!T)return 'Turnier nicht gefunden.';const t=T.tal.find(x=>x.id===pid);if(!t)return 'Spieler nicht gefunden.';
+ if(t.done)return t.done===1?'Er ist schon bei uns.':'Er hat schon abgesagt.';if(t.a>18)return 'Er ist zu alt für die Jugend.';const cost=ytSignCost(t);if(UC().money<cost)return 'Die Ausbildungsentschädigung ('+fmtM(cost)+') übersteigt den Kontostand.';
+ const ch=clamp(.55+(UC().ts-C(t.cid).ts)/40+(nlzR()-30)/150+(t.disc?.1:0),.1,.95);
+ if(R()>ch){t.done=2;return pname(t)+' bleibt lieber bei '+C(t.cid).name+'.'}
+ book('Ausbildungsentschädigung',-cost);t.done=1;const p={id:t.id,f:t.f,l:t.l,n:t.n,p:t.p,a:t.a,s:t.s,pt:t.pt,fo:0,fi:100,mo:85,c:0,w:0,cl:-1,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0],y:1};G.Y[p.id]=p;
+ news(pname(p)+' ('+p.p+', '+p.a+' J.) wechselt von '+C(t.cid).name+' in unsere Jugend. Ausbildungsentschädigung: '+fmtM(cost)+'.','youth');return ''}
+// Mitarbeiter-Aufgabe: Turnier in jeder Vorbereitung planen
+function ytAuto(st){if(!(st.k==='V'||st.k==='W')||st.w!==0)return;calInit();const kind=st.k==='V'?'s':'h';if(G.cal.ev.some(x=>x.t==='yt'&&ytKindOf(x.d)===kind))return;
+ const r=nlzR();const lvl=r>=65&&UC().money>4e5?'int':r>=40&&UC().money>1.5e5?'nat':'reg';const K=YT_K[kind];
+ const t0=G.cal.dates[Math.min(G.sched.length-1,G.step+2)];const days=[];for(let k=0;k<28;k++)days.push(addD(t0,k));days.sort((x,y)=>(wday(x)===5?0:1)-(wday(y)===5?0:1)||x-y);for(const t of days){
+  if(!calCanYT(t,K.days[0])){const sp=ytSpOffers(kind,lvl).sort((a,b)=>b.v-a.v)[0];const r2=calBookYT(t,{ag:'U19',lvl,days:K.days[0],inv:[],prize:{reg:10000,nat:25000,int:60000}[lvl],price:kind==='h'?6:4,sp,auto:1});if(r2&&r2.ev)news('Leiter Nachwuchszentrum: '+K.n+' am '+fmtDay(t)+' organisiert.','youth');return}}}
