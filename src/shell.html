@@ -222,10 +222,13 @@ textarea{width:100%;min-height:120px;background:#fff;color:var(--ink);border:1px
 @media(max-width:1000px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
  .wrap{grid-template-columns:minmax(0,1fr)}
- nav.side{flex-direction:row;overflow-x:auto;position:sticky;top:56px;z-index:15;border-right:0;border-bottom:1px solid var(--ln);padding:6px}
+ nav.side{flex-direction:row;overflow-x:auto;position:sticky;top:var(--hh,56px);z-index:15;border-right:0;border-bottom:1px solid var(--ln);padding:6px}
  nav.side button{flex:none;padding:8px 12px}nav.side button.cur{box-shadow:inset 0 -3px 0 var(--acc)}
  .g2,.g3,.form{grid-template-columns:minmax(0,1fr)}
  .top{gap:8px;padding:8px 10px}.logo{display:none}.tclub .nm{font-size:15px}.cash{font-size:17px}
+ .tclub,.tclub>div{min-width:0}.tclub .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.tclub .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.mini .tclub .sub{display:none}body.mini .top{padding:5px 10px}body.mini .tclub svg{width:24px;height:28px}body.mini .cash{font-size:15px}body.mini .top .btn.red{min-width:88px!important;padding:6px 10px}
+ .top{transition:padding .15s}
  .score{font-size:32px;padding:4px 10px}.board .tm{font-size:14px}
  table{font-size:13px}.hide-m{display:none}.slot{width:70px}.slot .nm{max-width:70px;font-size:11px}.slot .disc{width:32px;height:32px;font-size:15px}
 }
