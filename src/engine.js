@@ -167,12 +167,12 @@ function mkSide(cid,home){
  return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:cid===G.uc?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
 }
 function rateSide(S,O,m){
- let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25;
+ let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25,ld=0,ft=0,fs=0;
  const mk=O&&O.slots?markedSlots(S,O):new Set();
- S.slots.forEach((pos,i)=>{const w=WT[pos];nd+=w[0];nm+=w[1];na+=w[2];const id=S.xi[i];if(id==null)return;let e=peff(P(id),pos);if(pos==='TW')g=e;if(mk.has(i))e*=.88;const pm=piMod(S,i);if(pm.md)e*=.96;d+=w[0]*e*pm.d;mm+=w[1]*e*pm.m;a+=w[2]*e*pm.a});
+ S.slots.forEach((pos,i)=>{const w=WT[pos];nd+=w[0];nm+=w[1];na+=w[2];const id=S.xi[i];if(id==null)return;let e=peff(P(id),pos);const pp=P(id);{const big=m&&(m.comp==='P'||m.comp==='E'||m.cup);if(big&&hasT(pp,'nerve'))e*=1.03;if(big&&hasT(pp,'nerv'))e*=.97;if(hasT(pp,'pass'))mm+=w[1]*e*.02;if(hasT(pp,'lead'))ld=1;if(pos==='TW'&&hasT(pp,'feet'))ft=1;if(hasT(pp,'fast')&&(pos==='ST'||pos==='FL'||pos==='OM'))fs++}if(pos==='TW')g=e;if(mk.has(i))e*=.88;const pm=piMod(S,i);if(pm.md)e*=.96;d+=w[0]*e*pm.d;mm+=w[1]*e*pm.m;a+=w[2]*e*pm.a});
  // Torwart ausgefallen? Feldspieler ins Tor
  if(S.slots[0]==='TW'&&S.xi[0]==null)g=25;
- let D=d/nd*Math.pow(nd/3.6,.25),M=mm/nm*Math.pow(nm/3.2,.25),A=a/na*Math.pow(na/3.2,.25);
+ let D=d/nd*Math.pow(nd/3.6,.25),M=mm/nm*Math.pow(nm/3.2,.25),A=a/na*Math.pow(na/3.2,.25);if(ld){D*=1.008;M*=1.008;A*=1.008}if(ft)M*=.985;if(fs&&S.tac.s==='konter')A*=1+.012*Math.min(3,fs);
  const t=S.tac;A*=1+.04*t.a;D*=1-.03*t.a;M*=1+(t.e-1)*.03;const pr=t.pr==null?1:t.pr;M*=1+.03*(pr-1);D*=1+.01*(pr-1);
  if(t.tp!=null){M*=1+.015*(t.tp-1);A*=1+.015*(t.br-1)*(t.s==='fluegel'?1.6:1);if(t.br===2&&O.tac&&O.tac.li===0)A*=1.02;if(t.br===0&&t.s==='kurz')M*=1.015;D*=1+.02*(t.li-1);M*=1+.025*(t.bv||0)}
  if(t.s==='konter'){A*=O.tac.a>0?1.06:.98}else if(t.s==='kurz'){M*=1.03;A*=.99}else if(t.s==='lang'){A*=1.02;M*=.98}else if(t.s==='fluegel'){A*=1.02}
@@ -226,9 +226,9 @@ class Match{
   let q=clamp(.3*Math.pow(ra.A/(.62*ro.D+.38*ro.G),2),.06,.58);
   const kid=O.xi[0];const K=kid!=null?P(kid).l:'der Keeper';const gkv=kid!=null?peff(P(kid),'TW'):40;
   let sh,fa=null;
-  if(pen){sh=spTaker(S,'el');if(sh==null)return;q=clamp(.6+skv(P(sh))[2]*.0028-(gkv-65)*.002,.6,.9)}
+  if(pen){sh=spTaker(S,'el');if(sh==null)return;q=clamp(.6+skv(P(sh))[2]*.0028-(gkv-65)*.002-(kid!=null&&hasT(P(kid),'pk')?.1:0),.5,.9)}
   else if(kind==='c'){const tk=spTaker(S,'ec');if(tk==null)return;fa=tk;const v=S.tac.ec;
-   if(v===0){sh=this.pickP(S,SW,tk);q*=.85}else{sh=hdPick(S,tk);q*=hdF(S,O,tk)*(v===2?.6+R()*.9:1)}}
+   if(v===0){sh=this.pickP(S,SW,tk);q*=.85}else{sh=hdPick(S,tk);q*=hdF(S,O,tk)*(v===2?.6+R()*.9:1)*(kid!=null&&hasT(P(kid),'gkout')?1.15:1)}}
   else if(kind==='f'){const tk=spTaker(S,'fs');if(tk==null)return;
    if(S.tac.fs===0){sh=tk;q*=clamp(.42+skv(P(tk))[0]/110,.6,1.4)*.85}else{fa=tk;sh=hdPick(S,tk);q*=hdF(S,O,tk)*.95}}
   else{
@@ -236,7 +236,7 @@ class Match{
    // Abseitsfalle des Gegners
    if(O.tac.ab&&R()<.3){if(R()<clamp(.55+(ro.D-ra.A)/80,.3,.82)){this.say('Abseits! '+this.tn(1-i)+' stellt die Falle perfekt.','info',1-i);return}q=Math.min(.75,q*1.4);this.say('Die Abseitsfalle von '+this.tn(1-i)+' geht schief – '+this.tn(i)+' ist frei durch!','info',i)}
    sh=this.pickP(S,SW)}
-  if(sh==null)return;if(!pen)q*=.84;q=clamp(q,.03,.92);
+  if(sh==null)return;if(!pen){q*=.84;const sp=P(sh);if(hasT(sp,'sniper'))q*=1.12;if(hasT(sp,'joker')&&S.sin&&S.sin.has&&S.sin.has(sh))q*=1.25;if(!kind){if(kid!=null&&hasT(P(kid),'ref'))q*=.93;if(hasT(sp,'fast')&&O.tac.li===2)q*=1.12;const ns=O.slots.filter((ps,k2)=>(ps==='IV'||ps==='AV')&&O.xi[k2]!=null&&hasT(P(O.xi[k2]),'slow')).length;if(ns)q*=1+.05*ns*(O.tac.li===2?1.6:1)}}q=clamp(q,.03,.92);
   this.ball=[ri(30,70),i?ri(6,18):ri(82,94)];
   const nm=id=>pname(P(id));
   if(pen)this.say('Elfmeter für '+this.tn(i)+'! '+nm(sh)+' läuft an …','pen',i);
@@ -250,11 +250,11 @@ class Match{
   }else{const ot=R()<.45;if(ot)S.onT++;const r=pen||ot?'saved':Math.random()<.35?'blocked':'wide';if(this.vz)this.vzShot(i,sh,q,pen,r,kind,head);
    this.say(pen?K+' hält den Elfmeter von '+nm(sh)+'!':head?(ot?'Kopfball '+nm(sh)+' – '+K+' pariert!':'Kopfball '+nm(sh)+' … knapp drüber!'):kind==='f'?(ot?K+' fischt den Freistoß von '+nm(sh)+' aus dem Winkel!':nm(sh)+' setzt den Freistoß in die Mauer.'):fillT(pick(TX.miss.filter(x=>!x.includes('Kopfball'))),{P:nm(sh),K,T:this.tn(i)}),'miss',i)}
  }
- card(i,red){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null&&x[1]>0);if(!cand.length)return;const[id,k]=pick(cand);
+ card(i,red){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null&&x[1]>0);if(!cand.length)return;let[id,k]=pick(cand);if(hasT(P(id),'fair')&&R()<.6)return;if(!hasT(P(id),'hot')){const h=cand.find(x=>hasT(P(x[0]),'hot'));if(h&&R()<.3)[id,k]=h}
   if(!red){S.yc[id]=(S.yc[id]||0)+1;if(S.yc[id]<2){this.say(fillT(pick(TX.yellow),{P:pname(P(id))}),'yellow',i);return}this.say('Gelb-Rot für '+pname(P(id))+'! Das war eine Dummheit.','red',i);S.red.push([id,1])}
   else{this.say(fillT(pick(TX.red),{P:pname(P(id))}),'red',i);S.red.push([id,2])}
   S.xi[k]=null;this.rate();}
- injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;const[id,k]=pick(cand);S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
+ injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;let[id,k]=pick(cand);if(hasT(P(id),'iron')&&R()<.65)return;if(!hasT(P(id),'inj')){const h=cand.find(x=>hasT(P(x[0]),'inj'));if(h&&R()<.3)[id,k]=h}S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
   S.xi[k]=null;if(S.subs<5){const pos=S.slots[k];let best=null,bv=-1;for(const b of S.bench){const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null){this.sub(i,k,best,true)}}this.rate();}
  sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;
   this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
@@ -262,7 +262,7 @@ class Match{
   const pos=S.slots[worst];let best=null,bv=-1;for(const b of S.bench){if(P(b).p==='TW')continue;const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null&&bv>wv-10)this.sub(i,worst,best)}
  shootout(){const ord=i=>{const S=this.s[i];const on=S.xi.filter(x=>x!=null);const l=((S.tk&&S.tk.pso)||[]).filter(id=>on.includes(id));return l.concat(on.filter(id=>!l.includes(id)).sort((a,b)=>(P(a).p==='TW')-(P(b).p==='TW')||skv(P(b))[2]-skv(P(a))[2]))};
   const L=[ord(0),ord(1)];const gk=i=>{const id=this.s[i].xi[0];return id!=null?peff(P(id),'TW'):40};
-  const pr=(id,i)=>{const p=P(id);return clamp(.52+skv(p)[2]*.0042+p.fo*.008+(p.mo-60)*.0015-(gk(1-i)-65)*.003,.45,.93)};
+  const pr=(id,i)=>{const p=P(id);const g=this.s[1-i].xi[0];return clamp(.52+skv(p)[2]*.0042+p.fo*.008+(p.mo-60)*.0015-(gk(1-i)-65)*.003+(hasT(p,'nerve')?.05:0)-(hasT(p,'nerv')?.08:0)-(g!=null&&hasT(P(g),'pk')?.07:0),.4,.95)};
   const p=[0,0],n=[0,0];if(this.txt)this.say('Elfmeterschießen!','half');
   const kick=i=>{const id=L[i][n[i]%L[i].length];n[i]++;const ok=R()<pr(id,i);if(ok)p[i]++;if(this.txt)this.say((ok?'✔ ':'✘ ')+pname(P(id))+(ok?' verwandelt.':R()<.6?' scheitert am Torwart.':' schießt vorbei.')+' ('+p[0]+':'+p[1]+')',ok?'info':'miss',i);return ok};
   for(let k=0;k<5;k++){for(let i=0;i<2;i++){kick(i);const left=[5-n[0],5-n[1]];if(p[0]+left[0]<p[1]||p[1]+left[1]<p[0])break}if(p[0]+(5-n[0])<p[1]||p[1]+(5-n[1])<p[0])break}
@@ -285,15 +285,15 @@ class Match{
    const newSus=new Set();
    const cc=this.comp==='P'||this.comp==='E'?this.comp:'L';const setSus=(p,v)=>{if(cc==='L')p.sus=Math.max(p.sus||0,v);else{p.susc=p.susc||{};p.susc[cc]=Math.max(p.susc[cc]||0,v)}};
    S.red.forEach(([id,n])=>{setSus(P(id),n+1);P(id).st[4]++;newSus.add(id)});
-   S.inj.forEach(id=>{P(id).inj=ri(1,6)});
+   S.inj.forEach(id=>{P(id).inj=ri(1,6)+(hasT(P(id),'inj')?2:0)});
    for(const id of S.played){const p=P(id);const pos=p.p;let g=3.6+gauss()*.45-res*.4-(S.gl[id]||0)*.9-(S.as[id]||0)*.4;
     if(pos==='TW'||pos==='IV'||pos==='AV')g+=ga===0?-.6:ga>1?(ga-1)*.3:0;
     if(S.red.some(r=>r[0]===id))g+=1.5;g-=(p.s-cl.ts)/15;g=clamp(Math.round(g*2)/2,1,6);gr[id]=g;
     p.st[0]++;p.st[1]+=S.gl[id]||0;p.st[2]+=S.as[id]||0;p.st[5]+=g;p.st[6]++;p.ct[0]++;p.ct[1]+=S.gl[id]||0;
     {const ck=this.comp==='E'?(this.euk||'E'):this.comp==='P'?'P':'L';const cs=(p.cs=p.cs||{});const c=cs[ck]||(cs[ck]=[0,0,0]);c[0]++;c[1]+=S.gl[id]||0;c[2]+=S.as[id]||0}
     if(S.yc[id]===1){p.st[3]++;if(cc==='L'&&p.st[3]%5===0){setSus(p,2);newSus.add(id)}}
-    p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3-((S.tac.tp||1)-1)*2-(S.tac.bv?2:0),20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
-   for(const id of cl.sq){const p=P(id);if(!newSus.has(id)){if(cc==='L'){if(p.sus>0)p.sus--}else if(p.susc&&p.susc[cc]>0)p.susc[cc]--};p.mo=clamp(p.mo+res*4+(S.played.has(id)?1:-1),0,100)}
+    p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3-((S.tac.tp||1)-1)*2-(S.tac.bv?2:0)+(hasT(p,'fit')?4:0)-(hasT(p,'fitw')?4:0),20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
+   for(const id of cl.sq){const p=P(id);if(!newSus.has(id)){if(cc==='L'){if(p.sus>0)p.sus--}else if(p.susc&&p.susc[cc]>0)p.susc[cc]--};p.mo=clamp(p.mo+(res*4+(S.played.has(id)?1:-1))*(hasT(p,'moody')?1.8:1)-(hasT(p,'moody')&&!S.played.has(id)?2:0),0,100)}
   });
   const det=this.s.map(S=>({pl:[...S.played],sin:[...(S.sin||[])],bn:[...S.bench],gl:{...S.gl},as:{...S.as}}));
   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:this.sc.map(x=>[x[0],x[1],x[2],x[3]]),gr,det};
@@ -472,10 +472,10 @@ function weeklyTraining(kind){trInit();calInit();
  for(const id in G.P){const p=G.P[id];if(p.cl<0)continue;const user=p.cl===G.uc&&!(p.res&&RT);
   let g=(p.res&&RT&&p.cl===G.uc)?RT.g*prep*(p.a>23&&G.res.foc==='jung'?.7:1):(user?1.6*gi*gMix*(.35+.65*vol)*trainMult()*hall*(1+.25*stf('co'))*(p.p==='TW'?1+.4*stf('tw'):1):1)*prep;let rec=(p.res&&RT&&p.cl===G.uc)?RT.rec:user?fr+rMix+(1-vol)*8+recBonus()+5*stf('ath')+3*stf('ern'):13;
   if(p.inj>0){p.inj--;if(user&&p.inj>0&&R()<facL('tc','regen')*.08+stf('phy')*.3)p.inj--}
-  if(p.a<=24&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.0065*g*(.5+R())*eliteF(p.s));
+  if(p.a<=24&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.0065*g*(.5+R())*eliteF(p.s)*(hasT(p,'lazy')?.7:1));
   else if(p.a>=31)p.s-=.025*(p.a-30)*R()*(user?1.15-.3*Math.min(1,vol)*(1-sh.regen):1);
   p.fi=clamp(p.fi+rec*(.7+R()*.6),0,100);p.fo*=.92;p.mo+=((user?70+8*stf('psy')+3*stf('zw')+3*stf('tm'):70)-p.mo)*.06;
-  if(user){if(R()<.004*ir*vol*injMult()*(1-.35*stf('arzt'))&&p.inj<=0){p.inj=ri(1,4);news(pname(p)+' hat sich im Training verletzt ('+p.inj+' Wo.).','inj')}p.mo=Math.min(100,p.mo+2*sh.regen);if(inten===2)p.mo=Math.max(0,p.mo-.5*vol)}
+  if(user){if(R()<.004*ir*vol*injMult()*(hasT(p,'inj')?1.7:hasT(p,'iron')?.4:1)*(1-.35*stf('arzt'))&&p.inj<=0){p.inj=ri(1,4);news(pname(p)+' hat sich im Training verletzt ('+p.inj+' Wo.).','inj')}p.mo=Math.min(100,p.mo+2*sh.regen);if(inten===2)p.mo=Math.max(0,p.mo-.5*vol)}
  }
 }
 // ---- Transfers ----
@@ -2189,3 +2189,26 @@ function piMod(S,k){const r={d:1,m:1,a:1,sw:1,aw:1,md:0};const ins=piIns(S,k);if
 function markedSlots(S,O){const out=new Set();if(!O||!O.slots||O.cid!==G.uc)return out;
  O.slots.forEach((pos,k)=>{const ins=piIns(O,k);if(!ins||!ins.md)return;const want=ins.md===1?['DM','ZM','OM']:['ST','FL','OM'];let best=-1,bv=-1;S.slots.forEach((p2,j)=>{const id=S.xi[j];if(id==null||!want.includes(p2))return;const v=peff(P(id),p2);if(v>bv){bv=v;best=j}});if(best>=0)out.add(best)});return out}
 function tkAuto(cl){const on=(cl.xi||[]).filter(x=>x!=null&&P(x));const by=k=>on.filter(id=>P(id).p!=='TW').sort((a,b)=>skv(P(b))[k]-skv(P(a))[k]);return{ec:by(0).slice(0,3),fs:by(0).slice(0,3),el:by(2).slice(0,3),pso:by(2).slice(0,5)}}
+
+// ---------- Stärken und Schwächen ----------
+const TRAITS={
+ fk:['🎯','Freistoßspezialist','Standardwert sehr hoch: gefährlich bei Freistößen und Ecken',1],pen:['🥅','Elfmeterschütze','Elfmeterwert sehr hoch: verwandelt fast immer',1],head:['🦒','Kopfballungeheuer','Kopfballwert sehr hoch: Gefahr bei Ecken und Flanken',1],
+ pk:['🧤','Elfmeterkiller','Torhüter: hält deutlich mehr Elfmeter',1],ref:['⚡','Reflexmonster','Torhüter: pariert öfter Großchancen',1],fit:['🔋','Konditionswunder','Verliert im Spiel weniger Fitness',1],sniper:['⚽','Torjäger','Höhere Trefferquote bei Abschlüssen',1],
+ pass:['🧭','Passgenie','Mehr Vorlagen, stärkt das Mittelfeld',1],lead:['👑','Führungsspieler','Hebt die Moral, stärkt die Mannschaft',1],nerve:['🧊','Nervenstark','Besser in Pokal- und Europapokalspielen und im Elfmeterschießen',1],
+ iron:['🛡️','Unverwüstlich','Verletzt sich selten',1],joker:['🃏','Joker','Trifft öfter, wenn er eingewechselt wird',1],fair:['🤝','Fairer Zweikämpfer','Bekommt selten Karten',1],fast:['💨','Sprintstark','Gefährlich bei Kontern und gegen hohe Abwehrlinien',1],
+ headw:['🪶','Kopfball schwach','Kaum Gefahr bei Flanken, verliert Luftduelle',0],penw:['❌','Schwacher Elferschütze','Vergibt öfter vom Punkt',0],inj:['🩹','Verletzungsanfällig','Fällt öfter und länger aus',0],lazy:['😴','Trainingsfaul','Entwickelt sich langsamer',0],
+ hot:['🔥','Heißsporn','Mehr gelbe und rote Karten',0],nerv:['😰','Nervenschwach','Schwächer in wichtigen Spielen und im Elfmeterschießen',0],fitw:['🪫','Konditionsschwach','Baut im Spiel schneller ab',0],moody:['🌧️','Launisch','Moral schwankt stark, unzufrieden auf der Bank',0],
+ gkout:['🧈','Fängt keine Flanken','Torhüter: unsicher bei Ecken und Flanken',0],feet:['🦶','Schlecht mit dem Fuß','Torhüter: schwaches Aufbauspiel, schwächt das Mittelfeld',0],slow:['🐢','Langsam','Anfällig gegen schnelle Gegner, besonders mit hoher Abwehrlinie',0]};
+const TR_GK_P=['pk','ref','lead','nerve','iron'],TR_GK_N=['gkout','feet','inj','nerv','moody'];
+const TR_F_P=['fit','sniper','pass','lead','nerve','iron','joker','fair','fast'],TR_F_N=['inj','lazy','hot','nerv','fitw','moody','slow'];
+const TR_X={fit:'fitw',fitw:'fit',iron:'inj',inj:'iron',nerve:'nerv',nerv:'nerve',fair:'hot',hot:'fair',fast:'slow',slow:'fast'};
+const TRC=new Map();
+function trInnate(p){const gk=p.p==='TW';const key=(gk?'g':'f')+p.id;const c0=TRC.get(p.id);if(c0&&c0.k===key)return c0;let h=hash('tr'+p.id);const rnd=()=>{h=Math.imul(h^(h>>>15),2246822507)>>>0;h=(h^(h>>>13))>>>0;return h/4294967296};
+ const P0=(gk?TR_GK_P:TR_F_P).filter(k=>!(k==='sniper'&&!['ST','FL','OM'].includes(p.p))&&!(k==='pass'&&!['ZM','OM','DM','AV'].includes(p.p))&&!(k==='joker'&&!['ST','FL','OM'].includes(p.p)));const N0=gk?TR_GK_N:TR_F_N;
+ const pos=[],neg=[];const q=clamp((p.pt||p.s)-55,0,40)/40;const take=(L,out)=>{const c=L.filter(k=>!out.includes(k)&&!pos.includes(TR_X[k])&&!neg.includes(TR_X[k]));if(c.length)out.push(c[Math.floor(rnd()*c.length)])};
+ if(rnd()<.25+q*.45)take(P0,pos);if(rnd()<.08+q*.25)take(P0,pos);if(rnd()<.38-q*.12)take(N0,neg);if(rnd()<.08)take(N0,neg);
+ const r={k:key,p:pos,n:neg};TRC.set(p.id,r);return r}
+function ptraits(p){const t=trInnate(p);const v=skv(p);const gk=p.p==='TW';const pos=t.p.slice(),neg=t.n.slice();
+ if(!gk){const o=p.sko;if(o[0]>=16&&v[0]>=55)pos.unshift('fk');if(o[2]>=16&&v[2]>=55)pos.unshift('pen');if(o[1]>=16&&v[1]>=55)pos.unshift('head');if(o[1]<=-16)neg.unshift('headw');if(o[2]<=-16)neg.unshift('penw')}
+ return{pos:[...new Set(pos)],neg:[...new Set(neg)]}}
+function hasT(p,k){if(!p)return false;const t=trInnate(p);return t.p.includes(k)||t.n.includes(k)}
