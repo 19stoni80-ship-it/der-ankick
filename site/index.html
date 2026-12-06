@@ -175,6 +175,14 @@ section{padding:110px 0}
 .card .row .btn{flex:1 1 170px;width:auto;white-space:nowrap}
 .small{font-size:14.5px;color:var(--mu);margin:18px 0 0}
 .small a{color:var(--ink);font-weight:600}
+dialog#ldlg{border:0;padding:0;background:transparent;width:min(460px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 32px);overflow:auto}
+dialog#ldlg::backdrop{background:rgba(7,9,13,.66);backdrop-filter:blur(3px)}
+dialog#ldlg[open]{animation:lin .22s ease-out}@keyframes lin{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){dialog#ldlg[open]{animation:none}}
+[hidden]{display:none!important}
+dialog#ldlg .card{margin:0;position:relative}
+.dx{position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:#fff;color:#111;font:400 26px/1 sans-serif;cursor:pointer}
+.dx:hover{background:#f3f3f3}.dx:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .who,.pwc{display:none}
 .card.in #lform{display:none}.card.in .who{display:block}
 .card.pwmode .who,.card.pwmode #lform{display:none}.card.pwmode .pwc{display:block}
@@ -226,7 +234,7 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
       <a href="#wettbewerbe">Wettbewerbe</a>
       <a href="#verein">Dein Verein</a>
       <a class="hbk" href="/handbuch.html">Handbuch</a>
-      <a class="btn red" href="#anmelden">Anmelden</a>
+      <a class="btn red" href="#anmelden" data-login>Anmelden</a>
     </nav>
   </div>
 </header>
@@ -239,7 +247,7 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
       <h1>Der <b>Ankick</b></h1>
       <p class="lead">Der Fußballmanager im Browser. Übernimm einen Verein, stell die Elf auf, verhandle mit Spielern, Beratern und Sponsoren, fördere deine U23 und den Nachwuchs, bau ein neues Stadion – und führe deinen Klub Saison für Saison bis in den Europapokal.</p>
       <div class="cta">
-        <a class="btn red" href="#anmelden">Anmelden und spielen</a>
+        <a class="btn red" href="#anmelden" data-login>Jetzt spielen</a>
         <a class="btn line" href="/handbuch.html">📖 Zum Handbuch</a>
       </div>
       <div class="stats">
@@ -443,6 +451,8 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
 </section>
 </main>
 
+<dialog id="ldlg" aria-label="Anmelden"><button type="button" class="dx" id="ldx" aria-label="Schließen">×</button><div id="lslot"></div></dialog>
+
 <footer>
   <div class="wrap">
     <span class="brand"><span>DER <b>ANKICK</b></span></span>
@@ -495,6 +505,16 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
     catch(x){err.textContent=x.message}
     $('#pbtn').disabled=false;
   });
+
+  /* „Jetzt spielen“ / „Anmelden“: Anmeldung im Fenster wie bei Die Erben; angemeldet direkt „Weiter zum Spiel“ */
+  const dlg=$('#ldlg'),home=card.parentNode,next=card.nextSibling;
+  function openLogin(){if(!dlg||!dlg.showModal)return false;$('#lslot').appendChild(card);dlg.showModal();
+    setTimeout(()=>{const f=card.classList.contains('pwmode')?$('#po'):card.classList.contains('in')?card.querySelector('.who .btn'):$('#lu');if(f)f.focus()},60);return true}
+  dlg.addEventListener('close',()=>{home.insertBefore(card,next)});
+  $('#ldx').addEventListener('click',()=>dlg.close());
+  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+  document.querySelectorAll('[data-login]').forEach(a=>a.addEventListener('click',e=>{if(openLogin())e.preventDefault()}));
+  if(q.has('anmelden')&&!q.has('passwort'))api('/api/me').catch(()=>null).then(()=>openLogin()); // vom Spiel hierher geschickt: gleich das Anmeldefenster
   $('#lout').addEventListener('click',async()=>{try{await api('/api/logout',{method:'POST',body:{}})}catch(_){}location.href='/'});
 })();
 </script>
