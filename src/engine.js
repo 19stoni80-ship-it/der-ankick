@@ -256,7 +256,7 @@ class Match{
   S.xi[k]=null;this.rate();}
  injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;let[id,k]=pick(cand);if(hasT(P(id),'iron')&&R()<.65)return;if(!hasT(P(id),'inj')){const h=cand.find(x=>hasT(P(x[0]),'inj'));if(h&&R()<.3)[id,k]=h}S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
   S.xi[k]=null;if(S.subs<5){const pos=S.slots[k];let best=null,bv=-1;for(const b of S.bench){const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null){this.sub(i,k,best,true)}}this.rate();}
- sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;
+ sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;(S.sw=S.sw||[]).push({m:this.min,o:out,n:inId,inj:!!forced});
   this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
  autoSub(i){const S=this.s[i];if(S.subs>=4||!S.bench.length)return;let worst=-1,wv=1e9;S.xi.forEach((id,k)=>{if(id==null||k===0)return;const v=peff(P(id),S.slots[k])-(P(id).fi<75?8:0)+R()*6;if(v<wv){wv=v;worst=k}});if(worst<0)return;
   const pos=S.slots[worst];let best=null,bv=-1;for(const b of S.bench){if(P(b).p==='TW')continue;const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null&&bv>wv-10)this.sub(i,worst,best)}

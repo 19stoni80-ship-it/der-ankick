@@ -106,6 +106,8 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .txe{display:grid;grid-template-columns:36px 1fr;gap:8px;padding:7px 0;border-bottom:1px solid #edf0f4;font-size:15.5px;line-height:1.5;animation:txin .25s ease}.txe .m{color:var(--mu);font:700 14px/1.5 "Saira Condensed",sans-serif;text-align:right}
 .txe.big{font-weight:700}.txe.sus{color:var(--mu);font-style:italic}.txe.goal{background:#fff6d6;border-radius:8px;padding:9px 8px;font-weight:800;font-size:17px}.txe.conf{color:#1d5fa8;font-size:14.5px}.txe.sum{background:#f3f5f8;border-radius:8px;padding:8px;font-size:14px}
 @keyframes txin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.txe{animation:none}}
+.swin{color:var(--ok);font-size:12.5px;font-weight:700;margin-left:6px;white-space:nowrap}.swout{color:var(--acc2);font-size:12.5px;font-weight:700;margin-left:6px;white-space:nowrap}.subrow td{background:#f5f7fa}.subrow td:nth-child(2){padding-left:18px}.rev{white-space:nowrap;font-size:14px;letter-spacing:1px}
+.ycard,.rcard,.yrcard{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-left:2px}.ycard{background:#f0b400}.rcard{background:#d62828}.yrcard{background:linear-gradient(135deg,#f0b400 50%,#d62828 50%)}
 .cfrow{display:flex;justify-content:space-between;gap:8px;padding:5px 4px;border-bottom:1px solid var(--ln);font-size:13.5px}.cfrow.flash{background:#fff3c4;border-radius:5px}
 .tvov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:16px}
 .tvbox{position:relative;width:min(960px,100%);aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
@@ -959,7 +961,7 @@ class Match{
   S.xi[k]=null;this.rate();}
  injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;let[id,k]=pick(cand);if(hasT(P(id),'iron')&&R()<.65)return;if(!hasT(P(id),'inj')){const h=cand.find(x=>hasT(P(x[0]),'inj'));if(h&&R()<.3)[id,k]=h}S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
   S.xi[k]=null;if(S.subs<5){const pos=S.slots[k];let best=null,bv=-1;for(const b of S.bench){const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null){this.sub(i,k,best,true)}}this.rate();}
- sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;
+ sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=5||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;(S.sw=S.sw||[]).push({m:this.min,o:out,n:inId,inj:!!forced});
   this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
  autoSub(i){const S=this.s[i];if(S.subs>=4||!S.bench.length)return;let worst=-1,wv=1e9;S.xi.forEach((id,k)=>{if(id==null||k===0)return;const v=peff(P(id),S.slots[k])-(P(id).fi<75?8:0)+R()*6;if(v<wv){wv=v;worst=k}});if(worst<0)return;
   const pos=S.slots[worst];let best=null,bv=-1;for(const b of S.bench){if(P(b).p==='TW')continue;const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null&&bv>wv-10)this.sub(i,worst,best)}
@@ -2949,7 +2951,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='c28a272c8100';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='33ad9b2a2dd4';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3442,7 +3444,13 @@ function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn 
 function reportModal(){
  const m=UI.m;const res=m.finalize();const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
  const sc=res.sc.map(([mi,pid,i,k])=>`<div class="small">${mi}' ${esc(pname(P(pid)))}${k?' (Elfm.)':''} <span class="mu">${esc(C(m.s[i].cid).name)}</span></div>`).join('')||'<div class="small mu">Keine Tore.</div>';
- const rows=[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<tr><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num"><b style="color:${res.gr[p.id]<=2.5?'var(--ok)':res.gr[p.id]>=4.5?'var(--acc2)':'inherit'}">${res.gr[p.id].toFixed(1)}</b></td><td class="num">${S.gl[p.id]?S.gl[p.id]+' Tor':''}</td></tr>`).join('');
+ const sw=S.sw||[];const sin=S.sin||new Set();const starters=[...S.played].filter(id=>!sin.has(id)).map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]);const done=new Set();const order=[];
+ const add=(id,sub)=>{if(done.has(id))return;done.add(id);order.push([id,sub]);sw.filter(w=>w.o===id).forEach(w=>add(w.n,1))};starters.forEach(p=>add(p.id,0));[...S.played].forEach(id=>add(id,1));
+ const injSet=new Set(S.inj||[]);
+ const rows=order.map(([id,sub])=>{const p=P(id);const g=res.gr[id];const wi=sw.find(w=>w.n===id),wo=sw.find(w=>w.o===id);const red=S.red.find(r=>r[0]===id);
+  const tag=(wi?`<span class="swin" title="eingewechselt">▲ ${wi.m}'</span>`:'')+(wo?`<span class="swout" title="${wo.inj?'verletzt ausgewechselt':'ausgewechselt'}">${wo.inj?'✚ ':''}▼ ${wo.m}'</span>`:injSet.has(id)?'<span class="swout" title="verletzt">✚</span>':'')+(red?`<span class="swout" title="${red[1]===1?'Gelb-Rot':'Rot'}">${red[1]===1?'Gelb-Rot':'Rot'}</span>`:'');
+  const ev='⚽'.repeat(S.gl[id]||0)+'👟'.repeat(S.as[id]||0)+(S.yc[id]&&!red?'<span class="ycard" title="Gelb"></span>':'')+(red?`<span class="${red[1]===1?'yrcard':'rcard'}" title="${red[1]===1?'Gelb-Rot':'Rot'}"></span>`:'');
+  return `<tr class="${sub?'subrow':''}"><td>${posTag(p.p)}</td><td>${sub?'<span class="mu">↳</span> ':''}${plink(p)} ${tag}</td><td class="rev">${ev}</td><td class="num"><b style="color:${g<=2.5?'var(--ok)':g>=4.5?'var(--acc2)':'inherit'}">${g!=null?g.toFixed(1):'–'}</b></td></tr>`}).join('')+`<tr><td colspan="4" class="small mu" style="padding-top:8px">▲ eingewechselt · ▼ ausgewechselt · ✚ verletzt · ⚽ Tor · 👟 Vorlage · <span class="ycard"></span> Gelb · <span class="rcard"></span> Rot</td></tr>`;
  clearTimeout(UI.timer);
  modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
  ${res.pens?`<p style="text-align:center">Elfmeterschießen ${res.pens[0]}:${res.pens[1]}</p>`:''}<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Tore</h3>${sc}</div><div class="card scroll"><h3>Noten</h3><table><tbody>${rows}</tbody></table></div></div>
