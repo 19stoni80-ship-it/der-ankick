@@ -289,7 +289,7 @@ SCR.historie=()=>{
  return `<h2>Historie</h2><div class="grid g2"><div class="card scroll"><h3>Deine Karriere</h3><table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th></tr></thead><tbody>${h.map(x=>`<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Noch keine Saison abgeschlossen.</td></tr>'}</tbody></table></div>
  <div class="card scroll"><h3>Meister ${last?seasonLbl(last.y):''}</h3>${last&&last.eu?`<p>${['cl','el','ecl'].map(k=>last.eu[k]!=null?EU_NAMES[k]+': <b>'+esc(C(last.eu[k]).name)+'</b>':'').filter(Boolean).join('<br>')}</p>`:''}${last?`<table><tbody>${G.L.map(L=>`<tr><td>${esc(lgName(L))}</td><td><b>${esc(C(last.champs[L.id]).name)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu">Erscheint nach der ersten Saison.</p>'}</div></div>${(G.ythist||[]).length?`<div class="card scroll" style="margin-top:14px"><h3>Jugendturniere</h3><table><tbody>${G.ythist.slice(0,12).map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${YT_K[h.kind].ico} ${YT_K[h.kind].n} ${h.ag}</td><td>Sieger <b>${esc(h.win)}</b></td><td class="num">wir: ${h.us}.</td></tr>`).join('')}</tbody></table></div>`:''}${(G.stdhist||[]).length?`<div class="card scroll" style="margin-top:14px"><h3>Stadion</h3><table><tbody>${G.stdhist.slice(0,10).map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${esc(h.t)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
 };
-SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">
+SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">${prefCardHTML()}
  <div class="card"><h3>Spielstand</h3><p class="small mu" style="margin:0 0 10px">Bis zu 5 Spielstände speichern, laden und löschen. Zusätzlich speichert das Spiel nach jeder Woche automatisch${SRV.on?' (alle paar Minuten auch auf dem Server)':' in diesem Browser'}.</p><div class="row"><button class="btn red" data-a="slots">Spielstände …</button><button class="btn" data-a="export">Spielstand kopieren</button></div>
  <details style="margin-top:12px"><summary>Spielstand einfügen</summary><textarea id="imp" placeholder="Kopierten Spielstand hier einfügen"></textarea><button class="btn sm" data-a="import" style="margin-top:6px">Laden</button></details></div>
  ${SRV.on?`<div class="card"><h3>Konto</h3><p class="small mu" style="margin:0 0 10px">Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b> (${esc(SRV.user.username)}). Deine Spielstände liegen auf dem Server.</p><div class="row"><a class="btn" href="/?passwort=1">Passwort ändern</a>${SRV.user.admin?'<a class="btn" href="/verwaltung">Verwaltung · Zugänge</a>':''}<button class="btn" data-a="logout">Abmelden</button></div></div>`:''}<div class="card"><h3>Vereinseditor</h3><label>Name deines Vereins<br><input type="text" id="rn" value="${esc(UC().name)}" maxlength="40" style="width:100%"></label><button class="btn" data-a="rename" style="margin-top:8px">Übernehmen</button></div>
@@ -405,13 +405,13 @@ function weiter(){
  const h=C(f.h),a=C(f.a);f.att=matchAtt(f);const missing=UC().sq.map(P).filter(p=>susIn(p)>0||p.inj>0);
  modal(`<h2>${esc(stepLbl(G.step))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>${attBox(f.att)}${tvHint(f)?`<p class="small" style="margin:0 0 8px"><b>${tvHint(f)}</b></p>`:''}${missing.length?`<p class="small" style="margin:0 0 8px"><b>Es fehlen:</b> ${missing.map(p=>esc(pname(p))+' <span class="mu">('+(p.inj>0?'verletzt, '+p.inj+' W.':'gesperrt, noch '+susIn(p)+' '+({P:'Pokalspiel',E:'Europapokalspiel'}[stepComp()]||'Ligaspiel')+(susIn(p)>1?'e':''))+')</span>').join(' · ')}</p>`:''}
  <p class="mu small">${f.agg?'Rückspiel – Hinspiel '+f.agg[1]+':'+f.agg[0]+' aus unserer Sicht '+(f.h===G.uc?f.agg[0]+':'+f.agg[1]:f.agg[1]+':'+f.agg[0])+'. ':''}${f.neutral?'Endspiel auf neutralem Platz.':f.h===G.uc?'Heimspiel.':'Auswärtsspiel bei '+esc(h.name)+'.'} Formation ${UC().form}, ${ALIGN[UC().tac.a+2]}.</p>
- <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`);
+ <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="liveText">Text-Live</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`);
  UI.fx=f;
 }
 function nextFriendly(){const e=UI.frq.shift();if(!e)return doFinish(UI.mainRes);const hm=e.home!==false;const f={h:hm?G.uc:e.opp,a:hm?e.opp:G.uc,fr:e};f.att=matchAtt(f);UI.fx=f;const h=C(f.h),a=C(f.a);
  modal(`<h2>Testspiel · ${esc(fmtWD(e.d))}</h2><div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>${attBox(f.att)}
  <p class="mu small">Freundschaftsspiel ${hm?'im eigenen Stadion':'auswärts'} – zählt nicht für Tabelle und Statistik. ${hm?'Zuschauereinnahmen ca. '+fmtM(e.inc):'Antrittsgage '+fmtM(e.inc)}. Gut, um Spieler zu testen: Aufstellung und Wechsel wie im Pflichtspiel.</p>
- <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`)}
+ <div class="row"><button class="btn red" data-a="live" autofocus>Live ansehen</button><button class="btn" data-a="liveText">Text-Live</button><button class="btn" data-a="instant">Sofortergebnis</button><button class="btn" data-a="toAufst">Aufstellung ändern</button></div>`)}
 const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const cdist=(a,b)=>{const x=hx(a),y=hx(b);return Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])+Math.abs(x[2]-y[2])};
 function liveCols(m){const h=C(m.s[0].cid).col,a=C(m.s[1].cid).col;let ac=a[0];if(cdist(h[0],ac)<160)ac=cdist(h[0],a[1])>=160?a[1]:(cdist(h[0],'#ffffff')>200?'#ffffff':'#ffd100');return[h[0],ac]}
 function attBox(a,live){if(!a)return '';const pct=a.where==='neutral'?100:Math.round(a.n/a.cap*100);const full=a.where!=='neutral'&&a.n>=a.cap*.99;
@@ -421,10 +421,10 @@ const LVT=[['live','Live'],['shots','Torschüsse'],['heat','Heatmap'],['flow','V
 function liveModal(){
  const m=UI.m;const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];UI.lv='live';UI.hl=UI.hl||false;
  modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div><div class="score" id="lsc">0:0</div><div class="mclock" id="lmin">0'</div></div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
- <div class="row lvbar" style="margin-top:10px;justify-content:space-between"><div class="row" style="gap:6px"><button class="btn" id="lpause" data-a="lpause">Pause</button>${[1,2,4].map(s=>`<button class="btn sm ${UI.sp===s?'on':''}" data-a="lsp" data-v="${s}">${s}×</button>`).join('')}<button class="btn sm ${UI.hl?'on':''}" data-a="lhl" id="lhlb">Nur Highlights</button><button class="btn sm" data-a="lend">Zum Ende</button></div><div class="row" style="gap:6px" id="lvtabs">${lvTabs()}</div></div>
- <div class="grid lvgrid" style="margin-top:10px"><div><div id="lview">${lvPitch(m)}</div><div class="small mu" id="lcap" style="margin-top:6px;min-height:1.4em"></div><div id="lstat" style="margin-top:6px"></div></div>
- <div><div id="ltac"></div><ul class="ticker" id="ltick"></ul></div></div>`,true);
- UI.paused=false;UI.shown=0;lvInit(m);drawLive();loop();
+ <div class="row lvbar" style="margin-top:10px;justify-content:space-between"><div class="row" style="gap:6px"><button class="btn" id="lpause" data-a="lpause">Pause</button>${[1,2,4].map(s=>`<button class="btn sm ${UI.sp===s?'on':''}" data-a="lsp" data-v="${s}">${s}×</button>`).join('')}<button class="btn sm ${UI.hl?'on':''}" data-a="lhl" id="lhlb">Nur Highlights</button><button class="btn sm" data-a="lend">Zum Ende</button><button class="btn sm" data-a="lsubOpen">🔁 Wechsel</button><button class="btn sm ${tvOn()?'on':''}" data-a="ltv" id="ltvb">🎬 Torvideo ${tvOn()?'an':'aus'}</button></div><div class="row" style="gap:6px"><span class="sgm"><button class="${UI.lmode!=='text'?'on':''}" data-a="lmode" data-v="2d">2D</button><button class="${UI.lmode==='text'?'on':''}" data-a="lmode" data-v="text">Text</button></span><span id="lvtabs" class="row" style="gap:6px;${UI.lmode==='text'?'display:none':''}">${lvTabs()}</span></div></div>
+ <div class="grid lvgrid lvwrap ${UI.lmode==='text'?'txt':''}" id="lvwrap" style="margin-top:10px"><div><div id="lview">${lvPitch(m)}</div><div id="ltext" class="ltext"></div><div class="small mu" id="lcap" style="margin-top:6px;min-height:1.4em"></div><div id="lstat" style="margin-top:6px"></div></div>
+ <div><div id="ltac"></div><div id="lconf"></div><ul class="ticker" id="ltick"></ul></div></div>`,true);
+ UI.paused=false;UI.shown=0;UI.vg=0;UI.vidOn=false;UI.TX={q:[],last:0,lm:0,fill:0};lvInit(m);if(UI.lmode==='text')txStart(m);drawLive();loop();
 }
 const lvTabs=()=>LVT.map(([k,t])=>`<button class="btn sm ${UI.lv===k?'on':''}" data-a="lvv" data-v="${k}">${t}</button>`).join('');
 function lvPitch(m){return `<div class="mpitch2"><svg id="lp" viewBox="-3 -3 111 74" aria-label="Spielfeld">${PITCH_SVG}<g id="lvz"></g><line id="loff" x1="0" y1="0" x2="0" y2="68" stroke="#ffd166" stroke-width=".35" stroke-dasharray="1 1" opacity="0"/><g id="lpl"></g><circle id="lball" cx="52.5" cy="34" r="1.05" fill="#fff" stroke="#111" stroke-width=".3"/></svg></div>`}
@@ -473,15 +473,17 @@ function lvFrame(now){const L=UI.LV;if(!L||!$('#lpl')){return}const dt=Math.min(
  const ol=$('#loff');if(ol){const show=UI.lv==='live'&&dl&&m.s[1-L.poss].tac.ab;ol.setAttribute('opacity',show?.85:0);if(dl){ol.setAttribute('x1',dl[1]);ol.setAttribute('x2',dl[1])}}
  UI.raf=requestAnimationFrame(lvFrame)}
 function loop(){clearTimeout(UI.timer);const m=UI.m;if(!m||UI.paused)return;const L=UI.LV;
+ if(UI.vidOn){UI.timer=setTimeout(loop,120);return}
+ if(UI.lmode==='text'&&UI.TX&&(UI.TX.q.length||UI.TX.run)){UI.timer=setTimeout(loop,60);return}
  if(L&&(L.busy||L.q.length)&&!$('#lpl')){L.q=[];L.busy=false;L.hold=null;L.focus=null}
  if(L&&(L.busy||L.q.length)&&!m.done){UI.timer=setTimeout(loop,40);return}
  if(m.done){drawLive();return endLiveUI()}
- m.step();lvMinute(m);drawLive();if(m.min===45&&!m.done){UI.paused=true;drawLive();tacPanel();return}
+ m.step();if(UI.lmode==='text')txMinute(m);else lvMinute(m);drawLive();if(m.min===45&&!m.done){UI.paused=true;drawLive();tacPanel();return}
  const quiet=UI.hl&&m.vz&&!m.vz.sh.some(e=>e.m===m.min);UI.timer=setTimeout(loop,quiet?25:{1:600,2:260,4:90}[UI.sp]);}
 function drawLive(){
- const m=UI.m;if(!$('#lsc'))return;const L=UI.LV;const hold=L&&L.hold&&L.hold.m===m.min?L.hold:null;const g=m.g.slice();if(hold)hold.goal.forEach(t=>g[t]--);
+ const m=UI.m;if(!$('#lsc'))return;const L=UI.LV;const hold=UI.lmode==='text'?(UI.TX&&UI.TX.hold&&UI.TX.hold.m===m.min?UI.TX.hold:null):(L&&L.hold&&L.hold.m===m.min?L.hold:null);const g=m.g.slice();if(hold)hold.goal.forEach(t=>g[t]--);
  $('#lsc').textContent=g[0]+':'+g[1];$('#lmin').textContent=(m.done&&!hold?'Ende':m.min+"'")+(m.agg?' · Gesamt '+(g[0]+m.agg[0])+':'+(g[1]+m.agg[1]):'')+(m.pens&&!hold?' · i.E. '+m.pens[0]+':'+m.pens[1]:'');
- const tk=$('#ltick');for(;UI.shown<m.log.length;UI.shown++){const e=m.log[UI.shown];if(hold&&e.m>=hold.m)break;const li=document.createElement('li');li.className=e.k;li.innerHTML=`<span class="m">${e.m}'</span><span>${esc(e.t)}</span>`;tk.prepend(li)}
+ const tk=$('#ltick');for(;UI.shown<m.log.length;UI.shown++){const e=m.log[UI.shown];if(hold&&e.m>=hold.m)break;if(e.k==='goal'&&UI.lmode!=='text'&&!/^Elfmeterschießen/.test(e.t))goalShown(m);const li=document.createElement('li');li.className=e.k;li.innerHTML=`<span class="m">${e.m}'</span><span>${esc(e.t)}</span>`;tk.prepend(li)}
  if(!hold&&$('#lcap')&&UI.lv==='live')$('#lcap').textContent=m.done?'Abpfiff.':'Live: Die Mannschaften verschieben sich mit dem Ball.';
  const LC=liveCols(m);const tot=m.pc[0]+m.pc[1]||1;const ps=Math.round(m.pc[0]/tot*100);const cards=i=>Object.values(m.s[i].yc).length+'/'+m.s[i].red.length;const xg=m.vz?m.vz.xg:[0,0];
  const st=(l,a,b,pa)=>`<div class="stat"><b>${a}</b><div><div class="mid small">${l}</div>${pa!=null?`<div class="split"><i style="width:${pa}%;background:${LC[0]==="#ffffff"?"#cbd5e1":LC[0]}"></i><i style="flex:1;background:${LC[1]==="#ffffff"?"#cbd5e1":LC[1]}"></i></div>`:''}</div><b class="num">${b}</b></div>`;
@@ -509,7 +511,7 @@ function tacPanel(){
  if(!UI.paused||m.done){el.innerHTML='';return}
  el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3>Taktik &amp; Wechsel <span class="small mu">${S.subs}/5 Wechsel</span></h3>
  <div class="ltgrid"><label class="small">Spielidee<select data-ch="ltI"><option value="">eigene Mischung</option>${TIDEAS.map(([n],i)=>`<option value="${i}" ${tIdea(tacN(S.tac))===i?'selected':''}>${n}</option>`).join('')}</select></label>${TACF.map(([k,l,opts])=>`<label class="small">${l}<select data-ch="ltX" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(tacN(S.tac)[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div>
- ${S.subs<5&&S.bench.length?`<div class="row"><select id="lout">${S.xi.map((id,k)=>[id,k]).reverse().map(([id,k])=>id!=null?`<option value="${k}">${S.slots[k]} ${esc(P(id).l)} (${Math.round(peff(P(id),S.slots[k]))})</option>`:'').join('')}</select><span>raus, rein:</span><select id="lin">${S.bench.map(id=>`<option value="${id}">${P(id).p} ${esc(P(id).l)} (${Math.round(P(id).s)})</option>`).join('')}</select><button class="btn sm on" data-a="lsub">Wechseln</button></div>`:'<p class="small mu">Keine Wechsel mehr möglich.</p>'}</div>`;
+ ${S.subs<5&&S.bench.length?`<div class="row"><select id="lout">${S.xi.map((id,k)=>[id,k]).reverse().map(([id,k])=>id!=null?`<option value="${k}">${S.slots[k]} ${esc(P(id).l)} (${Math.round(peff(P(id),S.slots[k]))}) · Fit ${Math.round(P(id).fi)} %</option>`:'').join('')}</select><span>raus, rein:</span><select id="lin">${S.bench.map(id=>`<option value="${id}">${P(id).p} ${esc(P(id).l)} (${Math.round(P(id).s)}) ${trEmo(P(id))}</option>`).join('')}</select><button class="btn sm on" data-a="lsub">Wechseln</button></div>`:'<p class="small mu">Keine Wechsel mehr möglich.</p>'}</div>`;
 }
 function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn red" data-a="report" style="margin-bottom:10px">Spielbericht ▸</button>`}
 function reportModal(){
@@ -663,12 +665,13 @@ const ACT={
  buy:v=>{const p=P(+v);const r=tryBuy(p.id,0,num('#bw'),+$('#by').value,readBo('bb'));save();playerModal(p.id,r.msg)},
  clubOffer:v=>{const p=P(+v);const r=clubNegotiate(p.id,num('#bf'));save();playerModal(p.id,r.msg)},
  dealX:v=>{dealCancel(+v);save();playerModal(+v,'Die Verhandlung mit dem Verein ist beendet.')},
- live:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
- instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();reportModal()},
+ liveText:()=>{UI.lmodeF='text';ACT.live()},
+ live:()=>{UI.lmode=UI.lmodeF||PREF().vm||'2d';UI.lmodeF=null;UI.tvm=null;UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
+ instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();UI.tvm=null;const P0=PREF();if(P0.tv&&P0.tvInst){const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const gl=m.sc.map((x,i)=>[x,i]).filter(([x])=>P0.tvAll||x[2]===ui);if(gl.length){tvSeq(m,gl.map(([,i])=>i),reportModal);return}}reportModal()},
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
- lend:()=>{clearTimeout(UI.timer);UI.m.run();UI.paused=false;if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
+ lend:()=>{clearTimeout(UI.timer);UI.m.run();UI.paused=false;if(UI.TX){UI.TX.q=[];UI.TX.run=false;UI.TX.hold=null;if(UI.lmode==='text')txLine(UI.m.min,'big','Abpfiff! Endstand '+UI.m.g[0]+':'+UI.m.g[1]+'.')}if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
  lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
  report:()=>reportModal(),
  afterMatch:()=>{const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
@@ -1639,5 +1642,65 @@ Object.assign(CH,{piSet:(v,el)=>{const[id,k]=el.dataset.k.split(':');const cl=UC
 function trIcons(p){if(talentHidden(p))return '';const t=ptraits(p);const b=(k,n)=>{const d=TRAITS[k];return `<span class="trb ${n?'n':''}" title="${d[1]}: ${d[2]}">${d[0]}</span>`};const h=t.pos.map(k=>b(k)).concat(t.neg.map(k=>b(k,1)));return h.length?`<span class="trset">${h.join('')}</span>`:''}
 function trCard(p){if(talentHidden(p))return `<div class="small mu" style="margin-top:10px">Stärken und Schwächen: unbekannt – Spieler scouten lassen.</div>`;const t=ptraits(p);if(!t.pos.length&&!t.neg.length)return `<div class="small mu" style="margin-top:10px">Keine besonderen Stärken oder Schwächen.</div>`;
  const c=(k,n)=>{const d=TRAITS[k];return `<span class="trc ${n?'n':''}" title="${d[2]}">${d[0]} ${d[1]}</span>`};return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${t.pos.map(k=>c(k)).join('')}${t.neg.map(k=>c(k,1)).join('')}</div>`}
+// ---------- Anzeige-Einstellungen (pro Browser) ----------
+function PREF(){if(UI._pref)return UI._pref;let p={};try{p=JSON.parse(localStorage.getItem('ankick_prefs')||'{}')}catch(e){}UI._pref=Object.assign({vm:'2d',tv:1,tvAll:0,tvInst:0},p);return UI._pref}
+function prefSave(){try{localStorage.setItem('ankick_prefs',JSON.stringify(PREF()))}catch(e){}}
+function prefCardHTML(){const p=PREF();const sg=(k,opts)=>`<span class="sg">${opts.map(([v,t])=>`<button class="${String(p[k])===String(v)?'on':''}" data-a="pref" data-v="${k}:${v}">${t}</button>`).join('')}</span>`;
+ return `<div class="card"><h3>Spielanzeige</h3><div class="trow"><span>Standard-Ansicht im Spiel</span>${sg('vm',[['2d','2D-Spielfeld'],['text','Text-Reportage']])}</div><div class="trow"><span>Torvideo bei Toren</span>${sg('tv',[[1,'an'],[0,'aus']])}</div><div class="trow"><span>Bei welchen Toren</span>${sg('tvAll',[[1,'alle'],[0,'nur eigene']])}</div><div class="trow"><span>Auch bei Sofortergebnis</span>${sg('tvInst',[[1,'ja'],[0,'nein']])}</div><p class="small mu" style="margin:8px 0 0">Gilt für diesen Browser. Im Spiel kannst du das Torvideo mit „🎬 Torvideo“ für das laufende Spiel ein- und ausschalten.</p></div>`}
+const tvOn=()=>UI.tvm!=null?UI.tvm:!!PREF().tv;
+const trEmo=p=>{if(talentHidden(p))return '';const t=ptraits(p);return t.pos.slice(0,2).map(k=>TRAITS[k][0]).join('')+(t.neg.length?' '+t.neg.slice(0,1).map(k=>TRAITS[k][0]).join(''):'')};
+// ---------- Torvideo ----------
+function goalShown(m){const i=UI.vg||0;const x=m.sc[i];UI.vg=i+1;if(!x||!tvOn())return;const ui=m.s[0].cid===G.uc?0:1;if(!PREF().tvAll&&x[2]!==ui)return;UI.vidOn=true;tvPlay(m,i,()=>{UI.vidOn=false})}
+function tvSeq(m,list,done){const n=list.shift();if(n==null)return done();tvPlay(m,n,()=>tvSeq(m,list,done),true)}
+function tvPlay(m,i,done,multi){const x=m.sc[i];const g=[0,0];for(let k=0;k<=i;k++)g[m.sc[k][2]]++;const h=C(m.s[0].cid),a=C(m.s[1].cid);const sc=P(x[1]);const team=C(m.s[x[2]].cid);
+ const old=document.getElementById('tvov');if(old)old.remove();const ov=document.createElement('div');ov.id='tvov';ov.className='tvov';
+ ov.innerHTML=`<div class="tvbox"><video id="tvv" src="video/tor.mp4" playsinline muted autoplay preload="auto"></video><div class="tvbar" id="tvbar"><span class="a">DER ANKICK</span><span>${esc(h.name.toUpperCase())}</span><span class="y">${g[0]} : ${g[1]}</span><span>${esc(a.name.toUpperCase())}</span><span class="s">${x[0]}.</span></div>
+ <div class="tvbtns"><button class="btn sm" id="tvskip">Überspringen ✕</button>${multi?'<button class="btn sm" id="tvall">Alle überspringen</button>':''}</div></div>`;
+ document.body.appendChild(ov);const v=ov.querySelector('video');let fin=false;const close=(all)=>{if(fin)return;fin=true;clearTimeout(to);ov.remove();if(all&&multi){UI._tvAbort=1}done()};
+ const sw=()=>{const b=document.getElementById('tvbar');if(b&&!b.dataset.sw){b.dataset.sw=1;b.innerHTML=`<span class="a">DER ANKICK</span><span class="y">TORSCHÜTZE:</span><span class="big">${esc(pname(sc).toUpperCase())}</span><span class="t">(${esc(team.name)})${x[3]==='E'?' · Elfmeter':''}</span><span class="s">${x[0]}.</span>`}};
+ v.addEventListener('timeupdate',()=>{if(v.currentTime>=6.2)sw()});v.addEventListener('ended',()=>close());v.addEventListener('error',()=>close());
+ const to=setTimeout(()=>close(),12500);setTimeout(sw,6400);ov.querySelector('#tvskip').onclick=()=>close();const al=ov.querySelector('#tvall');if(al)al.onclick=()=>{fin=true;clearTimeout(to);ov.remove();done&&reportModal()};
+ const p=v.play();if(p&&p.catch)p.catch(()=>{})}
+// ---------- Text-Reportage ----------
+const TXW=['Leichter Nieselregen','Kalter Wind pfeift durchs Stadion','Strahlender Sonnenschein','Flutlicht und klare Luft','Dichter Schneefall','Drückende Hitze','Bewölkt, aber trocken'];
+function txWeather(){const mo=new Date(nowDay()).getMonth();return mo===11||mo<=1?pick([TXW[1],TXW[4],TXW[3]]):mo>=5&&mo<=7?pick([TXW[2],TXW[5],TXW[3]]):pick([TXW[0],TXW[6],TXW[3]])}
+function txOn(m,t){return m.s[t].xi.filter(x=>x!=null)}
+function txPl(m,t,ex){const l=txOn(m,t).filter(id=>id!==ex&&P(id).p!=='TW');return l.length?P(pick(l)):null}
+function txLine(mn,cls,t){const f=$('#ltext');if(!f)return;const d=document.createElement('div');d.className='txe '+(cls||'');d.innerHTML=`<span class="m">${mn}'</span><span></span>`;d.lastChild.textContent=t;f.prepend(d)}
+function txStart(m){const f=$('#ltext');if(f&&f.childElementCount)return;const h=C(m.s[0].cid),a=C(m.s[1].cid);const att=UI.fx&&UI.fx.att?UI.fx.att.n:null;
+ txLine(0,'big',`Herzlich willkommen zum Spiel ${h.name} gegen ${a.name}! ${att?fmtN(att)+' Zuschauer, ':''}${txWeather()}.`);UI.TX.conf=m.isFr?null:confEnsure();confDraw(m)}
+function confDraw(m,flash){const el=$('#lconf');if(!el)return;const c=UI.TX&&UI.TX.conf;if(UI.lmode!=='text'||!c||!c.length){el.innerHTML='';return}const mn=m.min;
+ const sc=r=>{const g=[0,0];(r.sc||[]).forEach(x=>{if(x[0]<=mn)g[x[2]]++});return g};
+ el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3 style="margin-bottom:6px">Konferenz <span class="small mu">andere Plätze</span></h3>${c.map((x,i)=>{const g=sc(x.r);return `<div class="cfrow ${flash===i?'flash':''}"><span>${esc(C(x.h).name)} – ${esc(C(x.a).name)}</span><b>${g[0]}:${g[1]}</b></div>`}).join('')}</div>`}
+function txPush(cls,t,delay,extra){UI.TX.q.push([cls,t,delay,extra])}
+function txMinute(m){const T=UI.TX;if(!T)return;const mn=m.min;const ui=m.s[0].cid===G.uc?0:1;
+ if(!T.started){T.started=1}
+ const ev=m.log.slice(T.last);T.last=m.log.length;const shots=m.vz?m.vz.sh.filter(e=>e.m===mn):[];let si=0;
+ const goalsNow=[];
+ for(const e of ev){if(e.k==='goal'&&!/^Elfmeterschießen/.test(e.t))goalsNow.push(e.side!=null?e.side:0);
+  if((e.k==='goal'||e.k==='miss')&&!/^Elfmeterschießen/.test(e.t)){const sh=shots[si++];
+   if(sh&&!sh.k&&!sh.pen){const a=txPl(m,sh.t,sh.p),b=txPl(m,sh.t,sh.p);const T1=C(m.s[sh.t].cid).name;
+    if(a)txPush('',pick([`${a.l} treibt den Ball nach vorne und spielt auf ${b?b.l:'den Flügel'} …`,`${T1} kombiniert sich durchs Mittelfeld, ${a.l} mit dem Steilpass …`,`Ballgewinn für ${T1}! ${a.l} schaltet schnell um …`,`${a.l} flankt von außen in den Strafraum …`]),900);
+    txPush('sus',pick([`… ${pname(P(sh.p))} kommt zum Abschluss …`,`… ${pname(P(sh.p))} zieht ab …`,`… ${pname(P(sh.p))} ist frei …`]),sh.xg>.3?1500:1100)}
+   else if(sh)txPush('sus','…',1200);
+   txPush(e.k==='goal'?'goal':'big',e.t,e.k==='goal'?1600:1000,e.k==='goal'?{goal:1}:null)}
+  else if(e.k==='pen'||e.k==='info'||e.k==='yellow'||e.k==='red'||e.k==='inj'||e.k==='half'||e.k==='end'||e.k==='sub')txPush(e.k==='half'||e.k==='end'?'big':e.k==='pen'?'big':'',e.t,e.k==='pen'?1300:800);
+  else txPush('',e.t,700)}
+ if(mn===45||mn===90&&!m.done){}
+ if(mn===45){const tot=m.pc[0]+m.pc[1]||1;txPush('sum',`Halbzeitbilanz: Ballbesitz ${Math.round(m.pc[0]/tot*100)} : ${100-Math.round(m.pc[0]/tot*100)} %, Torschüsse ${m.s[0].shots}:${m.s[1].shots}, xG ${m.vz.xg[0].toFixed(2).replace('.',',')} : ${m.vz.xg[1].toFixed(2).replace('.',',')}.`,900)}
+ if(m.done){const tot=m.pc[0]+m.pc[1]||1;txPush('sum',`Schlussbilanz: Ballbesitz ${Math.round(m.pc[0]/tot*100)} : ${100-Math.round(m.pc[0]/tot*100)} %, Torschüsse ${m.s[0].shots}:${m.s[1].shots}, aufs Tor ${m.s[0].onT}:${m.s[1].onT}, xG ${m.vz.xg[0].toFixed(2).replace('.',',')} : ${m.vz.xg[1].toFixed(2).replace('.',',')}.`,600)}
+ // Konferenz
+ const c=T.conf;if(c&&mn<=90)c.forEach((x,i)=>{(x.r.sc||[]).filter(g=>g[0]===mn).forEach(g=>{const tm=C(g[2]?x.a:x.h);const cnt=[0,0];(x.r.sc||[]).forEach(z=>{if(z[0]<=mn)cnt[z[2]]++});txPush('conf',`Konferenz: Tor bei ${C(x.h).name} – ${C(x.a).name}! ${pname(P(g[1]))} trifft für ${tm.name}, jetzt ${cnt[0]}:${cnt[1]}.`,900,{conf:i})})});
+ // Atmosphäre
+ if(!ev.length&&!UI.hl&&mn<90&&mn-T.fill>=ri(4,7)){T.fill=mn;const sd=m.vz?m.vz.pm[m.vz.pm.length-1]:0;const tn=C(m.s[sd].cid).name,on=C(m.s[1-sd].cid).name;const p=txPl(m,sd);
+  txPush('',pick([`${tn} lässt den Ball geduldig laufen.`,`${on} steht tief und wartet auf Konter.`,p?`${p.l} sucht die Lücke, findet aber keinen Abnehmer.`:`${tn} drückt aufs Tempo.`,`Die Fans von ${tn} machen mächtig Stimmung.`,`Ruhige Phase im Mittelfeld, viele Zweikämpfe.`,p?`${p.l} mit einem schönen Dribbling – dann ist die Lücke zu.`:`Abstoß.`]),700)}
+ if(T.q.length){T.hold={m:mn,goal:goalsNow};T.run=true;txRun(m)}}
+function txRun(m){const T=UI.TX;if(!T)return;if(UI.vidOn){setTimeout(()=>txRun(m),150);return}const it=T.q.shift();if(!it){T.run=false;T.hold=null;drawLive();confDraw(m);return}
+ const[cls,t,delay,ex]=it;txLine(m.min,cls,t);if(ex&&ex.goal){const s=T.hold&&T.hold.goal.shift();drawLive();goalShown(m)}if(ex&&ex.conf!=null)confDraw(m,ex.conf);
+ const sp={1:1,2:1.8,4:3.4}[UI.sp]||1;setTimeout(()=>txRun(m),UI.hl&&!cls?120:Math.round(delay/sp))}
+Object.assign(ACT,{lmode:v=>{UI.lmode=v;const tb=$('#lvtabs');if(tb)tb.style.display=v==='text'?'none':'';if(v==='text'&&UI.lv!=='live')ACT.lvv('live');const w=$('#lvwrap');if(w)w.classList.toggle('txt',v==='text');document.querySelectorAll('[data-a=lmode]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='text'){UI.TX.last=UI.m.log.length;txStart(UI.m)}else{const L=UI.LV;if(L){L.busy=false;L.hold=null}}confDraw(UI.m);drawLive()},
+ ltv:()=>{UI.tvm=!tvOn();const b=$('#ltvb');if(b){b.classList.toggle('on',UI.tvm);b.textContent='🎬 Torvideo '+(UI.tvm?'an':'aus')}},
+ lsubOpen:()=>{UI.paused=true;drawLive();tacPanel();const el=$('#ltac');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})},
+ pref:v=>{const[k,x]=v.split(':');PREF()[k]=k==='vm'?x:+x;prefSave();renderAll()}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

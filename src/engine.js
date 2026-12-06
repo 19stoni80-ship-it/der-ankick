@@ -369,7 +369,7 @@ function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v;if(cat==='Transf
 function playLeagueRoundsTo(L,target,userRes){
  while(L.r<target&&L.r<L.fx.length){
   const out=[];
-  for(const[h,a]of L.fx[L.r]){let r;if(userRes&&(h===G.uc||a===G.uc))r=userRes;else r=simMatch(h,a);addRes(L,h,a,r.gh,r.ga);out.push([h,a,r.gh,r.ga])}
+  for(const[h,a]of L.fx[L.r]){let r;if(userRes&&(h===G.uc||a===G.uc))r=userRes;else r=preRes(h,a)||simMatch(h,a);addRes(L,h,a,r.gh,r.ga);out.push([h,a,r.gh,r.ga])}
   L.res.push(out);L.r++;if(L.r===22&&isAutSplit(L)&&!L.split)autSplit(L);
  }
 }
@@ -397,7 +397,7 @@ function finishStep(userRes){
   euBackground(frac);
  }else if(st.k==='E'){euEvent(st.e,userRes);if(!euUserAlive())euDropSteps()}else if(st.k==='P'){
   const cup=G.cup;if(cup.r===st.r&&cup.alive.length>1){if(!cup.draw)drawCup();cup.lvDone=(cup.lv||[]).slice();const out=[];const nxt=cup.bye.slice();
-   for(const[h,a]of cup.draw){let r=(userRes&&(h===G.uc||a===G.uc))?userRes:simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}
+   for(const[h,a]of cup.draw){let r=(userRes&&(h===G.uc||a===G.uc))?userRes:preRes(h,a)||simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}
    cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null;if(cup.alive.length>1){drawCup();const m=cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);if(m)news(COUNTRIES[UL().ci].cup+' – Auslosung '+CUPRN(cup.n)(cup.r)+': '+C(m[0]).name+' gegen '+C(m[1]).name+'.','info');else if(cup.alive.includes(G.uc))news(COUNTRIES[UL().ci].cup+' – Auslosung '+CUPRN(cup.n)(cup.r)+': Wir haben ein Freilos.','info')}
    if(cup.alive.length===1){cup.win=cup.alive[0];news(C(cup.win).name+' gewinnt den '+COUNTRIES[L.ci].cup+'!','cup')}
    if(userRes&&!nxt.includes(G.uc)&&(userRes.h===G.uc||userRes.a===G.uc))news('Pokal-Aus! Wir sind ausgeschieden.','cup');
@@ -2212,3 +2212,10 @@ function ptraits(p){const t=trInnate(p);const v=skv(p);const gk=p.p==='TW';const
  if(!gk){const o=p.sko;if(o[0]>=16&&v[0]>=55)pos.unshift('fk');if(o[2]>=16&&v[2]>=55)pos.unshift('pen');if(o[1]>=16&&v[1]>=55)pos.unshift('head');if(o[1]<=-16)neg.unshift('headw');if(o[2]<=-16)neg.unshift('penw')}
  return{pos:[...new Set(pos)],neg:[...new Set(neg)]}}
 function hasT(p,k){if(!p)return false;const t=trInnate(p);return t.p.includes(k)||t.n.includes(k)}
+
+// ---------- Konferenz: andere Spiele des Spieltags vorab berechnen ----------
+function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L'){const L=UL();if(!L||!L.fx||!L.fx[L.r])return null;return{k:'L',fx:L.fx[L.r].filter(([h,a])=>h!==G.uc&&a!==G.uc)}}
+ if(st.k==='P'&&G.cup&&G.cup.draw)return{k:'P',fx:G.cup.draw.filter(([h,a])=>h!==G.uc&&a!==G.uc)};return null}
+function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
+ return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
+function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}

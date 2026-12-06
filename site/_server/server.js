@@ -227,7 +227,7 @@ async function api(req, res, url) {
 }
 
 // ---------- Seiten und Dateien ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 const PROTECTED = { '/spiel.html': 'user', '/verwaltung.html': 'admin' };
 const cache = new Map(); // fertig gepackte Dateien
 function serveStatic(req, res, url) {
@@ -251,6 +251,14 @@ function serveStatic(req, res, url) {
     const gz = /gzip/.test(req.headers['accept-encoding'] || '') && /html|javascript|css|svg/.test(type);
     const key = f + ':' + st.mtimeMs + ':' + gz;
     const h = { 'Content-Type': type, 'Cache-Control': need ? 'no-store' : 'no-cache', ...SEC, ...(gz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}) };
+    if (type === 'video/mp4') { // Videos mit Range-Unterstützung (Safari/iOS)
+      const vh = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', ...SEC };
+      const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+      if (m) { let a0 = m[1] ? +m[1] : 0, b0 = m[2] ? +m[2] : st.size - 1; if (!m[1] && m[2]) { a0 = Math.max(0, st.size - +m[2]); b0 = st.size - 1 } b0 = Math.min(b0, st.size - 1);
+        if (a0 > b0 || a0 >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size, ...SEC }); return res.end(); }
+        res.writeHead(206, { ...vh, 'Content-Range': `bytes ${a0}-${b0}/${st.size}`, 'Content-Length': b0 - a0 + 1 }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f, { start: a0, end: b0 }).pipe(res); }
+      res.writeHead(200, { ...vh, 'Content-Length': st.size }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f).pipe(res);
+    }
     if (cache.has(key)) { res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : cache.get(key)); }
     fs.readFile(f, (e2, buf) => {
       if (e2) { res.writeHead(404, SEC); return res.end('Nicht gefunden'); }
