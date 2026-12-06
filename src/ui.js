@@ -46,7 +46,7 @@ function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('k
 // ---------- Modal mit Warteschlange ----------
 function modal(html,wide){$('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="box ${wide?'wide':''}">${html}</div></div>`;const f=$('#modal [autofocus]')||$('#modal .btn');if(f)f.focus()}
 function modal2(html){$('#modal2').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="box">${html}</div></div>`;const f=$('#modal2 [autofocus]')||$('#modal2 .btn');if(f)f.focus()}
-function closeModal2(){$('#modal2').innerHTML=''}
+function closeModal2(){$('#modal2').innerHTML='';const f=UI.q[0];if(f&&f._exp){UI.q.shift();f()}}
 function closeModal(){$('#modal2').innerHTML='';$('#modal').innerHTML='';const n=UI.q.shift();if(n)n();else renderAll()}
 function queue(...fns){UI.q.push(...fns)}
 
@@ -92,7 +92,7 @@ const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training
 function renderAll(){
  if(!G||G.uc==null){renderStart();return}
  const cl=UC(),L=UL();const ended=G.step>=G.sched.length;
- $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}</div></div></div>
+ $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}</div></div></div>${expChips()}
  <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div><button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button><button class="btn red" data-a="weiter" style="min-width:110px">${ended?'Saisonabschluss':'Weiter ▸'}</button></header>
  ${calStripHTML()}<div class="wrap"><nav class="side" aria-label="Menü">${NAV.map(([k,t])=>`<button data-a="nav" data-v="${k}" class="${UI.scr===k?'cur':''}">${t}</button>`).join('')}</nav><main id="main"></main></div>`;
  const f=SCR[UI.scr]||SCR.buero;$('#main').innerHTML=f();
@@ -849,7 +849,7 @@ function calStripHTML(){if(!G.sched||!G.sched.length)return '';calInit();const m
  for(let k=0;k<7;k++){const t=addD(m0,k);const evs=calDayEvents(t);const d=new Date(t);
   const ic=evs.map(e=>{if(e.o!=null&&e.c!=='fr')return `<span class="si si-${e.c}" title="${esc(e.s+' – '+e.t)}">${badge(C(e.o),20)}<em>${e.home?'H':'A'}</em></span>`;if(e.c==='fr')return `<span class="si si-fr" title="${esc(e.t)}">${badge(C(e.o),18)}<em>T</em></span>`;if(e.c==='prep')return '';return `<span class="si si-${e.c}" title="${esc(e.s+' – '+e.t)}">${e.ico}</span>`}).join('');
   const main=evs.find(e=>e.o!=null&&e.c!=='fr')||evs.find(e=>e.c!=='prep')||evs[0];
-  cells+=`<button class="cday ${calDayCls(t)}" data-a="calDay" data-v="${t}" title="${esc(fmtWD(t)+(evs.length?' – '+evs.map(e=>e.t).join(' · '):''))}"><span class="cd-w">${WDS[k].toUpperCase()}</span><span class="cd-n">${d.getDate()}</span><span class="cd-i">${ic}</span><span class="cd-t">${main?esc(main.c==='prep'?'Vorbereitung':main.c==='camp'?'Trainingslager':main.c==='yt'?'Jugendturnier':main.c==='nat'?'Länderspiele':main.t.replace(/^[HA]: /,'')):''}</span></button>`}
+  cells+=`<button class="cday ${calDayCls(t)}" data-a="calDay" data-v="${t}" title="${esc(fmtWD(t)+(evs.length?' – '+evs.map(e=>e.t).join(' · '):''))}"><span class="cd-w">${WDS[k].toUpperCase()}</span><span class="cd-n">${d.getDate()}</span><span class="cd-i">${ic}</span>${matchTag(main)}<span class="cd-t">${main?esc(main.c==='prep'?'Vorbereitung':main.c==='camp'?'Trainingslager':main.c==='yt'?'Jugendturnier':main.c==='nat'?'Länderspiele':main.t.replace(/^[HA]: /,'')):''}</span></button>`}
  return `<div class="cstrip">${calMiniHTML(m0)}<button class="cnav" data-a="stW" data-v="${addD(m0,-7)}" aria-label="Vorherige Woche">◀</button><div class="cdays">${cells}</div><button class="cnav" data-a="stW" data-v="${addD(m0,7)}" aria-label="Nächste Woche">▶</button>${m0!==addD(todayT(),-wday(todayT()))?`<button class="btn sm ctoday" data-a="stW" data-v="0">Heute</button>`:''}</div>`}
 // ---------- Monatsansicht ----------
 function calMonthHTML(){calInit();const cur=new Date(todayT());let ym=UI.calm;if(!ym){ym=[cur.getFullYear(),cur.getMonth()];UI.calm=ym}
@@ -1708,5 +1708,20 @@ Object.assign(ACT,{lmode:v=>{UI.lmode=v;const tb=$('#lvtabs');if(tb)tb.style.dis
  ltv:()=>{UI.tvm=!tvOn();const b=$('#ltvb');if(b){b.classList.toggle('on',UI.tvm);b.textContent='🎬 Torvideo '+(UI.tvm?'an':'aus')}},
  lsubOpen:()=>{UI.paused=true;drawLive();tacPanel();const el=$('#ltac');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})},
  pref:v=>{const[k,x]=v.split(':');PREF()[k]=k==='vm'?x:+x;prefSave();renderAll()}});
+// ---------- Auslaufende Verträge in der Kopfzeile ----------
+function expPlayers(){const cl=UC();return cl.sq.map(P).filter(p=>p&&!p.ln&&p.c<=G.y).sort((a,b)=>b.s-a.s)}
+function expStaff(){const o=[];for(const[k,r]of STAFF){const x=G.staff&&G.staff[k];if(x&&x.cl===G.uc&&x.c<=G.y)o.push([k,r,x])}return o.sort((a,b)=>b[2].q-a[2].q)}
+function expChips(){const np=expPlayers().length,ns=expStaff().length;if(!np&&!ns)return '';const late=G.sched&&G.sched[G.step]&&(G.sched[G.step].k==='W'||G.step>G.sched.length*.45);
+ return `<div class="expch">${np?`<button class="chipx ${late?'warn':''}" data-a="expOpen" data-v="pl" title="Spielerverträge, die zum Saisonende auslaufen">📝 <b>${np}</b><span class="hide-m"> Spielerverträge laufen aus</span></button>`:''}${ns?`<button class="chipx" data-a="expOpen" data-v="st" title="Mitarbeiterverträge, die zum Saisonende auslaufen">👔 <b>${ns}</b><span class="hide-m"> Mitarbeiterverträge</span></button>`:''}</div>`}
+function expModal(k){const pl=k==='pl';const yr=G.y+1;
+ const rows=pl?expPlayers().map(p=>`<tr><td>${posTag(p.p)}</td><td>${plink(p)}${trIcons(p)}</td><td class="num">${p.a} J.</td><td>${sbar(p.s)}</td><td class="num">${fmtM(p.w)}/J.</td><td><button class="btn sm red" data-a="expExt" data-v="pl:${p.id}">Verlängern</button></td></tr>`).join('')
+  :expStaff().map(([key,r,x])=>`<tr><td><b>${esc(r)}</b></td><td>${esc(x.n)}</td><td class="num">${x.a} J.</td><td>${sbar(x.q)}</td><td class="num">${fmtM(x.w)}/J.</td><td><button class="btn sm red" data-a="expExt" data-v="st:${key}">Verlängern</button></td></tr>`).join('');
+ modal(`<h2>${pl?'Auslaufende Spielerverträge':'Auslaufende Mitarbeiterverträge'}</h2><p class="small mu" style="margin:-4px 0 10px">Verträge, die zum Ende der Saison ${seasonLbl(G.y)} auslaufen – sortiert nach ${pl?'Stärke':'Qualität'}. „Verlängern“ öffnet die gewohnte Verhandlung, danach geht es hierher zurück.</p>
+ ${rows?`<div class="scroll"><table><thead><tr><th>${pl?'Pos':'Stelle'}</th><th>Name</th><th class="num">Alter</th><th>${pl?'Stärke':'Qualität'}</th><th class="num">Gehalt</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>Alle Verträge sind verlängert. 👍</p>'}
+ <div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn sm" data-a="expOpen" data-v="${pl?'st':'pl'}">${pl?'👔 Zu den Mitarbeiterverträgen':'📝 Zu den Spielerverträgen'}</button><button class="btn" data-a="close">Schließen</button></div>`)}
+// Spielart-Schild im Kalender
+function matchTag(e){if(!e||e.o==null)return '';const k=e.c==='fr'?'fr':e.c;const lab=k==='fr'?'TESTSPIEL':k==='liga'?'LIGA':k==='cup'?(e.s||'POKAL').replace(' – ',' · ').toUpperCase():k==='eu'?(e.s||'EUROPAPOKAL').replace(/\s*·.*$/,'').toUpperCase():'';if(!lab)return '';
+ const sh=k==='fr'?'TEST':k==='liga'?'LIGA':k==='cup'?'CUP':'EU';return `<span class="mtag mt-${k}" title="${esc(e.s||lab)}"><span class="hide-m">${esc(lab)}</span><span class="show-m">${sh}</span></span>`}
+Object.assign(ACT,{expOpen:v=>{UI.q=UI.q.filter(f=>!f._exp);expModal(v)},expExt:v=>{const[k,id]=v.split(':');const back=()=>expModal(k);back._exp=1;UI.q.unshift(back);if(k==='pl')contractModal(+id);else staffNegModal('ext',id,0)}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
