@@ -418,27 +418,88 @@ const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const cdist=(a,b)=>{cons
 function liveCols(m){const h=C(m.s[0].cid).col,a=C(m.s[1].cid).col;let ac=a[0];if(cdist(h[0],ac)<160)ac=cdist(h[0],a[1])>=160?a[1]:(cdist(h[0],'#ffffff')>200?'#ffffff':'#ffd100');return[h[0],ac]}
 function attBox(a,live){if(!a)return '';const pct=a.where==='neutral'?100:Math.round(a.n/a.cap*100);const full=a.where!=='neutral'&&a.n>=a.cap*.99;
  return `<div class="attbox ${full?'full':''}"><span class="ai" aria-hidden="true">👥</span><div style="flex:1"><div><b>${fmtN(a.n)}</b> ${live?'Zuschauer':'Zuschauer erwartet'}${a.where==='neutral'?' · neutraler Platz':' · Stadion fasst '+fmtN(a.cap)}${full?' · <b>ausverkauft!</b>':''}</div>${a.where!=='neutral'?`<div class="attbar"><i style="width:${Math.min(100,pct)}%"></i></div><div class="small mu">${pct} % Auslastung${a.where==='home'?' im eigenen Stadion':''}</div>`:''}</div></div>`}
+const PITCH_SVG=`<rect x="-3" y="-3" width="111" height="74" fill="var(--grass)"/>${[0,2,4,6].map(i=>`<rect x="${i*15}" y="0" width="15" height="68" fill="var(--grass2)"/>`).join('')}<g stroke="#eef7ee" stroke-width=".35" fill="none" opacity=".9"><rect x="0" y="0" width="105" height="68"/><line x1="52.5" y1="0" x2="52.5" y2="68"/><circle cx="52.5" cy="34" r="9.15"/><circle cx="52.5" cy="34" r=".4" fill="#eef7ee"/><rect x="0" y="13.85" width="16.5" height="40.3"/><rect x="88.5" y="13.85" width="16.5" height="40.3"/><rect x="0" y="24.85" width="5.5" height="18.3"/><rect x="99.5" y="24.85" width="5.5" height="18.3"/><path d="M16.5 26.7a9.15 9.15 0 0 1 0 14.6M88.5 26.7a9.15 9.15 0 0 0 0 14.6"/><rect x="-1.8" y="30.34" width="1.8" height="7.32"/><rect x="105" y="30.34" width="1.8" height="7.32"/></g>`;
+const LVT=[['live','Live'],['shots','Torschüsse'],['heat','Heatmap'],['flow','Verlauf']];
 function liveModal(){
- const m=UI.m;const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
+ const m=UI.m;const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];UI.lv='live';UI.hl=UI.hl||false;
  modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div><div class="score" id="lsc">0:0</div><div class="mclock" id="lmin">0'</div></div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
- <div class="grid g2" style="margin-top:12px"><div><div class="mpitch"><svg id="lp" viewBox="0 0 105 62" aria-label="Spielfeld"><g stroke="#e8f5e9" stroke-width=".4" fill="none" opacity=".8"><line x1="52.5" y1="0" x2="52.5" y2="62"/><circle cx="52.5" cy="31" r="8"/><rect x="0" y="14" width="16" height="34"/><rect x="89" y="14" width="16" height="34"/></g><g id="lpl"></g><circle id="lball" class="dot" cx="52.5" cy="31" r="1.4" fill="#fff" stroke="#000" stroke-width=".3"/></svg></div>
-  <div id="lstat" style="margin-top:10px"></div></div>
- <div><div class="row" style="margin-bottom:8px"><button class="btn" id="lpause" data-a="lpause">Pause</button>${[1,2,4].map(s=>`<button class="btn sm ${UI.sp===s?'on':''}" data-a="lsp" data-v="${s}">${s}×</button>`).join('')}<button class="btn sm" data-a="lend">Zum Ende</button></div><div id="ltac"></div><ul class="ticker" id="ltick"></ul></div></div>`,true);
- UI.paused=false;UI.shown=0;drawLive();loop();
+ <div class="row lvbar" style="margin-top:10px;justify-content:space-between"><div class="row" style="gap:6px"><button class="btn" id="lpause" data-a="lpause">Pause</button>${[1,2,4].map(s=>`<button class="btn sm ${UI.sp===s?'on':''}" data-a="lsp" data-v="${s}">${s}×</button>`).join('')}<button class="btn sm ${UI.hl?'on':''}" data-a="lhl" id="lhlb">Nur Highlights</button><button class="btn sm" data-a="lend">Zum Ende</button></div><div class="row" style="gap:6px" id="lvtabs">${lvTabs()}</div></div>
+ <div class="grid lvgrid" style="margin-top:10px"><div><div id="lview">${lvPitch(m)}</div><div class="small mu" id="lcap" style="margin-top:6px;min-height:1.4em"></div><div id="lstat" style="margin-top:6px"></div></div>
+ <div><div id="ltac"></div><ul class="ticker" id="ltick"></ul></div></div>`,true);
+ UI.paused=false;UI.shown=0;lvInit(m);drawLive();loop();
 }
-function loop(){clearTimeout(UI.timer);const m=UI.m;if(!m||UI.paused)return;if(m.done){drawLive();return endLiveUI()}
- m.step();drawLive();if(m.min===45&&!m.done){UI.paused=true;drawLive();tacPanel();return}
- UI.timer=setTimeout(loop,{1:600,2:260,4:90}[UI.sp]);}
+const lvTabs=()=>LVT.map(([k,t])=>`<button class="btn sm ${UI.lv===k?'on':''}" data-a="lvv" data-v="${k}">${t}</button>`).join('');
+function lvPitch(m){return `<div class="mpitch2"><svg id="lp" viewBox="-3 -3 111 74" aria-label="Spielfeld">${PITCH_SVG}<g id="lvz"></g><line id="loff" x1="0" y1="0" x2="0" y2="68" stroke="#ffd166" stroke-width=".35" stroke-dasharray="1 1" opacity="0"/><g id="lpl"></g><circle id="lball" cx="52.5" cy="34" r="1.05" fill="#fff" stroke="#111" stroke-width=".3"/></svg></div>`}
+const lvMir=(t,x,y)=>t?[105-x,68-y]:[x,y];
+function lvBase(m,t,k){const l=m.s[t].lay[k];return lvMir(t,4+l[2]*.55,l[1]*.68)}
+function pitchCols(m){const LC=liveCols(m).slice();const gr='#2f8a3a';[0,1].forEach(i=>{if(cdist(LC[i],gr)<170){const alt=C(m.s[i].cid).col.find(c=>cdist(c,gr)>=170&&cdist(c,LC[1-i])>=160);LC[i]=alt||(cdist(LC[1-i],'#ffffff')>200?'#ffffff':'#ffd100')}});return LC}
+function lvInit(m){const LC=pitchCols(m);const g=$('#lpl');if(!g)return;const pl=[];g.innerHTML='';
+ m.s.forEach((S,t)=>S.lay.forEach((l,k)=>{const[x,y]=lvBase(m,t,k);const light=LC[t]==='#ffffff'||LC[t]==='#ffd100';const el=document.createElementNS('http://www.w3.org/2000/svg','g');
+  el.innerHTML=`<circle r="1.95" fill="${LC[t]}" stroke="${light?'#111':'#fff'}" stroke-width=".4"/><text text-anchor="middle" dy=".72" font-size="1.9" font-weight="700" fill="${light?'#111':'#fff'}" font-family="Barlow,sans-serif">${k+1}</text>`;g.appendChild(el);pl.push({t,k,x,y,el})}));
+ UI.LV={m,pl,b:{x:52.5,y:34,fx:52.5,fy:34,tx:52.5,ty:34,t0:0,d:1,arc:0},q:[],poss:0,focus:null,busy:false,last:performance.now(),hold:null};
+ cancelAnimationFrame(UI.raf);UI.raf=requestAnimationFrame(lvFrame)}
+const lvDur=v=>v/({1:1,2:1.9,4:3.6}[UI.sp]||1);
+function lvPass(x,y,d,arc){const L=UI.LV,b=L.b;b.fx=b.x;b.fy=b.y;b.tx=x;b.ty=y;b.t0=performance.now();b.d=lvDur(d);b.arc=arc||0}
+function lvMates(t){const L=UI.LV;return L.pl.filter(p=>p.t===t&&p.k>0&&L.m.s[t].xi[p.k]!=null)}
+function lvMinute(m){const L=UI.LV;if(!L||!m.vz||!$('#lpl'))return;const mn=m.min;const sh=m.vz.sh.filter(e=>e.m===mn);L.poss=m.vz.pm[m.vz.pm.length-1]||0;
+ if(sh.length){const e=sh[0];const t=e.t;const[sx,sy]=lvMir(t,e.x,e.y);const dir=t?-1:1;const w=lvMates(t).sort((a,b)=>dir*(b.x-a.x));const mid=w[Math.min(4,w.length-1)]||w[0],wing=w[1]||w[0];
+  const gx=t?-1.2:106.2,gy=e.r==='goal'?34+(Math.random()-.5)*5:e.r==='wide'?(Math.random()<.5?27.5:40.5):34+(Math.random()-.5)*4;
+  L.poss=t;L.busy=true;L.hold={m:mn,goal:sh.filter(x=>x.r==='goal').length?sh.filter(x=>x.r==='goal').map(x=>x.t):[]};
+  const steps=e.pen?[()=>{lvPass(sx,sy,500);L.focus={t,x:sx,y:sy}},()=>lvPass(gx,gy,350,1)]:[()=>{if(mid)lvPass(mid.x,mid.y,520)},()=>{if(wing)lvPass(wing.x+dir*8,wing.y,620,2.5)},()=>{lvPass(sx,sy,560,e.xg>.25?1:3);L.focus={t,x:sx,y:sy}},
+   ()=>{if(e.r==='blocked')lvPass(sx-dir*3,sy+(Math.random()-.5)*8,300);else if(e.r==='saved')lvPass(t?1.6:103.4,gy,330,1);else lvPass(gx,gy,360,1.5)}];
+  steps.push(()=>{if(e.r==='goal')lvFlash();L.focus=null},()=>{if(e.r==='goal')lvPass(52.5,34,650);L.busy=false;L.hold=null;drawLive()});
+  L.q=steps;L.next=0;$('#lcap')&&($('#lcap').textContent='Chance: '+pname(P(e.p))+' kommt zum Abschluss (xG '+e.xg.toFixed(2).replace('.',',')+')');return}
+ if(UI.hl)return;
+ const ms=lvMates(L.poss);if(!ms.length)return;const dir=L.poss?-1:1;const c=ms.filter(p=>dir*(p.x-L.b.x)>-10);const q=(c.length?c:ms)[Math.floor(Math.random()*(c.length||ms.length))];
+ lvPass(q.x+(Math.random()-.5)*3,q.y+(Math.random()-.5)*3,420+Math.random()*260,Math.random()<.15?3:0)}
+function lvFlash(){const p=$('.mpitch2');if(!p)return;p.classList.add('goalfx');setTimeout(()=>p.classList.remove('goalfx'),900)}
+function lvFrame(now){const L=UI.LV;if(!L||!$('#lpl')){return}const dt=Math.min(80,now-L.last);L.last=now;
+ if(L.q.length&&now>=(L.next||0)&&now-L.b.t0>=L.b.d){const f=L.q.shift();f();L.next=now+60}
+ const b=L.b;const k=Math.min(1,(now-b.t0)/b.d);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;b.x=b.fx+(b.tx-b.fx)*e;b.y=b.fy+(b.ty-b.fy)*e;
+ const bl=$('#lball');bl.setAttribute('cx',b.x.toFixed(2));bl.setAttribute('cy',b.y.toFixed(2));bl.setAttribute('r',(1.05+Math.sin(Math.PI*k)*b.arc*.22).toFixed(2));
+ const m=L.m;const shift=(b.x-52.5)*.4;const sp=Math.min(1,dt*({1:1,2:1.7,4:3}[UI.sp]||1)/700);
+ const near={};L.pl.forEach(p=>{if(m.s[p.t].xi[p.k]==null||p.k===0)return;const d=Math.hypot(p.x-b.x,p.y-b.y);if(!near[p.t]||d<near[p.t][1])near[p.t]=[p,d]});
+ let dl=null;
+ L.pl.forEach(p=>{const on=m.s[p.t].xi[p.k]!=null;p.el.style.display=on?'':'none';if(!on)return;const[bx,by]=lvBase(m,p.t,p.k);const own=p.t===L.poss;const dir=p.t?-1:1;let tx,ty;
+  if(p.k===0){tx=bx+shift*.06;ty=34+(b.y-34)*.25}else{tx=bx+shift+dir*(own?8:-4)*(m.s[p.t].tac.a*.15+1);ty=by+(b.y-by)*(own?.12:.28)}
+  if(near[p.t]&&near[p.t][0]===p&&!own){tx=b.x-dir*1.6;ty=b.y}
+  if(L.focus&&L.focus.t===p.t&&near[p.t]&&near[p.t][0]===p){tx=L.focus.x;ty=L.focus.y}
+  tx=clamp(tx,1,104);ty=clamp(ty,1.5,66.5);p.x+=(tx-p.x)*sp;p.y+=(ty-p.y)*sp;p.el.setAttribute('transform',`translate(${p.x.toFixed(2)},${p.y.toFixed(2)})`);
+  if(p.k>0&&p.t!==L.poss){const v=p.t?p.x:105-p.x;if(dl==null||v>dl[0])dl=[v,p.x]}});
+ const ol=$('#loff');if(ol){const show=UI.lv==='live'&&dl&&m.s[1-L.poss].tac.ab;ol.setAttribute('opacity',show?.85:0);if(dl){ol.setAttribute('x1',dl[1]);ol.setAttribute('x2',dl[1])}}
+ UI.raf=requestAnimationFrame(lvFrame)}
+function loop(){clearTimeout(UI.timer);const m=UI.m;if(!m||UI.paused)return;const L=UI.LV;
+ if(L&&(L.busy||L.q.length)&&!$('#lpl')){L.q=[];L.busy=false;L.hold=null;L.focus=null}
+ if(L&&(L.busy||L.q.length)&&!m.done){UI.timer=setTimeout(loop,40);return}
+ if(m.done){drawLive();return endLiveUI()}
+ m.step();lvMinute(m);drawLive();if(m.min===45&&!m.done){UI.paused=true;drawLive();tacPanel();return}
+ const quiet=UI.hl&&m.vz&&!m.vz.sh.some(e=>e.m===m.min);UI.timer=setTimeout(loop,quiet?25:{1:600,2:260,4:90}[UI.sp]);}
 function drawLive(){
- const m=UI.m;if(!$('#lsc'))return;$('#lsc').textContent=m.g[0]+':'+m.g[1];$('#lmin').textContent=(m.done?'Ende':m.min+"'")+(m.agg?' · Gesamt '+(m.g[0]+m.agg[0])+':'+(m.g[1]+m.agg[1]):'')+(m.pens?' · i.E. '+m.pens[0]+':'+m.pens[1]:'');
- const tk=$('#ltick');for(;UI.shown<m.log.length;UI.shown++){const e=m.log[UI.shown];const li=document.createElement('li');li.className=e.k;li.innerHTML=`<span class="m">${e.m}'</span><span>${esc(e.t)}</span>`;tk.prepend(li)}
- const bx=m.ball[1]*1.05,by=m.ball[0]*.62;const b=$('#lball');b.setAttribute('cx',bx);b.setAttribute('cy',by);
- const sh=(bx-52.5)*.12;const LC=liveCols(m);let pl='';m.s.forEach((S,i)=>{S.lay.forEach(([pos,x,y],k)=>{if(S.xi[k]==null)return;const X=i===0?(3+y*.47)*1.05+sh:105-(3+y*.47)*1.05+sh;const Y=i===0?x*.62:62-x*.62;pl+=`<circle class="dot" cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="1.8" fill="${LC[i]}" stroke="${LC[i]==='#ffffff'||LC[i]==='#ffd100'?'#000':'#fff'}" stroke-width=".45"/>`})});$('#lpl').innerHTML=pl;
- const tot=m.pc[0]+m.pc[1]||1;const ps=Math.round(m.pc[0]/tot*100);const cards=i=>Object.values(m.s[i].yc).length+'/'+m.s[i].red.length;
+ const m=UI.m;if(!$('#lsc'))return;const L=UI.LV;const hold=L&&L.hold&&L.hold.m===m.min?L.hold:null;const g=m.g.slice();if(hold)hold.goal.forEach(t=>g[t]--);
+ $('#lsc').textContent=g[0]+':'+g[1];$('#lmin').textContent=(m.done&&!hold?'Ende':m.min+"'")+(m.agg?' · Gesamt '+(g[0]+m.agg[0])+':'+(g[1]+m.agg[1]):'')+(m.pens&&!hold?' · i.E. '+m.pens[0]+':'+m.pens[1]:'');
+ const tk=$('#ltick');for(;UI.shown<m.log.length;UI.shown++){const e=m.log[UI.shown];if(hold&&e.m>=hold.m)break;const li=document.createElement('li');li.className=e.k;li.innerHTML=`<span class="m">${e.m}'</span><span>${esc(e.t)}</span>`;tk.prepend(li)}
+ if(!hold&&$('#lcap')&&UI.lv==='live')$('#lcap').textContent=m.done?'Abpfiff.':'Live: Die Mannschaften verschieben sich mit dem Ball.';
+ const LC=liveCols(m);const tot=m.pc[0]+m.pc[1]||1;const ps=Math.round(m.pc[0]/tot*100);const cards=i=>Object.values(m.s[i].yc).length+'/'+m.s[i].red.length;const xg=m.vz?m.vz.xg:[0,0];
  const st=(l,a,b,pa)=>`<div class="stat"><b>${a}</b><div><div class="mid small">${l}</div>${pa!=null?`<div class="split"><i style="width:${pa}%;background:${LC[0]==="#ffffff"?"#cbd5e1":LC[0]}"></i><i style="flex:1;background:${LC[1]==="#ffffff"?"#cbd5e1":LC[1]}"></i></div>`:''}</div><b class="num">${b}</b></div>`;
- $('#lstat').innerHTML=st('Ballbesitz',ps+'%',(100-ps)+'%',ps)+st('Torschüsse',m.s[0].shots,m.s[1].shots)+st('Aufs Tor',m.s[0].onT,m.s[1].onT)+st('Gelb / Rot',cards(0),cards(1));
+ const xs=v=>v.toFixed(2).replace('.',',');
+ $('#lstat').innerHTML=st('Ballbesitz',ps+'%',(100-ps)+'%',ps)+st('Torschüsse',m.s[0].shots,m.s[1].shots)+st('Aufs Tor',m.s[0].onT,m.s[1].onT)+(m.vz?st('Erwartete Tore (xG)',xs(xg[0]),xs(xg[1]),Math.round(xg[0]/((xg[0]+xg[1])||1)*100)):'')+st('Gelb / Rot',cards(0),cards(1));
  const pb=$('#lpause');if(pb)pb.textContent=UI.paused?'Weiter':'Pause';
+ if(UI.lv&&UI.lv!=='live')lvView(true);
 }
+// Analyse-Ansichten (live und im Spielbericht)
+function vzShotsSVG(m,LC){return m.vz.sh.map(e=>{const[x,y]=lvMir(e.t,e.x,e.y);const r=(1.1+e.xg*6).toFixed(2);const c=LC[e.t]==='#ffffff'?'#e9eef4':LC[e.t];
+ return `<circle cx="${x}" cy="${y}" r="${r}" fill="${e.r==='goal'?c:'rgba(0,0,0,.18)'}" stroke="${c}" stroke-width="${e.r==='goal'?.4:.6}" ${e.r==='goal'?'stroke-opacity="1"':''} opacity=".95"><title>${e.m}' ${esc(pname(P(e.p)))} · xG ${e.xg.toFixed(2).replace('.',',')} · ${{goal:'Tor',saved:'gehalten',wide:'daneben',blocked:'geblockt'}[e.r]}</title></circle>${e.r==='goal'?`<circle cx="${x}" cy="${y}" r=".5" fill="#fff"/>`:''}`}).join('')}
+function vzHeatSVG(m,t,pid){const g=pid!=null?(m.vz.hp[pid]||{}):m.vz.ht[t];const cells=pid!=null?Object.entries(g).map(([c,v])=>[+c,v]):g.map((v,c)=>[c,v]);const mx=Math.max(1,...cells.map(x=>x[1]));
+ return cells.filter(x=>x[1]>0).map(([c,v])=>{const a=Math.pow(v/mx,.65);let x=(c%21)*5,y=Math.floor(c/21)*5;if(t){x=100-x;y=65-y}const col=a>.7?'#d62828':a>.4?'#f08c00':'#ffd166';return `<rect x="${x}" y="${y}" width="5" height="5" fill="${col}" opacity="${(.22+a*.6).toFixed(2)}"/>`}).join('')}
+function vzFlowSVG(m,LC){const fl=m.vz.fl;const end=Math.max(90,fl[fl.length-1][0]);const mx=Math.max(.6,m.vz.xg[0],m.vz.xg[1]);const X=v=>30+v/end*560,Y=v=>190-v/mx*170;
+ const line=(i)=>`<polyline fill="none" stroke="${LC[i]==='#ffffff'?'#94a3b8':LC[i]}" stroke-width="3" stroke-linejoin="round" points="${fl.map(r=>X(r[0]).toFixed(1)+','+Y(r[i+1]).toFixed(1)).join(' ')}"/>`;
+ let s=`<svg viewBox="0 0 600 220" style="width:100%;display:block;background:#fff;border:1px solid var(--ln);border-radius:8px"><line x1="30" y1="190" x2="590" y2="190" stroke="#cbd5e1"/>${[0,45,90].concat(end>90?[end]:[]).map(v=>`<line x1="${X(v)}" y1="20" x2="${X(v)}" y2="190" stroke="#eef1f5"/><text x="${X(v)}" y="208" font-size="12" text-anchor="middle" fill="#5b6878">${v}'</text>`).join('')}<text x="6" y="24" font-size="12" fill="#5b6878">xG</text><text x="6" y="${Y(mx)+14}" font-size="11" fill="#5b6878">${mx.toFixed(1).replace('.',',')}</text>`;
+ s+=line(0)+line(1);m.vz.sh.filter(e=>e.r==='goal').forEach(e=>{const r=fl.find(x=>x[0]>=e.m)||fl[fl.length-1];s+=`<circle cx="${X(e.m)}" cy="${Y(r[e.t+1])}" r="6" fill="${LC[e.t]==='#ffffff'?'#94a3b8':LC[e.t]}" stroke="#fff" stroke-width="2"><title>${e.m}' Tor ${esc(pname(P(e.p)))}</title></circle>`});return s+'</svg>'}
+const VZCAP={shots:'Torschüsse: Kreisgröße = Torwahrscheinlichkeit (xG), ausgefüllt = Tor. Mit der Maus über einen Kreis fahren für Details.',heat:'Heatmap: Wo die Mannschaft am Ball war – je röter, desto mehr Ballkontakte.',flow:'Spielverlauf: gesammelte Torgefahr (xG) über die Spielzeit, Punkte = Tore.'};
+function lvView(soft){const m=UI.m;if(!m.vz)return;const v=UI.lv;const LC=liveCols(m);const box=$('#lview');if(!box)return;
+ if(v==='flow'){box.innerHTML=vzFlowSVG(m,LC)}else{if(!$('#lp')){box.innerHTML=lvPitch(m);lvInit(m)}const z=$('#lvz');const ui=m.s[0].cid===G.uc?0:1;
+  z.innerHTML=v==='shots'?vzShotsSVG(m,pitchCols(m)):v==='heat'?vzHeatSVG(m,ui,null):'';$('#lpl').style.opacity=v==='live'?1:.12;$('#lball').style.opacity=v==='live'?1:0}
+ if(v!=='live')$('#lcap').textContent=VZCAP[v]+(v==='heat'?' ('+C(m.s[m.s[0].cid===G.uc?0:1].cid).name+')':'');}
 function tacPanel(){
  const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const el=$('#ltac');if(!el)return;
  if(!UI.paused||m.done){el.innerHTML='';return}
@@ -454,6 +515,7 @@ function reportModal(){
  clearTimeout(UI.timer);
  modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
  ${res.pens?`<p style="text-align:center">Elfmeterschießen ${res.pens[0]}:${res.pens[1]}</p>`:''}<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Tore</h3>${sc}</div><div class="card scroll"><h3>Noten</h3><table><tbody>${rows}</tbody></table></div></div>
+ ${m.vz?`<div class="card" style="margin-top:12px"><h3>Analyse <span class="small mu">xG ${m.vz.xg[0].toFixed(2).replace('.',',')} : ${m.vz.xg[1].toFixed(2).replace('.',',')}</span></h3><div class="row" style="gap:6px;margin-bottom:8px">${[['shots','Torschüsse'],['heat','Heatmap'],['flow','Verlauf']].map(([k,t])=>`<button class="btn sm ${(UI.rv||'shots')===k?'on':''}" data-a="rvv" data-v="${k}">${t}</button>`).join('')}<select data-ch="rvp" id="rvp" style="margin-left:auto;${(UI.rv||'shots')==='heat'?'':'display:none'}"><option value="">Ganze Mannschaft</option>${[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<option value="${p.id}">${p.p} ${esc(pname(p))}</option>`).join('')}</select></div><div id="rvz">${rvHTML(m)}</div></div>`:''}
  <div class="row" style="margin-top:12px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
 }
 function doFinish(res){
@@ -602,7 +664,7 @@ const ACT={
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
- lend:()=>{clearTimeout(UI.timer);UI.m.run();UI.paused=false;drawLive();endLiveUI()},
+ lend:()=>{clearTimeout(UI.timer);UI.m.run();UI.paused=false;if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
  lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
  report:()=>reportModal(),
  afterMatch:()=>{const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
@@ -1497,5 +1559,13 @@ function sdProfHTML(on){const p=sdProf();const st=on?'':'opacity:.55;pointer-eve
  <select data-ch="sdmax" ${sel}>${[1,2,3,4].map(v=>`<option value="${v}" ${p.max===v?'selected':''}>max. ${v} je Fenster</option>`).join('')}</select></div>`}
 Object.assign(ACT,{sqU23:()=>{UI.scr='kader';UI.kt='u23';renderAll()},trbAsk:()=>{const r=trbAsk();save();renderAll();toast(r.msg)}});
 Object.assign(CH,{sdpos:v=>{sdProf().pos=v;save()},sdage:v=>{sdProf().age=+v;save()},sdmin:v=>{sdProf().min=+v;save()},sdshare:v=>{sdProf().share=+v;save()},sdmax:v=>{sdProf().max=+v;save()}});
+function rvHTML(m){const v=UI.rv||'shots';const LC=liveCols(m);const ui=m.s[0].cid===G.uc?0:1;
+ if(v==='flow')return vzFlowSVG(m,LC)+`<p class="small mu" style="margin:6px 0 0">${VZCAP.flow}</p>`;
+ const pid=v==='heat'&&UI.rvp?+UI.rvp:null;const inner=v==='shots'?vzShotsSVG(m,pitchCols(m)):vzHeatSVG(m,ui,pid);
+ return `<div class="mpitch2" style="max-width:640px;margin:0 auto"><svg viewBox="-3 -3 111 74">${PITCH_SVG}${inner}</svg></div><p class="small mu" style="margin:6px 0 0">${VZCAP[v]}${v==='heat'?' – '+(pid!=null?esc(pname(P(pid))):'ganze Mannschaft'):''}${v==='shots'?' '+esc(C(m.s[0].cid).name)+' spielt nach rechts.':''}</p>`}
+Object.assign(ACT,{lvv:v=>{UI.lv=v;const t=$('#lvtabs');if(t)t.innerHTML=lvTabs();if(v==='live'){const box=$('#lview');if(!$('#lp')){box.innerHTML=lvPitch(UI.m);lvInit(UI.m)}else{$('#lvz').innerHTML='';$('#lpl').style.opacity=1;$('#lball').style.opacity=1}drawLive()}else lvView()},
+ lhl:()=>{UI.hl=!UI.hl;const b=$('#lhlb');if(b)b.classList.toggle('on',UI.hl)},
+ rvv:v=>{UI.rv=v;document.querySelectorAll('[data-a=rvv]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=$('#rvp');if(s)s.style.display=v==='heat'?'':'none';$('#rvz').innerHTML=rvHTML(UI.m)}});
+Object.assign(CH,{rvp:v=>{UI.rvp=v;$('#rvz').innerHTML=rvHTML(UI.m)}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

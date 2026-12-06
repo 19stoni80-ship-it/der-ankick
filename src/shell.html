@@ -97,6 +97,9 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .mclock{font-family:"Saira Condensed";color:var(--led);font-size:20px;text-align:center}
 .mpitch{position:relative;aspect-ratio:105/62;border-radius:8px;background:repeating-linear-gradient(90deg,var(--grass) 0 9.09%,var(--grass2) 9.09% 18.18%);border:3px solid #fff;box-shadow:0 0 0 1px var(--ln);overflow:hidden}
 .mpitch svg{position:absolute;inset:0;width:100%;height:100%}
+.mpitch2{border-radius:8px;overflow:hidden;border:3px solid #fff;box-shadow:0 0 0 1px var(--ln);background:var(--grass);transition:box-shadow .2s}.mpitch2 svg{display:block;width:100%;height:auto}.mpitch2.goalfx{box-shadow:0 0 0 4px #ffd166,0 0 0 1px var(--ln)}
+.lvgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}@media(max-width:860px){.lvgrid{grid-template-columns:minmax(0,1fr)}}
+.lvbar{flex-wrap:wrap;gap:8px}
 .dot{transition:cx .6s ease,cy .6s ease}
 .ticker{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font-size:14.5px;border:1px solid var(--ln);border-radius:8px}
 .ticker li{padding:6px 8px;border-bottom:1px solid #e6eaf0;display:flex;gap:10px}.ticker .m{font-family:"Saira Condensed";color:var(--mu);min-width:30px;text-align:right;font-weight:700}

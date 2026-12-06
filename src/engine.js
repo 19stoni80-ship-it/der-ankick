@@ -188,7 +188,12 @@ const TX={
 };
 const fillT=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]||'');
 class Match{
- constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];this.rate()}
+ constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;this.s=[mkSide(h,1),mkSide(a,0)];this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];if(this.txt)this.vz={sh:[],ht:[new Array(294).fill(0),new Array(294).fill(0)],hp:{},fl:[[0,0,0]],xg:[0,0],pm:[]};this.rate()}
+ vzTouch(i,att){const S=this.s[i];const ks=[];S.xi.forEach((id,k)=>{if(id!=null)ks.push(k)});if(!ks.length)return;let k=ks[Math.floor(Math.random()*ks.length)];if(S.slots[k]==='TW'&&Math.random()<.8)k=ks[Math.floor(Math.random()*ks.length)];const id=S.xi[k];const l=S.lay[k];
+  const x=clamp(4+l[2]*.62+(att?(l[0]==='TW'?2:14):-2)+gauss()*8,.5,104.5),y=clamp(l[1]*.68+gauss()*6,.5,67.5);this.vzAdd(i,id,x,y,1)}
+ vzAdd(i,id,x,y,w){const c=Math.min(20,Math.floor(x/5))+21*Math.min(13,Math.floor(y/5));this.vz.ht[i][c]+=w;if(id!=null){const h=this.vz.hp[id]||(this.vz.hp[id]={});h[c]=(h[c]||0)+w}}
+ vzShot(i,sh,q,pen,r){let x,y;if(pen){x=94;y=34}else{const d=clamp(7+(.6-q)*42+gauss()*3,5.5,34);const a=(Math.random()-.5)*Math.min(1.9,2.6-d/20);x=105-d*Math.cos(a);y=clamp(34+d*Math.sin(a),3,65)}
+  this.vz.sh.push({m:this.min,t:i,x:Math.round(x*10)/10,y:Math.round(y*10)/10,xg:Math.round(q*100)/100,r,p:sh,pen:pen?1:0});this.vz.xg[i]+=q;this.vzAdd(i,sh,x,y,2)}
  lvl(){return this.agg?(this.g[0]+this.agg[0])===(this.g[1]+this.agg[1]):this.g[0]===this.g[1]}
  rate(){this.r=[rateSide(this.s[0],this.s[1],this),rateSide(this.s[1],this.s[0],this)]}
  say(t,k,side){if(this.txt)this.log.push({m:this.min,t,k,side})}
@@ -197,12 +202,14 @@ class Match{
  step(){
   if(this.done)return;this.min++;const m=this.min;const[rH,rA]=this.r;
   const pH=1/(1+Math.pow(rA.M/rH.M,2.4));this.pc[0]+=pH;this.pc[1]+=1-pH;
+  if(this.vz){const sd=Math.random()<pH?0:1;this.vz.pm.push(sd);for(let t=0;t<3;t++)this.vzTouch(sd,1);this.vzTouch(1-sd,0)}
   const open=1+.05*(this.s[0].tac.a+this.s[1].tac.a);
   if(R()<.104*open)this.chance(R()<pH?0:1);
   else if(this.txt&&R()<.14){const i=R()<pH?0:1;this.say(fillT(pick(TX.fill),{T:this.tn(i)}),'info',i);this.ball=[ri(25,75),i?ri(20,45):ri(55,80)]}
   for(let i=0;i<2;i++){const S=this.s[i],cf=[.6,1,1.6][S.tac.e];
    if(R()<.019*cf)this.card(i,false);else if(R()<.0011*cf)this.card(i,true);
    if(R()<.0022)this.injury(i);}
+  if(this.vz)this.vz.fl.push([m,this.vz.xg[0],this.vz.xg[1]]);
   if(m===45)this.say('Halbzeit! Stand: '+this.g[0]+':'+this.g[1],'half');
   if(m>=58&&m<=82&&m%8===2)for(let i=0;i<2;i++)if(this.s[i].auto)this.autoSub(i);
   if(m>=90&&(!this.cup||!this.lvl()||m>=120)){
@@ -219,9 +226,9 @@ class Match{
   this.ball=[ri(30,70),i?ri(6,18):ri(82,94)];
   if(pen)this.say('Elfmeter für '+this.tn(i)+'! '+pname(P(sh))+' läuft an …','pen',i);
   if(R()<q){S.onT++;this.g[i]++;S.gl[sh]=(S.gl[sh]||0)+1;let as=null;if(!pen&&R()<.72){as=this.pickP(S,AW,sh);if(as!=null)S.as[as]=(S.as[as]||0)+1}
-   this.sc.push([this.min,sh,i,pen?'E':'']);
+   this.sc.push([this.min,sh,i,pen?'E':'']);if(this.vz)this.vzShot(i,sh,q,pen,'goal');
    this.say((pen?'Verwandelt! ':'')+fillT(pick(as!=null?TX.goal:TX.goal.filter(x=>!x.includes('{A}'))),{P:pname(P(sh)),T:this.tn(i),A:as!=null?pname(P(as)):''})+'  '+this.g[0]+':'+this.g[1],'goal',i);
-  }else{if(R()<.45)S.onT++;this.say(pen?K+' hält den Elfmeter!':fillT(pick(TX.miss),{P:pname(P(sh)),K,T:this.tn(i)}),'miss',i)}
+  }else{const ot=R()<.45;if(ot)S.onT++;if(this.vz)this.vzShot(i,sh,q,pen,pen||ot?'saved':Math.random()<.35?'blocked':'wide');this.say(pen?K+' hält den Elfmeter!':fillT(pick(TX.miss),{P:pname(P(sh)),K,T:this.tn(i)}),'miss',i)}
  }
  card(i,red){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null&&x[1]>0);if(!cand.length)return;const[id,k]=pick(cand);
   if(!red){S.yc[id]=(S.yc[id]||0)+1;if(S.yc[id]<2){this.say(fillT(pick(TX.yellow),{P:pname(P(id))}),'yellow',i);return}this.say('Gelb-Rot für '+pname(P(id))+'! Das war eine Dummheit.','red',i);S.red.push([id,1])}
