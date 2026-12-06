@@ -215,7 +215,8 @@ class Match{
   if(this.vz)this.vz.fl.push([m,this.vz.xg[0],this.vz.xg[1]]);
   if(m===45)this.say('Halbzeit! Stand: '+this.g[0]+':'+this.g[1],'half');
   if(m>=58&&m<=82&&m%8===2)for(let i=0;i<2;i++)if(this.s[i].auto)this.autoSub(i);
-  if(m>=90&&(!this.cup||!this.lvl()||m>=120)){
+  if(m===105&&this.cup)this.say('Halbzeit der Verlängerung. Stand: '+this.g[0]+':'+this.g[1],'half');
+  if(m>=90&&(!this.cup||(m===90&&!this.lvl())||m>=120)){
    if(this.cup&&this.lvl())this.shootout();
    this.done=true;this.say('Abpfiff! Endstand '+this.g[0]+':'+this.g[1]+(this.pens?' (i.E. '+this.pens[0]+':'+this.pens[1]+')':''),'end');
   }else if(m===90&&this.cup)this.say('Unentschieden nach 90 Minuten – es geht in die Verlängerung!','half');
@@ -431,7 +432,7 @@ function finishStep(userRes){
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
  if(st.k==='W'&&st.w===0){winterReview();trbSet('W')}squadCheck();G.conf=clamp(G.conf+(55-G.conf)*.006,0,100);
- tasksWeek(st);calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
+ tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();if(st.k==='W'&&st.w===0)aiListPlayers();
  // Training & Erholung
  weeklyTraining(st.k);
  // KI-Transfers, Angebote
@@ -1643,6 +1644,10 @@ const askOrFree=p=>p.cl<0?0:askPrice(p);
 // ---------- Aufgaben an Mitarbeiter übertragen ----------
 const TASKS=[['train','co','Trainingsplanung','Stellt jede Woche den Trainingsplan und die Intensität ein.'],['lineup','co','Aufstellung','Stellt vor jedem Spiel die Mannschaft auf.'],['friendly','tm','Testspiele','Vereinbart in freien Vorbereitungswochen Testspiele.'],['pr','pr','Öffentlichkeitsarbeit','Plant regelmäßig Termine mit Fans und Presse.'],['ext','sd','Vertragsverlängerungen','Verlängert auslaufende Verträge wichtiger Spieler.'],['buy','sd','Transfers','Verpflichtet bei offenem Transferfenster Spieler nach deinem Wunschprofil – im Rahmen des Budgets.'],['sponsor','mkt','Sponsorenverträge','Schließt offene Sponsorenverträge ab.'],['scout','cs','Scouting','Schickt Scouts dorthin, wo der Kader Verstärkung braucht.'],['youth','nlz','Nachwuchs','Holt reife Talente aus der Jugend – in die Kampfmannschaft oder die U23.'],['yturn','nlz','Jugendturniere','Plant in jeder Vorbereitung ein Jugendturnier mit passendem Teilnehmerfeld.']];
 const taskOn=k=>G.tasks&&G.tasks[k]&&stf(TASKS.find(t=>t[0]===k)[1])>0;
+function userEmergency(){const cl=UC();if(!cl)return;const sq=()=>cl.sq.map(P).filter(p=>p&&!p.ln);if(sq().length>=16&&Object.keys(KMIN).every(k=>sq().filter(p=>p.p===k).length>=Math.min(KMIN[k],2)))return;
+ const got=[];let g=0;while(g++<20){const l=sq();const miss=Object.keys(KMIN).find(k=>l.filter(p=>p.p===k).length<Math.min(KMIN[k],2));const pos=miss||(l.length<16?['IV','AV','ZM','ST','DM','FL','OM','TW'].map(k=>[k,l.filter(p=>p.p===k).length/(QUOTA[k]||2)]).sort((a,b)=>a[1]-b[1])[0][0]:null);if(!pos)break;
+  const n0=cl.sq.length;const t0=cl.t;cl.t=Math.min(cl.t,Math.round(cl.ts||cl.t));aiRefill(cl,pos);cl.t=t0;if(cl.sq.length===n0)break;const p=P(cl.sq[cl.sq.length-1]);p.c=Math.max(p.c||0,G.y+1);p.w=wageFor(p);got.push(pname(p)+' ('+p.p+')')}
+ if(got.length)news('Notverpflichtung: Weil der Kader zu klein war, wurden '+got.join(', ')+' unter Vertrag genommen.','board')}
 function tasksWeek(st){if(!G.tasks)return;const cl=UC();const sq=cl.sq.map(P);
  if(taskOn('yturn'))ytAuto(st);
  if(taskOn('train')){const q=stf('co');const fit=sq.reduce((s,p)=>s+p.fi,0)/sq.length;let f,i;
