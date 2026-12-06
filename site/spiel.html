@@ -100,6 +100,11 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .mpitch2{border-radius:8px;overflow:hidden;border:3px solid #fff;box-shadow:0 0 0 1px var(--ln);background:var(--grass);transition:box-shadow .2s}.mpitch2 svg{display:block;width:100%;height:auto}.mpitch2.goalfx{box-shadow:0 0 0 4px #ffd166,0 0 0 1px var(--ln)}
 .lvgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}@media(max-width:860px){.lvgrid{grid-template-columns:minmax(0,1fr)}}
 .lvbar{flex-wrap:wrap;gap:8px}
+.tacg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:18px}@media(max-width:1000px){.tacg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:700px){.tacg{grid-template-columns:minmax(0,1fr)}}
+.tlab{font-size:13px;color:var(--mu);margin:10px 0 4px}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg .btn{min-height:32px;padding:4px 10px}
+.mt2{display:grid;grid-template-columns:128px 1fr 30px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.mt2 .bar{max-width:none}
+.pitab td{vertical-align:middle}.pitab label{display:flex;flex-direction:column;gap:2px}.pitab select{min-height:32px;font-size:13px;padding:3px 6px}
+.ltgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}.ltgrid label{display:flex;flex-direction:column;gap:2px}.ltgrid select{min-height:32px;font-size:13px;padding:3px 6px}@media(max-width:700px){.ltgrid{grid-template-columns:1fr 1fr}}
 .dot{transition:cx .6s ease,cy .6s ease}
 .ticker{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font-size:14.5px;border:1px solid var(--ln);border-radius:8px}
 .ticker li{padding:6px 8px;border-bottom:1px solid #e6eaf0;display:flex;gap:10px}.ticker .m{font-family:"Saira Condensed";color:var(--mu);min-width:30px;text-align:right;font-weight:700}
@@ -835,15 +840,17 @@ function mkSide(cid,home){
   bench=(cl.bench||[]).filter(id=>ok(id)&&!xi.includes(id));
   if(!bench.length)bench=autoLineup(cl).bench.filter(id=>!xi.includes(id));
  }else{const a=autoLineup(cl);xi=a.xi;bench=a.bench}
- return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:{...cl.tac},subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
+ return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:cid===G.uc?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
 }
 function rateSide(S,O,m){
  let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25;
- S.slots.forEach((pos,i)=>{const w=WT[pos];nd+=w[0];nm+=w[1];na+=w[2];const id=S.xi[i];if(id==null)return;const e=peff(P(id),pos);if(pos==='TW')g=e;d+=w[0]*e;mm+=w[1]*e;a+=w[2]*e});
+ const mk=O&&O.slots?markedSlots(S,O):new Set();
+ S.slots.forEach((pos,i)=>{const w=WT[pos];nd+=w[0];nm+=w[1];na+=w[2];const id=S.xi[i];if(id==null)return;let e=peff(P(id),pos);if(pos==='TW')g=e;if(mk.has(i))e*=.88;const pm=piMod(S,i);if(pm.md)e*=.96;d+=w[0]*e*pm.d;mm+=w[1]*e*pm.m;a+=w[2]*e*pm.a});
  // Torwart ausgefallen? Feldspieler ins Tor
  if(S.slots[0]==='TW'&&S.xi[0]==null)g=25;
  let D=d/nd*Math.pow(nd/3.6,.25),M=mm/nm*Math.pow(nm/3.2,.25),A=a/na*Math.pow(na/3.2,.25);
  const t=S.tac;A*=1+.04*t.a;D*=1-.03*t.a;M*=1+(t.e-1)*.03;const pr=t.pr==null?1:t.pr;M*=1+.03*(pr-1);D*=1+.01*(pr-1);
+ if(t.tp!=null){M*=1+.015*(t.tp-1);A*=1+.015*(t.br-1)*(t.s==='fluegel'?1.6:1);if(t.br===2&&O.tac&&O.tac.li===0)A*=1.02;if(t.br===0&&t.s==='kurz')M*=1.015;D*=1+.02*(t.li-1);M*=1+.025*(t.bv||0)}
  if(t.s==='konter'){A*=O.tac.a>0?1.06:.98}else if(t.s==='kurz'){M*=1.03;A*=.99}else if(t.s==='lang'){A*=1.02;M*=.98}else if(t.s==='fluegel'){A*=1.02}
  const hb=S.home&&!m.neutral?(S.cid===G.uc&&G.nb&&G.nb.away?1.015:1.035+(S.cid===G.uc&&G.std&&G.std.nbx?(G.std.nbx.pk.hybrid?.004:0)+(G.std.nbx.pk.heiz?.003:0):0)):1;
  const tb=S.cid===G.uc?1+(G.tb||0)+(G.tkn>0?G.tkv||0:0)+.02*stf('ana')+(S.home?.01*stf('gk'):0):1;
@@ -863,20 +870,21 @@ class Match{
  vzTouch(i,att){const S=this.s[i];const ks=[];S.xi.forEach((id,k)=>{if(id!=null)ks.push(k)});if(!ks.length)return;let k=ks[Math.floor(Math.random()*ks.length)];if(S.slots[k]==='TW'&&Math.random()<.8)k=ks[Math.floor(Math.random()*ks.length)];const id=S.xi[k];const l=S.lay[k];
   const x=clamp(4+l[2]*.62+(att?(l[0]==='TW'?2:14):-2)+gauss()*8,.5,104.5),y=clamp(l[1]*.68+gauss()*6,.5,67.5);this.vzAdd(i,id,x,y,1)}
  vzAdd(i,id,x,y,w){const c=Math.min(20,Math.floor(x/5))+21*Math.min(13,Math.floor(y/5));this.vz.ht[i][c]+=w;if(id!=null){const h=this.vz.hp[id]||(this.vz.hp[id]={});h[c]=(h[c]||0)+w}}
- vzShot(i,sh,q,pen,r){let x,y;if(pen){x=94;y=34}else{const d=clamp(7+(.6-q)*42+gauss()*3,5.5,34);const a=(Math.random()-.5)*Math.min(1.9,2.6-d/20);x=105-d*Math.cos(a);y=clamp(34+d*Math.sin(a),3,65)}
-  this.vz.sh.push({m:this.min,t:i,x:Math.round(x*10)/10,y:Math.round(y*10)/10,xg:Math.round(q*100)/100,r,p:sh,pen:pen?1:0});this.vz.xg[i]+=q;this.vzAdd(i,sh,x,y,2)}
+ vzShot(i,sh,q,pen,r,kind,head){let x,y;if(pen){x=94;y=34}else{const d=head?clamp(6+Math.random()*6,5,13):kind==='f'?clamp(19+Math.random()*7,17,28):clamp(7+(.6-q)*42+gauss()*3,5.5,34);const a=(Math.random()-.5)*Math.min(1.9,2.6-d/20);x=105-d*Math.cos(a);y=clamp(34+d*Math.sin(a),3,65)}
+  this.vz.sh.push({m:this.min,t:i,x:Math.round(x*10)/10,y:Math.round(y*10)/10,xg:Math.round(q*100)/100,r,p:sh,pen:pen?1:0,k:kind||'',hd:head?1:0});this.vz.xg[i]+=q;this.vzAdd(i,sh,x,y,2)}
  lvl(){return this.agg?(this.g[0]+this.agg[0])===(this.g[1]+this.agg[1]):this.g[0]===this.g[1]}
  rate(){this.r=[rateSide(this.s[0],this.s[1],this),rateSide(this.s[1],this.s[0],this)]}
  say(t,k,side){if(this.txt)this.log.push({m:this.min,t,k,side})}
  tn(i){return C(this.s[i].cid).name}
- pickP(S,W,ex){let tot=0;const c=[];S.slots.forEach((pos,i)=>{const id=S.xi[i];if(id==null||id===ex)return;const w=W[pos]*Math.pow(peff(P(id),pos)/70,3);if(w>0){c.push([id,w]);tot+=w}});let r=R()*tot;for(const[id,w]of c){r-=w;if(r<=0)return id}return c.length?c[c.length-1][0]:null}
+ pickP(S,W,ex){let tot=0;const c=[];const O=this.s[0]===S?this.s[1]:this.s[0];const mk=markedSlots(S,O);S.slots.forEach((pos,i)=>{const id=S.xi[i];if(id==null||id===ex)return;const pm=piMod(S,i);const w=W[pos]*Math.pow(peff(P(id),pos)/70,3)*(W===SW?pm.sw:pm.aw)*(mk.has(i)?.55:1);if(w>0){c.push([id,w]);tot+=w}});let r=R()*tot;for(const[id,w]of c){r-=w;if(r<=0)return id}return c.length?c[c.length-1][0]:null}
  step(){
   if(this.done)return;this.min++;const m=this.min;const[rH,rA]=this.r;
   const pH=1/(1+Math.pow(rA.M/rH.M,2.4));this.pc[0]+=pH;this.pc[1]+=1-pH;
   if(this.vz){const sd=Math.random()<pH?0:1;this.vz.pm.push(sd);for(let t=0;t<3;t++)this.vzTouch(sd,1);this.vzTouch(1-sd,0)}
-  const open=1+.05*(this.s[0].tac.a+this.s[1].tac.a);
-  if(R()<.104*open)this.chance(R()<pH?0:1);
+  const open=1+.05*(this.s[0].tac.a+this.s[1].tac.a)+.04*(this.s[0].tac.tp+this.s[1].tac.tp-2);
+  if(R()<.104*open){const ci=R()<pH?0:1;if(!(this.s[1-ci].tac.li===2&&R()<.07))this.chance(ci)}
   else if(this.txt&&R()<.14){const i=R()<pH?0:1;this.say(fillT(pick(TX.fill),{T:this.tn(i)}),'info',i);this.ball=[ri(25,75),i?ri(20,45):ri(55,80)]}
+  for(let i=0;i<2;i++){const x=(this.s[i].tac.sh?.014:0)+(this.s[1-i].tac.li===0?.006:0);if(x&&R()<x)this.chance(i)}
   for(let i=0;i<2;i++){const S=this.s[i],cf=[.6,1,1.6][S.tac.e];
    if(R()<.019*cf)this.card(i,false);else if(R()<.0011*cf)this.card(i,true);
    if(R()<.0022)this.injury(i);}
@@ -890,16 +898,33 @@ class Match{
  }
  chance(i){
   const S=this.s[i],O=this.s[1-i],ra=this.r[i],ro=this.r[1-i];S.shots++;
-  const pen=R()<.05;let q=pen?.77:clamp(.3*Math.pow(ra.A/(.62*ro.D+.38*ro.G),2),.06,.58);
-  // Abseitsfalle des Gegners
-  if(!pen&&O.tac.ab&&R()<.3){if(R()<clamp(.55+(ro.D-ra.A)/80,.3,.82)){this.say('Abseits! '+this.tn(1-i)+' stellt die Falle perfekt.','info',1-i);return}q=Math.min(.75,q*1.4);this.say('Die Abseitsfalle von '+this.tn(1-i)+' geht schief – '+this.tn(i)+' ist frei durch!','info',i)}
-  const sh=this.pickP(S,SW);if(sh==null)return;const kid=O.xi[0];const K=kid!=null?P(kid).l:'der Keeper';
+  const r0=R();const kind=r0<.05?'p':r0<.2?'c':r0<.26?'f':'';const pen=kind==='p';
+  let q=clamp(.3*Math.pow(ra.A/(.62*ro.D+.38*ro.G),2),.06,.58);
+  const kid=O.xi[0];const K=kid!=null?P(kid).l:'der Keeper';const gkv=kid!=null?peff(P(kid),'TW'):40;
+  let sh,fa=null;
+  if(pen){sh=spTaker(S,'el');if(sh==null)return;q=clamp(.6+skv(P(sh))[2]*.0028-(gkv-65)*.002,.6,.9)}
+  else if(kind==='c'){const tk=spTaker(S,'ec');if(tk==null)return;fa=tk;const v=S.tac.ec;
+   if(v===0){sh=this.pickP(S,SW,tk);q*=.85}else{sh=hdPick(S,tk);q*=hdF(S,O,tk)*(v===2?.6+R()*.9:1)}}
+  else if(kind==='f'){const tk=spTaker(S,'fs');if(tk==null)return;
+   if(S.tac.fs===0){sh=tk;q*=clamp(.42+skv(P(tk))[0]/110,.6,1.4)*.85}else{fa=tk;sh=hdPick(S,tk);q*=hdF(S,O,tk)*.95}}
+  else{
+   q*=(S.tac.sh?.82:1.03)*[.93,1,1.12][O.tac.li]*(S.tac.s==='konter'&&O.tac.li===2?1.08:1)*(O.tac.bv?1.03:1);
+   // Abseitsfalle des Gegners
+   if(O.tac.ab&&R()<.3){if(R()<clamp(.55+(ro.D-ra.A)/80,.3,.82)){this.say('Abseits! '+this.tn(1-i)+' stellt die Falle perfekt.','info',1-i);return}q=Math.min(.75,q*1.4);this.say('Die Abseitsfalle von '+this.tn(1-i)+' geht schief – '+this.tn(i)+' ist frei durch!','info',i)}
+   sh=this.pickP(S,SW)}
+  if(sh==null)return;if(!pen)q*=.84;q=clamp(q,.03,.92);
   this.ball=[ri(30,70),i?ri(6,18):ri(82,94)];
-  if(pen)this.say('Elfmeter für '+this.tn(i)+'! '+pname(P(sh))+' läuft an …','pen',i);
-  if(R()<q){S.onT++;this.g[i]++;S.gl[sh]=(S.gl[sh]||0)+1;let as=null;if(!pen&&R()<.72){as=this.pickP(S,AW,sh);if(as!=null)S.as[as]=(S.as[as]||0)+1}
-   this.sc.push([this.min,sh,i,pen?'E':'']);if(this.vz)this.vzShot(i,sh,q,pen,'goal');
-   this.say((pen?'Verwandelt! ':'')+fillT(pick(as!=null?TX.goal:TX.goal.filter(x=>!x.includes('{A}'))),{P:pname(P(sh)),T:this.tn(i),A:as!=null?pname(P(as)):''})+'  '+this.g[0]+':'+this.g[1],'goal',i);
-  }else{const ot=R()<.45;if(ot)S.onT++;if(this.vz)this.vzShot(i,sh,q,pen,pen||ot?'saved':Math.random()<.35?'blocked':'wide');this.say(pen?K+' hält den Elfmeter!':fillT(pick(TX.miss),{P:pname(P(sh)),K,T:this.tn(i)}),'miss',i)}
+  const nm=id=>pname(P(id));
+  if(pen)this.say('Elfmeter für '+this.tn(i)+'! '+nm(sh)+' läuft an …','pen',i);
+  else if(kind==='c')this.say('Ecke für '+this.tn(i)+'. '+nm(fa)+(S.tac.ec===0?' spielt sie kurz aus …':S.tac.ec===2?' zieht sie an den langen Pfosten …':' bringt sie scharf in den Fünfer …'),'info',i);
+  else if(kind==='f')this.say('Freistoß für '+this.tn(i)+' aus '+ri(18,26)+' Metern. '+(fa!=null?nm(fa)+' flankt …':nm(sh)+' legt sich den Ball zurecht …'),'info',i);
+  const head=(kind==='c'&&S.tac.ec!==0)||(kind==='f'&&fa!=null);
+  if(R()<q){S.onT++;this.g[i]++;S.gl[sh]=(S.gl[sh]||0)+1;let as=fa;if(as==null&&!pen&&kind!=='f'&&R()<.72)as=this.pickP(S,AW,sh);if(as!=null)S.as[as]=(S.as[as]||0)+1;
+   this.sc.push([this.min,sh,i,pen?'E':kind==='f'&&fa==null?'F':'']);if(this.vz)this.vzShot(i,sh,q,pen,'goal',kind,head);
+   const T=pen?'Verwandelt! '+nm(sh)+' bleibt eiskalt.':head?pick(['TOOOR! '+nm(sh)+' köpft ein!','TOR! '+nm(sh)+' steigt am höchsten und nickt ein!']):kind==='f'?'TOOOR! '+nm(sh)+' zirkelt den Freistoß ins Netz!':fillT(pick(as!=null?TX.goal.filter(x=>!x.includes('Freistoß')):TX.goal.filter(x=>!x.includes('{A}')&&!x.includes('Freistoß'))),{P:nm(sh),T:this.tn(i),A:as!=null?nm(as):''});
+   this.say(T+'  '+this.g[0]+':'+this.g[1],'goal',i);
+  }else{const ot=R()<.45;if(ot)S.onT++;const r=pen||ot?'saved':Math.random()<.35?'blocked':'wide';if(this.vz)this.vzShot(i,sh,q,pen,r,kind,head);
+   this.say(pen?K+' hält den Elfmeter von '+nm(sh)+'!':head?(ot?'Kopfball '+nm(sh)+' – '+K+' pariert!':'Kopfball '+nm(sh)+' … knapp drüber!'):kind==='f'?(ot?K+' fischt den Freistoß von '+nm(sh)+' aus dem Winkel!':nm(sh)+' setzt den Freistoß in die Mauer.'):fillT(pick(TX.miss.filter(x=>!x.includes('Kopfball'))),{P:nm(sh),K,T:this.tn(i)}),'miss',i)}
  }
  card(i,red){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null&&x[1]>0);if(!cand.length)return;const[id,k]=pick(cand);
   if(!red){S.yc[id]=(S.yc[id]||0)+1;if(S.yc[id]<2){this.say(fillT(pick(TX.yellow),{P:pname(P(id))}),'yellow',i);return}this.say('Gelb-Rot für '+pname(P(id))+'! Das war eine Dummheit.','red',i);S.red.push([id,1])}
@@ -911,7 +936,14 @@ class Match{
   this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
  autoSub(i){const S=this.s[i];if(S.subs>=4||!S.bench.length)return;let worst=-1,wv=1e9;S.xi.forEach((id,k)=>{if(id==null||k===0)return;const v=peff(P(id),S.slots[k])-(P(id).fi<75?8:0)+R()*6;if(v<wv){wv=v;worst=k}});if(worst<0)return;
   const pos=S.slots[worst];let best=null,bv=-1;for(const b of S.bench){if(P(b).p==='TW')continue;const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null&&bv>wv-10)this.sub(i,worst,best)}
- shootout(){const p=[0,0];for(let k=0;k<5;k++)for(let i=0;i<2;i++)if(R()<.76)p[i]++;while(p[0]===p[1]){const a=R()<.75,b=R()<.75;p[0]+=a;p[1]+=b}this.pens=p;this.say('Elfmeterschießen: '+p[0]+':'+p[1]+' – '+this.tn(p[0]>p[1]?0:1)+' kommt weiter!','goal',p[0]>p[1]?0:1)}
+ shootout(){const ord=i=>{const S=this.s[i];const on=S.xi.filter(x=>x!=null);const l=((S.tk&&S.tk.pso)||[]).filter(id=>on.includes(id));return l.concat(on.filter(id=>!l.includes(id)).sort((a,b)=>(P(a).p==='TW')-(P(b).p==='TW')||skv(P(b))[2]-skv(P(a))[2]))};
+  const L=[ord(0),ord(1)];const gk=i=>{const id=this.s[i].xi[0];return id!=null?peff(P(id),'TW'):40};
+  const pr=(id,i)=>{const p=P(id);return clamp(.52+skv(p)[2]*.0042+p.fo*.008+(p.mo-60)*.0015-(gk(1-i)-65)*.003,.45,.93)};
+  const p=[0,0],n=[0,0];if(this.txt)this.say('Elfmeterschießen!','half');
+  const kick=i=>{const id=L[i][n[i]%L[i].length];n[i]++;const ok=R()<pr(id,i);if(ok)p[i]++;if(this.txt)this.say((ok?'✔ ':'✘ ')+pname(P(id))+(ok?' verwandelt.':R()<.6?' scheitert am Torwart.':' schießt vorbei.')+' ('+p[0]+':'+p[1]+')',ok?'info':'miss',i);return ok};
+  for(let k=0;k<5;k++){for(let i=0;i<2;i++){kick(i);const left=[5-n[0],5-n[1]];if(p[0]+left[0]<p[1]||p[1]+left[1]<p[0])break}if(p[0]+(5-n[0])<p[1]||p[1]+(5-n[1])<p[0])break}
+  while(p[0]===p[1]){kick(0);kick(1)}
+  this.pens=p;this.say('Elfmeterschießen: '+p[0]+':'+p[1]+' – '+this.tn(p[0]>p[1]?0:1)+' kommt weiter!','goal',p[0]>p[1]?0:1)}
  winner(){if(this.g[0]!==this.g[1])return this.g[0]>this.g[1]?0:1;if(this.pens)return this.pens[0]>this.pens[1]?0:1;return -1}
  run(){while(!this.done)this.step();return this}
  finalize(){
@@ -936,7 +968,7 @@ class Match{
     p.st[0]++;p.st[1]+=S.gl[id]||0;p.st[2]+=S.as[id]||0;p.st[5]+=g;p.st[6]++;p.ct[0]++;p.ct[1]+=S.gl[id]||0;
     {const ck=this.comp==='E'?(this.euk||'E'):this.comp==='P'?'P':'L';const cs=(p.cs=p.cs||{});const c=cs[ck]||(cs[ck]=[0,0,0]);c[0]++;c[1]+=S.gl[id]||0;c[2]+=S.as[id]||0}
     if(S.yc[id]===1){p.st[3]++;if(cc==='L'&&p.st[3]%5===0){setSus(p,2);newSus.add(id)}}
-    p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3,20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
+    p.fi=clamp(p.fi-ri(7,13)-(S.tac.e===2?2:0)-((S.tac.pr==null?1:S.tac.pr)-1)*3-((S.tac.tp||1)-1)*2-(S.tac.bv?2:0),20,100);p.fo=clamp(p.fo*.75+(3.5-g)*2,-10,10);}
    for(const id of cl.sq){const p=P(id);if(!newSus.has(id)){if(cc==='L'){if(p.sus>0)p.sus--}else if(p.susc&&p.susc[cc]>0)p.susc[cc]--};p.mo=clamp(p.mo+res*4+(S.played.has(id)?1:-1),0,100)}
   });
   const det=this.s.map(S=>({pl:[...S.played],sin:[...(S.sin||[])],bn:[...S.bench],gl:{...S.gl},as:{...S.as}}));
@@ -2797,6 +2829,43 @@ function sdBuyWeek(st){if(!windowOpen())return;const pr=sdProf();const cl=UC();G
  if(fee){book('Transfers',-fee);C(from).money+=fee}moveP(p,G.uc,{t:fee?'buy':'free',fee});p.w=wage;p.c=G.y+(p.a<27?3:2);p.mo=80;p.tl=0;G.sdn.n++;G.sdn.sp=(G.sdn.sp||0)+fee;
  news('Sportdirektor: '+pname(p)+' ('+p.p+', '+p.a+' J., Stärke '+Math.round(p.s)+') verpflichtet'+(fee?' für '+fmtM(fee)+' von '+C(from).name:' (ablösefrei)')+', '+fmtM(wage)+'/Jahr.','transfer')}
 
+// ---------- Taktik mit/gegen den Ball, Spieleranweisungen, Standards ----------
+function tacN(t,cl){if(t.tp==null&&(!cl||cl.id===G.uc)){t.tp=1;t.br=1;t.sh=0;t.li=1;t.bv=0;t.ec=1;t.fs=0}if(t.tp==null){const h=hash('tac'+(cl?cl.id:0));const L=cl&&G.L[cl.lg];const rel=L&&L.b!=null?cl.ts-L.b:0;
+  t.tp=1;t.br=t.s==='fluegel'?2:t.s==='kurz'?(h%2):1;t.sh=t.s==='lang'&&h%3===0?1:0;t.li=rel>4?2:rel<-4?0:1;t.bv=(h>>>3)%2;t.ec=1+((h>>>5)%2);t.fs=(h>>>7)%2}
+ if(t.br==null)t.br=1;if(t.sh==null)t.sh=0;if(t.li==null)t.li=1;if(t.bv==null)t.bv=0;if(t.ec==null)t.ec=1;if(t.fs==null)t.fs=0;if(t.pr==null)t.pr=1;return t}
+function tacSync(t){tacN(t);t.a=clamp(Math.round((t.tp-1)*.8+(t.li-1)*.6+(t.pr-1)*.4+(t.sh?.4:0)+(t.s==='konter'?-.6:0)),-2,2);return t}
+// Spezialwerte: [Standards, Kopfball, Elfmeter] – angeboren (Versatz) + mit der Stärke wachsend
+const SKB={std:{ZM:8,OM:10,FL:8,DM:3,ST:2,TW:-30},hd:{IV:10,ST:9,DM:4,TW:-25,FL:-8,OM:-6},el:{ST:6,OM:5,ZM:2,TW:-25}};
+function skv(p){if(!p.sko){const h=hash('sk'+p.id);p.sko=[(h%37)-18,((h>>>8)%37)-18,((h>>>16)%37)-18]}const s=p.s,o=p.sko;
+ return[clamp(Math.round(18+s*.62+(SKB.std[p.p]||0)+o[0]),5,99),clamp(Math.round(18+s*.62+(SKB.hd[p.p]||0)+o[1]),5,99),clamp(Math.round(22+s*.58+(SKB.el[p.p]||0)+o[2]),5,99)]}
+const SPK={ec:0,fs:0,el:2};
+function spTaker(S,key){const on=S.xi.filter(x=>x!=null);if(!on.length)return null;const l=((S.tk&&S.tk[key])||[]).filter(id=>on.includes(id));if(l.length)return l[0];
+ const c=on.filter(id=>P(id).p!=='TW');return (c.length?c:on).sort((a,b)=>skv(P(b))[SPK[key]]-skv(P(a))[SPK[key]])[0]}
+const HDW={IV:1,ST:1,DM:.6,ZM:.5,OM:.4,FL:.4,AV:.3,TW:0};
+function hdPool(S){const out=[];S.slots.forEach((pos,k)=>{const id=S.xi[k];if(id==null)return;let w=HDW[pos]||0;const pm=piIns(S,k);if(pos==='IV'&&pm&&pm.c===0)w=0;if(w>0)out.push([id,w])});return out}
+function hdPick(S,ex){const c=hdPool(S).filter(x=>x[0]!==ex).map(([id,w])=>[id,w*Math.pow(skv(P(id))[1]/60,3)]);const tot=c.reduce((s,x)=>s+x[1],0);let r=R()*tot;for(const[id,w]of c){r-=w;if(r<=0)return id}return c.length?c[0][0]:null}
+function hdTop(S){const v=hdPool(S).map(([id])=>skv(P(id))[1]).sort((a,b)=>b-a).slice(0,3);return v.length?v.reduce((s,x)=>s+x,0)/v.length:40}
+function hdF(S,O,tk){return clamp(1+(hdTop(S)-hdTop(O))/70,.7,1.4)*clamp(.85+skv(P(tk))[0]/350,.85,1.15)}
+// Spieleranweisungen
+const PI_OPT={TW:[['o','Spieleröffnung',['kurz','weit']]],AV:[['o','Offensive',['hinten bleiben','normal','mit nach vorne']]],IV:[['o','Aufbau',['sicher','riskant']],['c','Bei Ecken',['hinten bleiben','mit in den Strafraum']]],
+ DM:[['o','Rolle',['Absicherer','Box-to-Box','Spielmacher']],['s','Abschlüsse',['weniger','normal','öfter']]],ZM:[['o','Rolle',['Absicherer','Box-to-Box','Spielmacher']],['s','Abschlüsse',['weniger','normal','öfter']]],
+ OM:[['o','Rolle',['Spielmacher','hängende Spitze']],['s','Abschlüsse',['weniger','normal','öfter']]],FL:[['o','Rolle',['an der Linie flanken','nach innen ziehen']],['s','Abschlüsse',['weniger','normal','öfter']]],
+ ST:[['o','Rolle',['Zielspieler','Konterstürmer','falsche Neun']],['s','Abschlüsse',['weniger','normal','öfter']]]};
+const PI_DEF={TW:{o:0},AV:{o:1},IV:{o:0,c:1},DM:{o:0,s:1},ZM:{o:1,s:1},OM:{o:0,s:1},FL:{o:0,s:1},ST:{o:0,s:1}};
+function piIns(S,k){if(S.cid!==G.uc)return null;const id=S.xi[k];const pi=C(G.uc).pi;return id!=null&&pi&&pi[id]?pi[id]:null}
+function piMod(S,k){const r={d:1,m:1,a:1,sw:1,aw:1,md:0};const ins=piIns(S,k);if(!ins)return r;const pos=S.slots[k];const o=ins.o;
+ if(ins.s!=null&&pos!=='TW'&&pos!=='AV'&&pos!=='IV')r.sw*=[.6,1,1.5][ins.s];r.md=ins.md||0;
+ if(pos==='AV'){if(o===0){r.d=1.015;r.aw=.6;r.a=.97}else if(o===2){r.d=.985;r.a=1.04;r.aw=1.6}}
+ else if(pos==='IV'){if(o===1){r.m=1.015;r.d=.99}}
+ else if(pos==='DM'||pos==='ZM'){if(o===0){r.d=1.02;r.sw*=.5;r.a=.96}else if(o===1){r.sw*=1.4;r.a=1.02}else if(o===2){r.aw=1.7;r.m=1.02}}
+ else if(pos==='OM'){if(o===0){r.aw=1.6;r.m=1.02}else{r.sw*=1.4;r.a=1.02;r.aw=.8}}
+ else if(pos==='FL'){if(o===0){r.aw=1.35}else{r.sw*=1.5;r.aw=.8}}
+ else if(pos==='ST'){if(o===0){r.aw=1.1;r.a=S.tac.s==='lang'||S.tac.s==='fluegel'?1.03:1}else if(o===1){r.a=S.tac.s==='konter'?1.04:1;r.sw*=1.15}else{r.sw*=.8;r.aw=1.5;r.m=1.03}}
+ if(r.md){r.a*=.97}return r}
+function markedSlots(S,O){const out=new Set();if(!O||!O.slots||O.cid!==G.uc)return out;
+ O.slots.forEach((pos,k)=>{const ins=piIns(O,k);if(!ins||!ins.md)return;const want=ins.md===1?['DM','ZM','OM']:['ST','FL','OM'];let best=-1,bv=-1;S.slots.forEach((p2,j)=>{const id=S.xi[j];if(id==null||!want.includes(p2))return;const v=peff(P(id),p2);if(v>bv){bv=v;best=j}});if(best>=0)out.add(best)});return out}
+function tkAuto(cl){const on=(cl.xi||[]).filter(x=>x!=null&&P(x));const by=k=>on.filter(id=>P(id).p!=='TW').sort((a,b)=>skv(P(b))[k]-skv(P(a))[k]);return{ec:by(0).slice(0,3),fs:by(0).slice(0,3),el:by(2).slice(0,3),pso:by(2).slice(0,5)}}
+
 // ===== OBERFLÄCHE =====
 {
 const $=s=>document.querySelector(s);
@@ -2823,7 +2892,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='7b75286e8da0';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='e951bb1d3848';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -2948,13 +3017,10 @@ SCR.aufst=()=>{
  return `<h2>Aufstellung &amp; Taktik</h2>
  <div class="card row" style="margin-bottom:14px">
   <label>Formation ${sel('form',(cl.lay?[['','Eigene']]:[]).concat(Object.keys(FORM).map(k=>[k,k])),cl.lay?'':cl.form)}</label>
-  <label>Ausrichtung ${sel('tacA',ALIGN.map((t,i)=>[i-2,t]),cl.tac.a)}</label>
-  <label>Einsatz ${sel('tacE',EINS.map((t,i)=>[i,t]),cl.tac.e)}</label>
-  <label>Spielweise ${sel('tacS',Object.entries(STYLE),cl.tac.s)}</label>
-  <label>Pressing ${sel('tacP',[[0,'niedrig'],[1,'mittel'],[2,'hoch']],cl.tac.pr==null?1:cl.tac.pr)}</label>
-  <label>Abseitsfalle ${sel('tacO',[[0,'aus'],[1,'an']],cl.tac.ab?1:0)}</label></div>
+</div>
+ ${tacCardHTML(cl)}
  <div class="card row" style="margin-bottom:14px"><label>Automatisch aufstellen: ${sel('luMode',Object.entries(LU_MODES).map(([k,v])=>[k,v[0]]),UI.lum||'best')}</label><button class="btn on" data-a="autoXI">Aufstellen</button>
-  <span class="small mu">Hohes Pressing stärkt das Mittelfeld, kostet aber Kraft. Die Abseitsfalle stoppt viele Angriffe – geht sie schief, ist der Gegner frei durch. Sie lohnt sich mit einer schnellen, starken Abwehr.</span></div>
+  </div>
  <div class="grid g2"><div class="card"><div class="pitchrow"><div class="pitch"><div class="box t"></div><div class="box b"></div>${slots}</div>
   <div class="benchcol" data-drop="list"><div class="small mu" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Ersatzbank (${cl.bench.length}/9)</div>${cl.bench.map(id=>{const p=P(id);return p?`<div class="bnch ddrow" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen">${faceSVG(p,34)}<div style="min-width:0"><b>${esc(p.l)}</b><div class="small" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">${posTag(p.p)} <b>${Math.round(p.s)}</b>${!avail(p)?' '+statusTxt(p):''}</div></div></div>`:''}).join('')||'<p class="small mu">Noch keine Ersatzspieler. Spieler aus der Liste anklicken oder hierher ziehen.</p>'}</div></div>
   <div class="grid g3" style="margin-top:12px;gap:8px">${['D','M','A'].map((k,i)=>`<div><div class="small mu">${['Abwehr','Mittelfeld','Angriff'][i]}</div>${sbar(r[k])}</div>`).join('')}</div>
@@ -2962,7 +3028,8 @@ SCR.aufst=()=>{
  <div class="card scroll" data-drop="list"><h3>Spieler ${UI.slot!=null?'<span class="tag y">wähle für '+sl[UI.slot][0]+'</span>':''}</h3><table><thead><tr><th>Pos</th><th>Name</th><th>Stärke</th><th class="num">Fit</th><th>Rolle</th></tr></thead><tbody>
  ${ps.map((p,n)=>{const i=cl.xi.indexOf(p.id);const b=cl.bench.includes(p.id);const g=grp(p);const head=(n===0||grp(ps[n-1])!==g)?`<tr class="lugrp"><td colspan="5">${['Startelf','Ersatzbank','Nicht im Kader'][g]} <span class="mu">(${ps.filter(x=>grp(x)===g).length})</span></td></tr>`:'';const role=i>=0?`<span class="tag g">Startelf ${sl[i][0]}</span>`:b?'<span class="tag">Bank</span>':'';
   const v=UI.slot!=null?Math.round(peff(p,sl[UI.slot][0])):null;
-  return head+`<tr class="click ddrow ${g===2?'lunot':''}" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen"><td>${posTag(p.p)}</td><td><div class="kname">${faceSVG(p,28)}<span>${esc(pname(p))}</span></div></td><td>${sbar(p.s)}${v!=null&&v!==Math.round(p.s)?`<span class="small mu">als ${sl[UI.slot][0]}: ${v}</span>`:''}</td><td class="num">${Math.round(p.fi)}%</td><td>${role} ${statusTxt(p)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  return head+`<tr class="click ddrow ${g===2?'lunot':''}" data-a="pickXI" data-v="${p.id}" data-dd="${p.id}" title="Auf eine Position im Feld ziehen"><td>${posTag(p.p)}</td><td><div class="kname">${faceSVG(p,28)}<span>${esc(pname(p))}</span></div></td><td>${sbar(p.s)}${v!=null&&v!==Math.round(p.s)?`<span class="small mu">als ${sl[UI.slot][0]}: ${v}</span>`:''}</td><td class="num">${Math.round(p.fi)}%</td><td>${role} ${statusTxt(p)}</td></tr>`}).join('')}</tbody></table></div></div>
+ ${piCardHTML(cl)}${spCardHTML(cl)}`;
 };
 SCR.training=()=>{trInit();calInit();
  const cl=UC();const ps=cl.sq.map(P);const av=k=>ps.reduce((s,p)=>s+p[k],0)/ps.length;
@@ -3192,7 +3259,7 @@ function playerModal(id,msg){
  modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p)}<h2 style="margin:0">${esc(pname(p))}</h2></div><button class="btn sm" data-a="close" aria-label="Schließen">✕</button></div>
  <p class="mu" style="margin:4px 0 12px">${POSN[p.p]} · ${p.a} Jahre · Nation ${p.n} · ${cl?esc(cl.name):'vereinslos'} ${statusTxt(p)}</p>
  ${msg?`<div class="card" style="border-color:var(--led);margin-bottom:12px">${esc(msg)}</div>`:''}
- <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c)}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${thHTML(p)}${typeof scc==='string'?scc:''}${act}${ed}`);cpUpdate('bb');
+ <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Standards · Kopfball · Elfmeter',skHTML(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c)}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${thHTML(p)}${typeof scc==='string'?scc:''}${act}${ed}`);cpUpdate('bb');
 }
 
 // ---------- Woche / Spiel ----------
@@ -3244,10 +3311,16 @@ function lvMinute(m){const L=UI.LV;if(!L||!m.vz||!$('#lpl'))return;const mn=m.mi
  if(sh.length){const e=sh[0];const t=e.t;const[sx,sy]=lvMir(t,e.x,e.y);const dir=t?-1:1;const w=lvMates(t).sort((a,b)=>dir*(b.x-a.x));const mid=w[Math.min(4,w.length-1)]||w[0],wing=w[1]||w[0];
   const gx=t?-1.2:106.2,gy=e.r==='goal'?34+(Math.random()-.5)*5:e.r==='wide'?(Math.random()<.5?27.5:40.5):34+(Math.random()-.5)*4;
   L.poss=t;L.busy=true;L.hold={m:mn,goal:sh.filter(x=>x.r==='goal').length?sh.filter(x=>x.r==='goal').map(x=>x.t):[]};
-  const steps=e.pen?[()=>{lvPass(sx,sy,500);L.focus={t,x:sx,y:sy}},()=>lvPass(gx,gy,350,1)]:[()=>{if(mid)lvPass(mid.x,mid.y,520)},()=>{if(wing)lvPass(wing.x+dir*8,wing.y,620,2.5)},()=>{lvPass(sx,sy,560,e.xg>.25?1:3);L.focus={t,x:sx,y:sy}},
-   ()=>{if(e.r==='blocked')lvPass(sx-dir*3,sy+(Math.random()-.5)*8,300);else if(e.r==='saved')lvPass(t?1.6:103.4,gy,330,1);else lvPass(gx,gy,360,1.5)}];
+  const shotStep=()=>{if(e.r==='blocked')lvPass(sx-dir*3,sy+(Math.random()-.5)*8,300);else if(e.r==='saved')lvPass(t?1.6:103.4,gy,330,1);else lvPass(gx,gy,360,1.5)};
+  const cx=t?0.5:104.5,cy=Math.random()<.5?0.5:67.5;const fkx=t?ri(20,30):ri(75,85),fky=ri(8,60);
+  const steps=e.pen?[()=>{lvPass(sx,sy,500);L.focus={t,x:sx,y:sy}},()=>lvPass(gx,gy,350,1)]
+   :e.k==='c'?[()=>lvPass(cx,cy,550),()=>{lvPass(sx,sy,700,e.hd?4:1.5);L.focus={t,x:sx,y:sy}},shotStep]
+   :e.k==='f'&&!e.hd?[()=>{lvPass(sx,sy,500);L.focus={t,x:sx,y:sy}},()=>{},shotStep]
+   :e.k==='f'?[()=>lvPass(fkx,fky,500),()=>{lvPass(sx,sy,700,4);L.focus={t,x:sx,y:sy}},shotStep]
+   :[()=>{if(mid)lvPass(mid.x,mid.y,520)},()=>{if(wing)lvPass(wing.x+dir*8,wing.y,620,2.5)},()=>{lvPass(sx,sy,560,e.xg>.25?1:3);L.focus={t,x:sx,y:sy}},
+   shotStep];
   steps.push(()=>{if(e.r==='goal')lvFlash();L.focus=null},()=>{if(e.r==='goal')lvPass(52.5,34,650);L.busy=false;L.hold=null;drawLive()});
-  L.q=steps;L.next=0;$('#lcap')&&($('#lcap').textContent='Chance: '+pname(P(e.p))+' kommt zum Abschluss (xG '+e.xg.toFixed(2).replace('.',',')+')');return}
+  L.q=steps;L.next=0;$('#lcap')&&($('#lcap').textContent=(e.pen?'Elfmeter: ':e.k==='c'?'Ecke: ':e.k==='f'?'Freistoß: ':'Chance: ')+pname(P(e.p))+(e.hd?' kommt zum Kopfball':' kommt zum Abschluss')+' (xG '+e.xg.toFixed(2).replace('.',',')+')');return}
  if(UI.hl)return;
  const ms=lvMates(L.poss);if(!ms.length)return;const dir=L.poss?-1:1;const c=ms.filter(p=>dir*(p.x-L.b.x)>-10);const q=(c.length?c:ms)[Math.floor(Math.random()*(c.length||ms.length))];
  lvPass(q.x+(Math.random()-.5)*3,q.y+(Math.random()-.5)*3,420+Math.random()*260,Math.random()<.15?3:0)}
@@ -3303,7 +3376,7 @@ function tacPanel(){
  const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const el=$('#ltac');if(!el)return;
  if(!UI.paused||m.done){el.innerHTML='';return}
  el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3>Taktik &amp; Wechsel <span class="small mu">${S.subs}/5 Wechsel</span></h3>
- <div class="row" style="margin-bottom:8px"><select data-ch="ltA">${ALIGN.map((t,i)=>`<option value="${i-2}" ${S.tac.a===i-2?'selected':''}>${t}</option>`).join('')}</select><select data-ch="ltE">${EINS.map((t,i)=>`<option value="${i}" ${S.tac.e===i?'selected':''}>${t}</option>`).join('')}</select><select data-ch="ltS">${Object.entries(STYLE).map(([k,t])=>`<option value="${k}" ${S.tac.s===k?'selected':''}>${t}</option>`).join('')}</select></div>
+ <div class="ltgrid">${TACF.map(([k,l,opts])=>`<label class="small">${l}<select data-ch="ltX" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(tacN(S.tac)[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div>
  ${S.subs<5&&S.bench.length?`<div class="row"><select id="lout">${S.xi.map((id,k)=>[id,k]).reverse().map(([id,k])=>id!=null?`<option value="${k}">${S.slots[k]} ${esc(P(id).l)} (${Math.round(peff(P(id),S.slots[k]))})</option>`:'').join('')}</select><span>raus, rein:</span><select id="lin">${S.bench.map(id=>`<option value="${id}">${P(id).p} ${esc(P(id).l)} (${Math.round(P(id).s)})</option>`).join('')}</select><button class="btn sm on" data-a="lsub">Wechseln</button></div>`:'<p class="small mu">Keine Wechsel mehr möglich.</p>'}</div>`;
 }
 function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn red" data-a="report" style="margin-bottom:10px">Spielbericht ▸</button>`}
@@ -4366,6 +4439,42 @@ Object.assign(ACT,{lvv:v=>{UI.lv=v;const t=$('#lvtabs');if(t)t.innerHTML=lvTabs(
  lhl:()=>{UI.hl=!UI.hl;const b=$('#lhlb');if(b)b.classList.toggle('on',UI.hl)},
  rvv:v=>{UI.rv=v;document.querySelectorAll('[data-a=rvv]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=$('#rvp');if(s)s.style.display=v==='heat'?'':'none';$('#rvz').innerHTML=rvHTML(UI.m)}});
 Object.assign(CH,{rvp:v=>{UI.rvp=v;$('#rvz').innerHTML=rvHTML(UI.m)}});
+// ---------- Taktik-Oberfläche ----------
+const TACF=[['s','Spielweise',Object.entries(STYLE)],['tp','Tempo',[[0,'ruhig'],[1,'normal'],[2,'hoch']]],['br','Breite',[[0,'eng'],[1,'normal'],[2,'breit']]],['sh','Abschlüsse',[[0,'herausspielen'],[1,'oft schießen']]],
+ ['pr','Pressing',[[0,'tief'],[1,'mittel'],[2,'hoch']]],['li','Abwehrlinie',[[0,'tief'],[1,'normal'],[2,'hoch']]],['e','Zweikampfhärte',EINS.map((t,i)=>[i,t])],['bv','Nach Ballverlust',[[0,'zurückziehen'],[1,'Gegenpressing']]]];
+function segHTML(k,opts,cur){return `<div class="seg">${opts.map(([v,t])=>`<button class="btn sm ${String(cur)===String(v)?'on':''}" data-a="tacSet" data-v="${k}:${v}">${t}</button>`).join('')}</div>`}
+function tacEff(t){const sw={kurz:0,fluegel:1,lang:2,konter:3}[t.s]||0;const c=v=>Math.round(clamp(v,4,100));
+ return{ch:c([50,55,52,46][sw]+[-6,0,8][t.tp]+(t.sh?7:0)+[0,3,6][t.pr]+(t.bv?4:0)),q:c([56,50,46,58][sw]+(t.sh?-12:4)+[2,0,-4][t.tp]+(t.br===2?2:0)),
+  ri:c(30+[0,8,18][t.li]+(t.ab?-4:0)+[-6,0,6][t.pr]+(t.bv?5:0)+[0,0,4][t.e]),kr:c(30+[-8,0,12][t.tp]+[-6,0,10][t.pr]+(t.bv?12:0)+[0,3,8][t.e]),ka:c(20+[0,12,42][t.e])}}
+function tacNotes(t){const n=[];if(t.li===2&&!t.ab)n.push('Hohe Linie ohne Abseitsfalle: Schnelle Stürmer des Gegners werden gefährlich.');if(t.tp===2&&t.bv)n.push('Hohes Tempo und Gegenpressing: stark, aber in englischen Wochen müde Beine.');if(t.sh)n.push('Oft schießen: mehr Abschlüsse, aber weniger Tore pro Schuss.');if(t.s==='konter'&&t.li===2)n.push('Konter mit hoher Linie passt schlecht zusammen.');if(t.s==='fluegel'&&t.br===2)n.push('Flügelspiel und breites Spiel ergänzen sich gut.');if(t.s==='kurz'&&t.br===0)n.push('Kurzpass durch die enge Mitte stärkt das Mittelfeld.');return n.join(' ')}
+function tacBoard(t){const line=[16,24,33][t.li]+(t.ab?3:0),wide=[.7,.85,1][t.br],push=t.s==='konter'?-4:0;const pz=[[78,25],[62,41],[45,58]][t.pr];
+ const F=[[6,34],[20,10],[18,26],[18,42],[20,58],[38,12],[36,28],[36,40],[38,56],[54,28],[54,40]];
+ return `<svg viewBox="-2 -2 109 72" style="width:100%;display:block;border-radius:8px;background:var(--grass)">${PITCH_SVG.replace(/<rect x="-3"[^>]*>/,'')}<rect x="${pz[0]}" y="2" width="${pz[1]}" height="64" fill="#ffd166" opacity=".2"/><line x1="${line}" y1="4" x2="${line}" y2="64" stroke="#ffd166" stroke-width=".5" stroke-dasharray="1.2 1"/>${F.map(([x,y],i)=>{const X=i?x+(line-24)*(1-x/90)+push:x;const Y=34+(y-34)*(i?wide:1);return `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="2" fill="var(--acc)" stroke="#fff" stroke-width=".4"/>`}).join('')}</svg>`}
+function tacCardHTML(cl){const t=tacN(cl.tac,cl);const e=tacEff(t);const bar=(l,v,c)=>`<div class="mt2"><span>${l}</span><div class="bar"><i style="width:${v}%;background:${c}"></i></div><b class="num">${v}</b></div>`;
+ const col=(ks)=>ks.map(k=>{const f=TACF.find(x=>x[0]===k);return `<div class="tlab">${f[1]}</div>${segHTML(k,f[2],t[k])}`}).join('');
+ return `<div class="card" style="margin-bottom:14px"><h3>Mannschaftstaktik</h3><div class="tacg"><div><b class="small">⚽ Mit Ball</b>${col(['s','tp','br','sh'])}</div><div><b class="small">🛡️ Gegen den Ball</b>${col(['pr','li'])}<label class="row small" style="margin:6px 0 0;gap:6px"><input type="checkbox" data-a="tacSet" data-v="ab:${t.ab?0:1}" ${t.ab?'checked':''}> Abseitsfalle</label>${col(['e','bv'])}</div>
+ <div>${tacBoard(t)}<div class="small mu" style="margin:4px 0 8px">Gelb gestrichelt: Abwehrlinie · gelbe Fläche: wo gepresst wird</div>${bar('Eigene Chancen',e.ch,'var(--ok)')}${bar('Qualität je Chance',e.q,'var(--ok)')}${bar('Konter-Risiko',e.ri,'var(--acc)')}${bar('Kraftverbrauch',e.kr,'var(--warn)')}${bar('Kartenrisiko',e.ka,'var(--warn)')}<p class="small mu" style="margin:6px 0 0">${tacNotes(t)}</p></div></div></div>`}
+function piCardHTML(cl){const pi=cl.pi||{};const rows=cl.xi.map((id,k)=>{if(id==null)return '';const p=P(id);const pos=formOf(cl)[k][0];const ins=Object.assign({},PI_DEF[pos]||{},pi[id]||{});
+  const opts=(PI_OPT[pos]||[]).map(([key,l,vs])=>`<label class="small">${l}<select data-ch="piSet" data-k="${id}:${key}">${vs.map((v,j)=>`<option value="${j}" ${ins[key]===j?'selected':''}>${v}</option>`).join('')}</select></label>`).join('');
+  const md=pos==='TW'?'':`<label class="small">Manndeckung<select data-ch="piSet" data-k="${id}:md"><option value="0" ${!ins.md?'selected':''}>keine</option><option value="1" ${ins.md===1?'selected':''}>gegn. Spielmacher</option><option value="2" ${ins.md===2?'selected':''}>gegn. Torjäger</option></select></label>`;
+  return `<tr><td>${posTag(pos)}</td><td><b>${esc(pname(p))}</b></td><td><div class="row" style="gap:8px">${opts}${md}</div></td></tr>`}).join('');
+ return `<div class="card scroll" style="margin-top:14px"><h3>Spieleranweisungen <span class="small mu">für die Startelf</span></h3><table class="pitab"><tbody>${rows}</tbody></table><p class="small mu" style="margin:6px 0 0">Spielmacher bekommen mehr Vorlagen, Box-to-Box-Spieler schießen öfter, Zielspieler profitieren von Flanken und langen Bällen. Manndeckung nimmt dem Gegenspieler viel Einfluss, kostet aber etwas eigene Offensive.</p></div>`}
+function tkGet(cl){const a=tkAuto(cl);cl.tk=cl.tk||{};for(const k of ['ec','fs','el','pso']){const n=k==='pso'?5:3;const cur=(cl.tk[k]||[]).filter(id=>cl.sq.includes(id));for(const id of a[k])if(cur.length<n&&!cur.includes(id))cur.push(id);cl.tk[k]=cur.slice(0,n)}return cl.tk}
+function spCardHTML(cl){const tk=tkGet(cl);const t=tacN(cl.tac,cl);const sq=cl.sq.map(P).filter(p=>p.p!=='TW'||true).sort((a,b)=>POSORD[a.p]-POSORD[b.p]);
+ const sel=(k,i,si)=>`<select data-ch="tkSet" data-k="${k}:${i}">${sq.map(p=>`<option value="${p.id}" ${tk[k][i]===p.id?'selected':''}>${p.p} ${esc(p.l)} · ${skv(p)[si]}</option>`).join('')}</select>`;
+ const list=(k,l,si,n)=>`<div class="tlab">${l}</div>${Array.from({length:n},(_,i)=>`<div class="row" style="gap:6px;margin:3px 0;flex-wrap:nowrap"><span class="small mu" style="width:16px">${i+1}.</span>${sel(k,i,si)}</div>`).join('')}`;
+ const hd=hdPool({slots:formOf(cl).map(x=>x[0]),xi:cl.xi,cid:cl.id,tac:t}).map(([id])=>P(id)).sort((a,b)=>skv(b)[1]-skv(a)[1]).slice(0,3);
+ return `<div class="card" style="margin-top:14px"><h3>Standardsituationen &amp; Elfmeter</h3><div class="tacg">
+ <div><div class="tlab">Ecken</div>${segHTML('ec',[[0,'kurz'],[1,'in den Fünfer'],[2,'langer Pfosten']],t.ec)}<div class="tlab">Freistöße aus Schussdistanz</div>${segHTML('fs',[[0,'direkt aufs Tor'],[1,'flanken']],t.fs)}
+  <div class="tlab">Kopfballstärkste im Strafraum</div>${hd.map(p=>`<div class="small" style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--ln)"><span>${posTag(p.p)} ${esc(pname(p))}</span><b>${skv(p)[1]}</b></div>`).join('')}</div>
+ <div>${list('ec','Eckenschützen',0,3)}${list('fs','Freistoßschützen',0,3)}</div>
+ <div>${list('el','Elfmeterschützen',2,3)}${list('pso','Elfmeterschießen (Reihenfolge)',2,5)}</div></div>
+ <p class="small mu" style="margin:6px 0 0">Zahl hinter dem Namen: Standards- bzw. Elfmeterwert. Fällt der erste Schütze aus, übernimmt der nächste.</p></div>`}
+function skHTML(p){if(talentHidden(p))return '<span class="mu">? · ? · ? <span class="small">(scouten)</span></span>';const v=skv(p);return `<span title="Standards ${v[0]}, Kopfball ${v[1]}, Elfmeter ${v[2]}">${v.map(x=>`<b style="color:${x>=75?'var(--ok)':x<45?'var(--acc2)':'inherit'}">${x}</b>`).join(' · ')}</span>`}
+Object.assign(ACT,{tacSet:v=>{const[k,x]=v.split(':');const t=tacN(UC().tac,UC());t[k]=k==='s'?x:+x;tacSync(t);save();renderAll()}});
+Object.assign(CH,{piSet:(v,el)=>{const[id,k]=el.dataset.k.split(':');const cl=UC();cl.pi=cl.pi||{};const o=cl.pi[id]||(cl.pi[id]={});o[k]=+v;save();renderAll()},
+ tkSet:(v,el)=>{const[k,i]=el.dataset.k.split(':');const tk=tkGet(UC());const id=+v;const j=tk[k].indexOf(id);if(j>=0&&j!==+i)tk[k][j]=tk[k][+i];tk[k][+i]=id;save();renderAll()},
+ ltX:(v,el)=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;const k=el.dataset.k;m.s[i].tac[k]=k==='s'?v:+v;tacSync(m.s[i].tac);m.rate()}});
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
 
