@@ -27,7 +27,7 @@ const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.o
 const SRV={on:false,user:null,last:0,busy:false};const BUILD='__BUILD__';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
- const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
+ const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
 const AKEY=()=>SRV.user?'save_'+SRV.user.username:'save';
 async function srvApi(path,opt={}){const r=await fetch(path,{method:opt.method||'GET',credentials:'same-origin',headers:opt.body?{'Content-Type':'application/json'}:{},body:opt.body?JSON.stringify(opt.body):undefined});let j={};try{j=await r.json()}catch(_){}
  if(r.status===401||(r.status===403&&j.mustChange)){location.href=j.mustChange?'/?passwort=1':'/?anmelden=1';throw new Error('abgemeldet')}if(!r.ok)throw new Error(j.error||'Der Spielserver ist gerade nicht erreichbar.');return j}
@@ -35,9 +35,9 @@ async function srvInit(){if(!/^https?:$/.test(location.protocol))return;try{cons
 async function gz64(str){const blob=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();return await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)})}
 async function ungz64(b64){const bl=await (await fetch('data:application/octet-stream;base64,'+b64)).blob();return await new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 async function srvPut(n,str,meta){return srvApi('/api/slots/'+n,{method:'PUT',body:{data:await gz64(str),meta}})}
-function srvAutosave(force){if(UI.duel||(G&&G.duelW))return;if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
+function srvAutosave(force){if(UI.duel||(G&&G.duelW)||(G&&G.mp))return;if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
  srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch')).catch(()=>{}).finally(()=>{SRV.busy=false})}
-function save(){if(UI.duel||(G&&G.duelW))return true;const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
+function save(){if(UI.duel||(G&&G.duelW))return true;if(G&&G.mp){mpAutosave();return true}const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
 async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
 async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
 function hasSave(){return !!UI.hasSave}
@@ -69,6 +69,7 @@ function heroSVG(){
  ${mast(110)}${mast(1090)}</svg>`;
 }
 function renderStart(){
+ if(SRV.on&&!UI.mpl&&!UI.mplT){UI.mplT=1;mpList()}
  const s=UI.start;const co=COUNTRIES[s.c];
  if(!G||G._preview!==s.c+'-'+s.l){/* Vorschau ohne volle Welt: Namen + geschätzte Stärke */}
  const lg=co.lg[s.l];const names=lg.clubs.split('|');const n=names.length;
@@ -78,11 +79,12 @@ function renderStart(){
  $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
  <div class="form"><div class="grid" style="align-content:start">
   ${SRV.on?`<div class="card row" style="justify-content:space-between"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span><span class="row">${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></span></div>`:''}${hasSave()||UI.svAny?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">${hasSave()?'Der zuletzt automatisch gespeicherte Stand wurde gefunden.':'Es gibt gespeicherte Spielstände.'}</p><div class="row">${hasSave()?'<button class="btn red" data-a="continue">Weiterspielen</button>':''}${UI.svAny?'<button class="btn" data-a="slots">Spielstand laden …</button>':''}</div></div>`:''}
+  ${SRV.on?`<div class="card"><h3>Gemeinsame Karriere</h3><div id="mpbox">${mpListHTML()}</div></div>`:''}
   <div class="card grid"><h3>Neue Karriere</h3>
   <label>Dein Name<br><input type="text" id="mname" value="${esc(s.name)}" placeholder="z. B. Werner Lorant" maxlength="30" style="width:100%"></label>
   <label>Land<br><select id="sc" data-ch="startC" style="width:100%">${COUNTRIES.map((c,i)=>`<option value="${i}" ${i===s.c?'selected':''}>${c.n}</option>`).join('')}</select></label>
   <label>Liga<br><select id="sl" data-ch="startL" style="width:100%">${co.lg.map((l,i)=>`<option value="${i}" ${i===s.l?'selected':''}>${l.n}</option>`).join('')}</select></label>
-  <button class="btn red" data-a="startGame" ${s.cid==null?'disabled':''} style="min-height:48px;font-size:17px">Karriere starten</button>
+  <button class="btn red" data-a="startGame" ${s.cid==null?'disabled':''} style="min-height:48px;font-size:17px">${UI.mpNew?'Gemeinsame Karriere anlegen':'Karriere starten'}</button>
   <p class="small mu" style="margin:0">Vereins- und Spielernamen sind nach deinen Regeln abgewandelt: Vereine mit zwei geänderten Buchstaben, Spieler mit neuem Vornamen und getauschtem erstem Selbstlaut im Nachnamen. Kader-Stand: Saison 2025/26.</p></div>
  </div><div class="card"><h3>Verein wählen <span class="small mu">${esc(co.n)} · ${esc(lg.n)}</span></h3><div class="clubpick">${list}</div></div></div></div>`;
 }
@@ -93,8 +95,8 @@ function renderAll(){
  if(UI.duel)return;
  if(!G||G.uc==null){renderStart();return}
  const cl=UC(),L=UL();const ended=G.step>=G.sched.length;
- $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}</div></div></div>${expChips()}
- <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div><button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button><button class="btn red" data-a="weiter" style="min-width:110px">${ended?'Saisonabschluss':'Weiter ▸'}</button></header>
+ $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}${G.mp?` <span class="tag y">👥 ${esc(G.mp.name)}</span>`:''}</div></div></div>${expChips()}
+ <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div>${G.mp?`<button class="btn" data-a="mpPause" title="Speichern und später weitermachen">⏸ Pause</button>`:`<button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button>`}<button class="btn red" data-a="weiter" style="min-width:110px">${G.mp?'Zug beenden ▸':ended?'Saisonabschluss':'Weiter ▸'}</button></header>
  ${calStripHTML()}<div class="wrap"><nav class="side" aria-label="Menü">${NAV.map(([k,t])=>`<button data-a="nav" data-v="${k}" class="${UI.scr===k?'cur':''}">${t}</button>`).join('')}</nav><main id="main"></main></div>`;
  const f=SCR[UI.scr]||SCR.buero;$('#main').innerHTML=f();
  if(UI._ls!==UI.scr){UI._ls=UI.scr;window.scrollTo(0,0)}
@@ -401,6 +403,7 @@ function weiter(){
  if(G.step>=G.sched.length)return seasonEndFlow();
  if(!G.sp.main){UI.scr='sponsoren';renderAll();return toast('Ohne Hauptsponsor geht es nicht weiter – verhandle zuerst einen Vertrag.')}
  if(UI.mainRes&&UI.mainResStep===G.step){UI.frq=pendingFriendlies();return UI.frq.length?nextFriendly():doFinish(UI.mainRes)}
+ if(G.mp){const f0=userFixture();const pr=mpPlayed(f0);if(pr){UI.frq=pendingFriendlies();UI.mainRes=null;UI.mainResStep=null;toast('Das Spiel '+C(pr.h).name+' – '+C(pr.a).name+' hat dein Mitspieler schon gespielt: '+pr.gh+':'+pr.ga+'.');return UI.frq.length?nextFriendly():doFinish(null)}}
  UI.frq=pendingFriendlies();UI.mainRes=null;
  const f=userFixture();if(!f)return UI.frq.length?nextFriendly():doFinish(null);
  const h=C(f.h),a=C(f.a);f.att=matchAtt(f);const missing=UC().sq.map(P).filter(p=>susIn(p)>0||p.inj>0);
@@ -532,16 +535,18 @@ function reportModal(){
  ${m.vz?`<div class="card" style="margin-top:12px"><h3>Analyse <span class="small mu">xG ${m.vz.xg[0].toFixed(2).replace('.',',')} : ${m.vz.xg[1].toFixed(2).replace('.',',')}</span></h3><div class="row" style="gap:6px;margin-bottom:8px">${[['shots','Torschüsse'],['heat','Heatmap'],['flow','Verlauf']].map(([k,t])=>`<button class="btn sm ${(UI.rv||'shots')===k?'on':''}" data-a="rvv" data-v="${k}">${t}</button>`).join('')}<select data-ch="rvp" id="rvp" style="margin-left:auto;${(UI.rv||'shots')==='heat'?'':'display:none'}"><option value="">Ganze Mannschaft</option>${[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<option value="${p.id}">${p.p} ${esc(pname(p))}</option>`).join('')}</select></div><div id="rvz">${rvHTML(m)}</div></div>`:''}
  <div class="row" style="margin-top:12px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
 }
-function doFinish(res){
- const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();
+function doFinish(res){if(G.mp)return mpTurnEnd(res);
+ const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();weekReport(st,rep);
+ if(rep.dev&&!G.devOff)queue(()=>devModal(rep.dev));
+ if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
+}
+function weekReport(st,rep){
  const L=UL();let body='';
  if(st.k==='V'||st.k==='W'||st.k==='N')body=intWeekHTML(st,rep);
  else if(st.k==='E')body=euWeekHTML(st);
  else if(st.k==='L'){const r=L.res[st.r]||[];body=`<h3>${st.r+1}. Spieltag</h3><table><tbody>${r.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>${resRepHTML(rep)}`}
  else{const r=G.cup.rounds[G.cup.rounds.length-1];body=r?`<h3>${esc(COUNTRIES[L.ci].cup)} – ${cupRn(G.cup.rounds.length-1)}</h3><table><tbody>${r.out.filter(x=>x.includes(G.uc)).concat(r.out.filter(x=>!x.includes(G.uc)).slice(0,10)).map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?' i.E.':''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'<p>Pokalwoche – ohne uns.</p>'}
  modal(`<h2>Wochenbericht</h2>${rep.att?`<p class="mu">${fmtN(rep.att)} Zuschauer im Stadion${rep.attCap?' · '+Math.round(rep.att/rep.attCap*100)+' % Auslastung':''}.</p>`:''}${rep.tv?`<p class="mu" style="margin-top:-6px">${esc(rep.tv)}</p>`:''}<div class="grid g2"><div class="card scroll">${body}</div><div class="card scroll">${weekSide(st,rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true);
- if(rep.dev&&!G.devOff)queue(()=>devModal(rep.dev));
- if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
 }
 // Rechte Seite des Wochenberichts: Tabelle bzw. Auslosung zum gezeigten Ereignis
 function grpFind(groups,id){return(groups||[]).find(g=>g.ids.includes(id))}
@@ -630,7 +635,7 @@ const ACT={
   setTimeout(()=>{const name=($('#mname')?.value||s.name||'').trim()||'Manager';
    // Vereins-ID = Summe aller Vereine vor dieser Liga + Index
    let id=0;for(let ci=0;ci<COUNTRIES.length;ci++)for(let li=0;li<COUNTRIES[ci].lg.length;li++){if(ci===s.c&&li===s.l){id+=s.cid;ci=99;break}id+=COUNTRIES[ci].lg[li].clubs.split('|').length}
-   newGame(name.slice(0,30),id);ensureXI();UI.scr='sponsoren';save();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.')},30)},
+   newGame(name.slice(0,30),id);ensureXI();if(UI.mpNew&&SRV.on)return mpCreate(UI.mpNew);UI.scr='sponsoren';save();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.')},30)},
  continue:async()=>{try{let str=null;if(SRV.on&&UI.srvAuto&&UI.srvAuto.updated>(await readSaveAt())){toast('Spielstand wird vom Server geladen …');const j=await srvApi('/api/slots/0');str=await ungz64(j.data)}if(!str)str=await readSave();loadStr(str);UI.scr='buero';renderAll()}catch(e){toast(e.message==='alt'?'Der Spielstand stammt aus einer älteren Version. Bitte starte eine neue Karriere.':'Spielstand konnte nicht geladen werden.')}},
  weiter,
  close:()=>closeModal(),
@@ -1805,6 +1810,79 @@ Object.assign(ACT,{duelProbe:()=>duelProbe(),
  duelCh:async v=>{if(UI.m)return toast('Erst das laufende Spiel beenden.');try{await dApi('challenge',{to:+v,team:duelTeam(),str:Math.round(teamStr(UC()))});toast('Herausforderung gesendet.');duelPing(true)}catch(e){toast(e.message)}},
  duelAns:async v=>{const[a,id]=v.split(':');const el=$('#dinc');if(el)el.remove();if(a==='1'&&UI.m){toast('Erst das laufende Spiel beenden.');return}
   try{const j=await dApi('answer',{id,accept:a==='1',team:a==='1'?duelTeam():null});if(UI.dl)UI.dl.inc=[];if(j.match){const f=await dApi('m/'+j.match+'?full=1');duelStart({gid:j.match,side:f.side,names:f.names,t0:f.t0,seed:f.seed,teams:f.teams})}}catch(e){toast(e.message)}}});
+
+// ---------- Gemeinsame Karriere (Hot-Seat über den Server) ----------
+const mpMe=()=>SRV.user?SRV.user.id:null;
+async function mpData(){return gz64(JSON.stringify({G,NEXTP}))}
+function mpMeta(){try{const L=UL();const tb=table(L);return {y:G.y,step:G.step,lbl:stepLbl(G.step),season:seasonLbl(G.y),lg:lgName(L),top:tb.slice(0,3).map(id=>C(id).name),mgr:G.mp.mgr.map(m=>({uid:m.uid,club:C(m.uc).name,pos:tb.indexOf(m.uc)+1}))}}catch(e){return {}}}
+async function mpLoad(id){const j=await srvApi('/api/mp/'+id);const str=await ungz64(j.data);loadStr(str);G.mp.id=id;UI.mpg=j.game;const i=G.mp.mgr.findIndex(m=>m.uid===mpMe());if(i<0)throw new Error('Du bist in diesem Spielstand nicht eingetragen.');mpSwitch(i);return j.game}
+async function mpUpload(kind){if(!G||!G.mp||!UI.mpg)return false;const id=G.mp.id;try{const g=await srvApi('/api/mp/'+id+'/'+kind,{method:'POST',body:{data:await mpData(),ver:UI.mpg.ver,meta:mpMeta()}});UI.mpg=g.game;UI.mpSaved=Date.now();return true}
+ catch(e){toast(e.message);return false}}
+function mpAutosave(){if(!G||!G.mp||!UI.mpg||!UI.mpg.mine||UI.mpBusy)return;if(Date.now()-(UI.mpSaved||0)<120000)return;UI.mpSaved=Date.now();mpUpload('save')}
+function mpLeave(){G=null;UI.mpg=null;UI.q=[];$('#modal').innerHTML='';$('#modal2').innerHTML='';UI.scr='buero';renderStart();mpList()}
+// Startbildschirm: Liste der gemeinsamen Karrieren
+async function mpList(){if(!SRV.on)return;try{const j=await srvApi('/api/mp');UI.mpl=j.games}catch(e){UI.mpl=UI.mpl||[];if(/ausgeschaltet/.test(e.message))UI.mpoff=true}const el=$('#mpbox');if(el&&!G)el.innerHTML=mpListHTML()}
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?m+' Min.':m<1440?Math.round(m/60)+' Std.':Math.round(m/1440)+' Tagen'};
+function mpListHTML(){if(UI.mpoff)return '<p class="small mu">Mehrspieler ist für dein Konto ausgeschaltet.</p>';const L=UI.mpl;if(!L)return '<p class="small mu">Wird geladen …</p>';const me=mpMe();
+ const rows=L.map(g=>{const own=g.owner===me;const mine=g.members.find(m=>m.uid===me)||{};const ms=g.members.map(m=>`<span class="tag ${m.club==null?'':'g'}">${esc(m.name)}${m.clubName?' · '+esc(m.clubName):m.club==null?' · eingeladen':''}</span>`).join(' ');
+  let act='';
+  if(g.status==='setup'){
+   if(own)act=`<div class="row" style="gap:6px;margin-top:6px"><input type="text" id="mpinv${g.id}" placeholder="Benutzername" style="width:150px"><button class="btn sm" data-a="mpInvite" data-v="${g.id}">Einladen</button><button class="btn sm red" data-a="mpStart" data-v="${g.id}">Karriere starten</button><button class="btn sm" data-a="mpDel" data-v="${g.id}">Löschen</button></div><p class="small mu" style="margin:6px 0 0">Eingeladene wählen ihren Verein aus deiner Liga. Danach startest du die Karriere – du beginnst.</p>`;
+   else if(mine.club==null)act=`<div class="row" style="gap:6px;margin-top:6px"><button class="btn sm red" data-a="mpJoin" data-v="${g.id}">Verein wählen</button><button class="btn sm" data-a="mpLeaveG" data-v="${g.id}">Absagen</button></div>`;
+   else act='<p class="small mu" style="margin:6px 0 0">Du bist dabei. Warte, bis der Gründer die Karriere startet.</p>'}
+  else if(g.status==='run'){const t=g.turn;
+   if(g.mine)act=`<div class="row" style="margin-top:6px"><button class="btn red" data-a="mpPlay" data-v="${g.id}">Du bist am Zug – spielen</button></div>`;
+   else act=`<p class="small" style="margin:6px 0 0"><b>${esc(t?t.name:'?')}</b> ist am Zug (seit ${t?ago(t.since):'?'}).</p>${t&&t.overdue?`<button class="btn sm" data-a="mpSkip" data-v="${g.id}">Zug von ${esc(t.name)} vom Co-Trainer machen lassen</button>`:''}`}
+  const mt=g.meta||{};
+  return `<div class="mpg"><div class="row" style="justify-content:space-between"><b>👥 ${esc(g.name)}</b><span class="small mu">${mt.lbl?esc(mt.season+' · '+mt.lbl):g.status==='setup'?'noch nicht gestartet':''}</span></div><div class="small" style="margin-top:4px">${ms}</div>${act}</div>`}).join('');
+ return `${rows||'<p class="small mu" style="margin:0 0 8px">Spielt zu zweit bis zu viert in einer gemeinsamen Liga. Jeder macht seinen Zug am eigenen Gerät, wann er Zeit hat.</p>'}
+ <div class="row" style="gap:6px;margin-top:8px"><input type="text" id="mpname" placeholder="Name, z. B. Familienliga" maxlength="40" style="flex:1;min-width:140px" value="${esc(UI.mpNew||'')}"><button class="btn ${UI.mpNew?'on':''}" data-a="mpNew">${UI.mpNew?'Abbrechen':'Neue gemeinsame Karriere'}</button></div>
+ ${UI.mpNew?'<p class="small" style="margin:6px 0 0"><b>Wähle jetzt Land, Liga und deinen Verein und klicke auf „Gemeinsame Karriere anlegen“.</b> Alle Mitspieler wählen später einen Verein aus derselben Liga.</p>':''}`}
+async function mpCreate(name){const me=SRV.user;mpInit(null,name,me.id,me.display||me.username);
+ try{const j=await srvApi('/api/mp',{method:'POST',body:{name,data:await mpData(),meta:mpMeta(),club:G.uc,clubName:UC().name}});G.mp.id=j.id;
+  toast('Gemeinsame Karriere angelegt. Lade jetzt deine Mitspieler ein.')}catch(e){toast(e.message)}UI.mpNew=null;mpLeave()}
+// Vereinswahl der Eingeladenen
+async function mpJoinUI(id){try{const g=await (async()=>{const j=await srvApi('/api/mp/'+id);loadStr(await ungz64(j.data));G.mp.id=id;return j.game})();UI.mpj={id,g};
+  const own=G.mp.mgr[0];const L=G.L[C(own.uc).lg];const taken=new Set(G.mp.mgr.map(m=>m.uc));
+  const list=L.ids.map(C).sort((a,b)=>b.ts-a.ts).map(c=>`<button data-a="mpJoinPick" data-v="${c.id}" ${taken.has(c.id)?'disabled':''}>${badge(c,30)}<span><b>${esc(c.name)}</b><br><span class="small mu">Stärke ${Math.round(c.ts)}${taken.has(c.id)?' · vergeben an '+esc(G.mp.mgr.find(m=>m.uc===c.id).name):''}</span></span></button>`).join('');
+  modal(`<h2>Verein wählen</h2><p class="small mu">${esc(g.name)} · ${esc(lgName(L))}</p><div class="clubpick">${list}</div><div class="row" style="margin-top:12px"><button class="btn" data-a="mpJoinCancel">Abbrechen</button></div>`,true)}catch(e){toast(e.message);G=null}}
+// Zug beenden (statt der normalen Wochenberechnung)
+async function mpTurnEnd(res){if(UI.mpBusy)return;UI.mpBusy=true;try{if(res)mpRecord(res);const M=G.mp;const last=M.cur===M.mgr.length-1;
+ if(!last){modal('<h2>Zug wird gespeichert …</h2>');if(!await mpUpload('turn')){UI.mpBusy=false;closeModal();return}const nx=M.mgr[M.cur+1];
+  modal(`<h2>Zug beendet</h2><p>Jetzt ist <b>${esc(nx.name)}</b> (${esc(C(nx.uc).name)}) am Zug. Sobald alle durch sind, wird der Spieltag berechnet.</p><div class="row" style="margin-top:12px"><button class="btn red" data-a="mpOverview" autofocus>Zur Übersicht</button></div>`);UI.mpBusy=false;return}
+ await mpRound(false)}catch(e){UI.mpBusy=false;toast('Fehler: '+e.message)}}
+// Spieltag für alle berechnen (letzter Manager oder Vertretung bei überfälligem Zug)
+async function mpRound(skip){modal('<h2>Spieltag wird berechnet …</h2><p class="mu">Alle Spiele, Finanzen und Training für jeden Manager.</p>');await new Promise(r=>setTimeout(r,30));
+ const st=G.sched[G.step];mpPrepare();const own=mpPlayed(userFixture());const rep=finishStep(own||null);let season=null;
+ if(rep.seasonEnd){season=endSeason();startSeason();G.mpSeason=null}
+ if(!await mpUpload(skip?'skip':'turn')){UI.mpBusy=false;modal('<h2>Speichern fehlgeschlagen</h2><p>Der Spieltag konnte nicht gespeichert werden. Bitte lade die Karriere neu.</p><button class="btn red" data-a="mpOverview">Zur Übersicht</button>');return}
+ UI.mpBusy=false;if(skip){mpLeave();toast('Der Zug wurde vom Co-Trainer gemacht.');return}
+ weekReport(st,rep);UI.q=[];if(season)queue(()=>mpSeasonModal(season));queue(()=>modal(`<h2>Runde abgeschlossen</h2><p>Der Spieltag ist berechnet. Als Nächstes ist <b>${esc(G.mp.mgr[0].name)}</b> am Zug.</p><div class="row" style="margin-top:12px"><button class="btn red" data-a="mpOverview" autofocus>Zur Übersicht</button></div>`))}
+function mpSeasonModal(out){const L=G.L[out.lg];modal(`<h2>Saisonabschluss ${seasonLbl(G.y-1)}</h2><div class="card"><div class="small mu">${esc(lgName(L))}</div><div class="big">Platz ${out.pos}</div><p>Ziel „${esc(out.goal.t)}“: ${out.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'}</p><p>Meister: <b>${esc(C(out.champ[L.id]).name)}</b></p>${(out.moves||[]).filter(([id])=>C(id).c===COUNTRIES[L.ci].c).map(([id,d])=>`<div>${d>0?'<span class="tag g">auf</span>':'<span class="tag r">ab</span>'} ${esc(C(id).name)}</div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>Weiter</button></div>`)}
+// Was seit dem letzten eigenen Zug passiert ist
+function mpSince(){const r=G.mpRep,s=G.mpSeason;if(!r&&!s)return;delete G.mpRep;delete G.mpSeason;
+ if(r&&r.st){const st=r.st;const L=UL();let body='';
+  if(st.k==='L'&&L.res&&L.res.length){const res=L.res[L.res.length-1]||[];body=`<h3>Letzter Spieltag</h3><table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${HU(h)||HU(a)?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`}
+  else if(r.res)body=`<h3>Dein Spiel</h3><p><b>${esc(C(r.res.h).name)} ${r.res.gh}:${r.res.ga} ${esc(C(r.res.a).name)}</b>${r.res.pens?' (i.E. '+r.res.pens[0]+':'+r.res.pens[1]+')':''}</p>`;
+  const tb=table(L);const me=tb.indexOf(G.uc)+1;
+  queue(()=>modal(`<h2>Seit deinem letzten Zug</h2>${r.att?`<p class="mu">${fmtN(r.att)} Zuschauer im Stadion.</p>`:''}${r.tv?`<p class="mu">${esc(r.tv)}</p>`:''}<div class="grid g2"><div class="card scroll">${body||'<p class="mu">Keine Spiele für uns.</p>'}</div><div class="card"><h3>Tabelle</h3><p>Wir stehen auf <b>Platz ${me}</b>.</p>${G.mp.mgr.map(m=>`<div class="small">${esc(m.name)} · ${esc(C(m.uc).name)}: Platz ${tb.indexOf(m.uc)+1}</div>`).join('')}<p class="small mu" style="margin-top:8px">Alle Neuigkeiten stehen unter News.</p></div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true))}
+ if(s)queue(()=>mpSeasonModal(s));if(G.ev)queue(eventModal);if(!$('#modal').innerHTML){const n=UI.q.shift();if(n)n()}}
+Object.assign(ACT,{
+ mpNew:()=>{if(UI.mpNew){UI.mpNew=null}else{const n=($('#mpname')?.value||'').trim();if(!n)return toast('Gib der gemeinsamen Karriere einen Namen.');UI.mpNew=n}renderStart()},
+ mpInvite:async v=>{const u=($('#mpinv'+v)?.value||'').trim();if(!u)return toast('Benutzername eingeben.');try{await srvApi('/api/mp/'+v+'/invite',{method:'POST',body:{username:u}});toast(u+' ist eingeladen.');mpList()}catch(e){toast(e.message)}},
+ mpStart:async v=>{try{await srvApi('/api/mp/'+v+'/start',{method:'POST',body:{}});toast('Los geht’s – du bist am Zug.');mpList()}catch(e){toast(e.message)}},
+ mpDel:async v=>{if(UI.mpdel!==v){UI.mpdel=v;return toast('Zum Löschen noch einmal klicken.')}try{await srvApi('/api/mp/'+v+'/delete',{method:'POST',body:{}});UI.mpdel=null;mpList()}catch(e){toast(e.message)}},
+ mpLeaveG:async v=>{try{await srvApi('/api/mp/'+v+'/leave',{method:'POST',body:{}});mpList()}catch(e){toast(e.message)}},
+ mpJoin:v=>mpJoinUI(+v),
+ mpJoinCancel:()=>{G=null;UI.mpj=null;closeModal();renderStart();mpList()},
+ mpJoinPick:async v=>{const J=UI.mpj;if(!J)return;try{const me=SRV.user;mpAdd(me.id,me.display||me.username,+v);const cn=C(+v).name;await srvApi('/api/mp/'+J.id+'/join',{method:'POST',body:{club:+v,clubName:cn,data:await mpData(),ver:J.g.ver}});toast('Du übernimmst '+cn+'. Es geht los, sobald der Gründer startet.')}catch(e){toast(e.message)}G=null;UI.mpj=null;closeModal();renderStart();mpList()},
+ mpPlay:async v=>{try{toast('Karriere wird geladen …');await mpLoad(+v);UI.mpSaved=Date.now();ensureXI();UI.scr='buero';renderAll();mpSince()}catch(e){G=null;toast(e.message)}},
+ mpSkip:async v=>{try{await mpLoad(+v);const M=G.mp;const t=M.mgr.findIndex(m=>m.uid===UI.mpg.turn.uid);if(t<0)throw new Error('Unbekannter Manager.');
+  if(t===M.mgr.length-1){UI.mpBusy=true;await mpRound(true)}else{UI.mpg.mine=true;await mpUpload('skip');mpLeave();toast('Der Zug wurde vom Co-Trainer gemacht.')}}catch(e){toast(e.message);mpLeave()}},
+ mpOverview:()=>mpLeave(),
+ mpPause:async()=>{modal('<h2>Wird gespeichert …</h2>');if(await mpUpload('save')){mpLeave();toast('Gespeichert. Du kannst später weitermachen.')}else closeModal()}});
+setInterval(()=>{if(!G&&SRV.on&&$('#mpbox')&&!UI.mpj)mpList()},30000);
+window.mpList=mpList;
 
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

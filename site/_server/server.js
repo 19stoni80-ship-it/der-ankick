@@ -110,6 +110,8 @@ const konto = require('./konto.js')(db, { loescheSpielstaende: uid => db.prepare
 
 // ---------- Duell-Modus und Bestenliste ----------
 const duell = require('./duell.js')(db, { send, readBody });
+// ---------- Gemeinsame Karriere (Hot-Seat über den Server) ----------
+const mp = require('./mp.js')(db, { send, readBody });
 
 // ---------- API ----------
 async function api(req, res, url) {
@@ -166,6 +168,7 @@ async function api(req, res, url) {
   }
   if (u.must_change && p !== '/api/me') return send(res, 403, { error: 'Bitte zuerst ein eigenes Passwort festlegen.', mustChange: true });
   if (await duell.handle(req, res, url, u)) return;
+  if (await mp.handle(req, res, url, u)) return;
 
   // ---------- Spielstände ----------
   if (p === '/api/slots' && m === 'GET') {
