@@ -83,6 +83,8 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .start{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
 .hero{position:relative;height:clamp(240px,44vh,440px);overflow:hidden;border-bottom:4px solid var(--acc)}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .ubar{position:absolute;top:12px;right:max(2vw,12px);z-index:2;display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.72);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px 6px 12px;font-size:14px;backdrop-filter:blur(4px)}
+@media (max-width:520px){.hero .ubar{left:12px;right:12px;justify-content:flex-end}.hero .ubar span{margin-right:auto}}
 .hero .ttl{position:absolute;left:max(5vw,16px);bottom:24px;color:#fff}
 .hero h1{font-size:clamp(44px,8vw,88px);font-weight:800;line-height:.95;text-shadow:0 4px 0 #000}.hero h1 b{color:#ff4d4f}
 .hero p{margin:6px 0 0;font-size:17px;color:#eef3f8;text-shadow:0 2px 4px #000}

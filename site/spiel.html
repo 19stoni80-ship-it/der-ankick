@@ -83,6 +83,8 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .start{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
 .hero{position:relative;height:clamp(240px,44vh,440px);overflow:hidden;border-bottom:4px solid var(--acc)}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .ubar{position:absolute;top:12px;right:max(2vw,12px);z-index:2;display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.72);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px 6px 12px;font-size:14px;backdrop-filter:blur(4px)}
+@media (max-width:520px){.hero .ubar{left:12px;right:12px;justify-content:flex-end}.hero .ubar span{margin-right:auto}}
 .hero .ttl{position:absolute;left:max(5vw,16px);bottom:24px;color:#fff}
 .hero h1{font-size:clamp(44px,8vw,88px);font-weight:800;line-height:.95;text-shadow:0 4px 0 #000}.hero h1 b{color:#ff4d4f}
 .hero p{margin:6px 0 0;font-size:17px;color:#eef3f8;text-shadow:0 2px 4px #000}
@@ -3023,7 +3025,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='b588b62bd241';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='7d5b38a3363b';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3075,9 +3077,9 @@ function renderStart(){
  const list=names.map((real,i)=>{const t=lg.b-lg.sp*.35+lg.sp*Math.pow(1-i/(n-1),1.7);const h=hash(real);const fake={name:altClub(real),col:[COLS[h%16],COLS[(h>>>5)%16]]};if(fake.col[0]===fake.col[1])fake.col[1]=fake.col[0]==='#ffffff'?'#111111':'#ffffff';
   const exp=i===0?'Meisterschaft':i<4?'Spitzengruppe':i<n/2?'Obere Hälfte':'Klassenerhalt';
   return `<button data-a="pickClub" data-v="${i}" class="${s.cid===i?'sel':''}">${badge(fake,30)}<span><b>${esc(fake.name)}</b><br><span class="small mu">Stärke ~${Math.round(t)} · Ziel: ${exp}</span></span></button>`}).join('');
- $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
+ $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}${SRV.on?`<div class="ubar"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span>${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></div>`:''}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
  <div class="form"><div class="grid" style="align-content:start">
-  ${SRV.on?`<div class="card row" style="justify-content:space-between"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span><span class="row">${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></span></div>`:''}${hasSave()||UI.svAny?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">${hasSave()?'Der zuletzt automatisch gespeicherte Stand wurde gefunden.':'Es gibt gespeicherte Spielstände.'}</p><div class="row">${hasSave()?'<button class="btn red" data-a="continue">Weiterspielen</button>':''}${UI.svAny?'<button class="btn" data-a="slots">Spielstand laden …</button>':''}</div></div>`:''}
+  ${hasSave()||UI.svAny?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">${hasSave()?'Der zuletzt automatisch gespeicherte Stand wurde gefunden.':'Es gibt gespeicherte Spielstände.'}</p><div class="row">${hasSave()?'<button class="btn red" data-a="continue">Weiterspielen</button>':''}${UI.svAny?'<button class="btn" data-a="slots">Spielstand laden …</button>':''}</div></div>`:''}
   ${SRV.on?`<div class="card"><h3>Gemeinsame Karriere</h3><div id="mpbox">${mpListHTML()}</div></div>`:''}
   <div class="card grid"><h3>Neue Karriere</h3>
   <label>Dein Name<br><input type="text" id="mname" value="${esc(s.name)}" placeholder="z. B. Werner Lorant" maxlength="30" style="width:100%"></label>
