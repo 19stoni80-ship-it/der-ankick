@@ -83,8 +83,11 @@ tr.me td{background:#fdecec}tr.up td:first-child{box-shadow:inset 3px 0 0 var(--
 .start{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
 .hero{position:relative;height:clamp(240px,44vh,440px);overflow:hidden;border-bottom:4px solid var(--acc)}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
-.hero .ubar{position:absolute;top:12px;right:max(2vw,12px);z-index:2;display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.72);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px 6px 12px;font-size:14px;backdrop-filter:blur(4px)}
-@media (max-width:520px){.hero .ubar{left:12px;right:12px;justify-content:flex-end}.hero .ubar span{margin-right:auto}}
+.hero .ubar{position:absolute;top:12px;left:max(2vw,12px);right:max(2vw,12px);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.hero .ubar>div{pointer-events:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(10,14,22,.72);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px;font-size:14px;backdrop-filter:blur(4px)}
+.hero .ubar .ub2{margin-left:auto;padding-left:12px}.hero .ubar .ub1:empty{display:none}
+.mpdot{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-size:12px;line-height:18px;text-align:center;margin-left:4px}
+@media (max-width:620px){.hero{height:max(310px,44vh)}.hero .ubar>div{width:100%}.hero .ubar .ub2 span{margin-right:auto}}
 .hero .ttl{position:absolute;left:max(5vw,16px);bottom:24px;color:#fff}
 .hero h1{font-size:clamp(44px,8vw,88px);font-weight:800;line-height:.95;text-shadow:0 4px 0 #000}.hero h1 b{color:#ff4d4f}
 .hero p{margin:6px 0 0;font-size:17px;color:#eef3f8;text-shadow:0 2px 4px #000}
@@ -3025,7 +3028,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='7d5b38a3363b';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='5e3c422562e6';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3077,10 +3080,9 @@ function renderStart(){
  const list=names.map((real,i)=>{const t=lg.b-lg.sp*.35+lg.sp*Math.pow(1-i/(n-1),1.7);const h=hash(real);const fake={name:altClub(real),col:[COLS[h%16],COLS[(h>>>5)%16]]};if(fake.col[0]===fake.col[1])fake.col[1]=fake.col[0]==='#ffffff'?'#111111':'#ffffff';
   const exp=i===0?'Meisterschaft':i<4?'Spitzengruppe':i<n/2?'Obere Hälfte':'Klassenerhalt';
   return `<button data-a="pickClub" data-v="${i}" class="${s.cid===i?'sel':''}">${badge(fake,30)}<span><b>${esc(fake.name)}</b><br><span class="small mu">Stärke ~${Math.round(t)} · Ziel: ${exp}</span></span></button>`}).join('');
- $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}${SRV.on?`<div class="ubar"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span>${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></div>`:''}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
+ $('#app').innerHTML=`<div class="start"><div class="hero">${heroSVG()}${(SRV.on||hasSave()||UI.svAny)?`<div class="ubar"><div class="ub1">${hasSave()?'<button class="btn sm red" data-a="continue">▶ Weiterspielen</button>':''}${UI.svAny?'<button class="btn sm" data-a="slots">Spielstand laden …</button>':''}${SRV.on&&!UI.mpoff?`<button class="btn sm" data-a="mpOpen" id="mpbtn">👥 Gemeinsame Karriere${mpBadge()}</button>`:''}</div>${SRV.on?`<div class="ub2"><span>Angemeldet als <b>${esc(SRV.user.display||SRV.user.username)}</b></span>${SRV.user.admin?'<a class="btn sm" href="/verwaltung">Verwaltung</a>':''}<button class="btn sm" data-a="logout">Abmelden</button></div>`:''}</div>`:''}<div class="ttl"><h1>DER <b>ANKICK</b></h1><p>Der Fußballmanager · 13 Länder · 30 Ligen · 577 Vereine</p></div></div>
  <div class="form"><div class="grid" style="align-content:start">
-  ${hasSave()||UI.svAny?`<div class="card"><h3>Weiterspielen</h3><p class="small mu" style="margin:0 0 10px">${hasSave()?'Der zuletzt automatisch gespeicherte Stand wurde gefunden.':'Es gibt gespeicherte Spielstände.'}</p><div class="row">${hasSave()?'<button class="btn red" data-a="continue">Weiterspielen</button>':''}${UI.svAny?'<button class="btn" data-a="slots">Spielstand laden …</button>':''}</div></div>`:''}
-  ${SRV.on?`<div class="card"><h3>Gemeinsame Karriere</h3><div id="mpbox">${mpListHTML()}</div></div>`:''}
+  ${UI.mpNew?`<div class="card" style="border:2px solid var(--acc)"><b>👥 Gemeinsame Karriere „${esc(UI.mpNew)}“</b><p class="small" style="margin:6px 0 8px">Wähle jetzt Land, Liga und deinen Verein und klicke auf „Gemeinsame Karriere anlegen“. Alle Mitspieler wählen später einen Verein aus derselben Liga.</p><button class="btn sm" data-a="mpNew">Abbrechen</button></div>`:''}
   <div class="card grid"><h3>Neue Karriere</h3>
   <label>Dein Name<br><input type="text" id="mname" value="${esc(s.name)}" placeholder="z. B. Werner Lorant" maxlength="30" style="width:100%"></label>
   <label>Land<br><select id="sc" data-ch="startC" style="width:100%">${COUNTRIES.map((c,i)=>`<option value="${i}" ${i===s.c?'selected':''}>${c.n}</option>`).join('')}</select></label>
@@ -4822,7 +4824,9 @@ async function mpUpload(kind){if(!G||!G.mp||!UI.mpg)return false;const id=G.mp.i
 function mpAutosave(){if(!G||!G.mp||!UI.mpg||!UI.mpg.mine||UI.mpBusy)return;if(Date.now()-(UI.mpSaved||0)<120000)return;UI.mpSaved=Date.now();mpUpload('save')}
 function mpLeave(){G=null;UI.mpg=null;UI.q=[];$('#modal').innerHTML='';$('#modal2').innerHTML='';UI.scr='buero';renderStart();mpList()}
 // Startbildschirm: Liste der gemeinsamen Karrieren
-async function mpList(){if(!SRV.on)return;try{const j=await srvApi('/api/mp');UI.mpl=j.games}catch(e){UI.mpl=UI.mpl||[];if(/ausgeschaltet/.test(e.message))UI.mpoff=true}const el=$('#mpbox');if(el&&!G)el.innerHTML=mpListHTML()}
+async function mpList(){if(!SRV.on)return;try{const j=await srvApi('/api/mp');UI.mpl=j.games}catch(e){UI.mpl=UI.mpl||[];if(/ausgeschaltet/.test(e.message))UI.mpoff=true}const el=$('#mpbox');if(el&&!G)el.innerHTML=mpListHTML();const b=$('#mpbtn');if(b&&!G)b.innerHTML='👥 Gemeinsame Karriere'+mpBadge()}
+function mpBadge(){const L=UI.mpl||[];const me=mpMe();const n=L.filter(g=>(g.status==='run'&&g.mine)||(g.status==='setup'&&g.members.some(m=>m.uid===me&&m.club==null))).length;return n?` <span class="mpdot">${n}</span>`:''}
+function mpModal(){modal(`<h2>👥 Gemeinsame Karriere</h2><div id="mpbox">${mpListHTML()}</div><div class="row" style="margin-top:12px"><button class="btn" data-a="close">Schließen</button></div>`);mpList()}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?m+' Min.':m<1440?Math.round(m/60)+' Std.':Math.round(m/1440)+' Tagen'};
 function mpListHTML(){if(UI.mpoff)return '<p class="small mu">Mehrspieler ist für dein Konto ausgeschaltet.</p>';const L=UI.mpl;if(!L)return '<p class="small mu">Wird geladen …</p>';const me=mpMe();
  const rows=L.map(g=>{const own=g.owner===me;const mine=g.members.find(m=>m.uid===me)||{};const ms=g.members.map(m=>`<span class="tag ${m.club==null?'':'g'}">${esc(m.name)}${m.clubName?' · '+esc(m.clubName):m.club==null?' · eingeladen':''}</span>`).join(' ');
@@ -4838,10 +4842,10 @@ function mpListHTML(){if(UI.mpoff)return '<p class="small mu">Mehrspieler ist f�
   return `<div class="mpg"><div class="row" style="justify-content:space-between"><b>👥 ${esc(g.name)}</b><span class="small mu">${mt.lbl?esc(mt.season+' · '+mt.lbl):g.status==='setup'?'noch nicht gestartet':''}</span></div><div class="small" style="margin-top:4px">${ms}</div>${act}</div>`}).join('');
  return `${rows||'<p class="small mu" style="margin:0 0 8px">Spielt zu zweit bis zu viert in einer gemeinsamen Liga. Jeder macht seinen Zug am eigenen Gerät, wann er Zeit hat.</p>'}
  <div class="row" style="gap:6px;margin-top:8px"><input type="text" id="mpname" placeholder="Name, z. B. Familienliga" maxlength="40" style="flex:1;min-width:140px" value="${esc(UI.mpNew||'')}"><button class="btn ${UI.mpNew?'on':''}" data-a="mpNew">${UI.mpNew?'Abbrechen':'Neue gemeinsame Karriere'}</button></div>
- ${UI.mpNew?'<p class="small" style="margin:6px 0 0"><b>Wähle jetzt Land, Liga und deinen Verein und klicke auf „Gemeinsame Karriere anlegen“.</b> Alle Mitspieler wählen später einen Verein aus derselben Liga.</p>':''}`}
+`}
 async function mpCreate(name){const me=SRV.user;mpInit(null,name,me.id,me.display||me.username);
  try{const j=await srvApi('/api/mp',{method:'POST',body:{name,data:await mpData(),meta:mpMeta(),club:G.uc,clubName:UC().name}});G.mp.id=j.id;
-  toast('Gemeinsame Karriere angelegt. Lade jetzt deine Mitspieler ein.')}catch(e){toast(e.message)}UI.mpNew=null;mpLeave()}
+  toast('Gemeinsame Karriere angelegt. Lade jetzt deine Mitspieler ein.')}catch(e){toast(e.message)}UI.mpNew=null;mpLeave();mpModal()}
 // Vereinswahl der Eingeladenen
 async function mpJoinUI(id){try{const g=await (async()=>{const j=await srvApi('/api/mp/'+id);loadStr(await ungz64(j.data));G.mp.id=id;return j.game})();UI.mpj={id,g};
   const own=G.mp.mgr[0];const L=G.L[C(own.uc).lg];const taken=new Set(G.mp.mgr.map(m=>m.uc));
@@ -4869,14 +4873,15 @@ function mpSince(){const r=G.mpRep,s=G.mpSeason;if(!r&&!s)return;delete G.mpRep;
   queue(()=>modal(`<h2>Seit deinem letzten Zug</h2>${r.att?`<p class="mu">${fmtN(r.att)} Zuschauer im Stadion.</p>`:''}${r.tv?`<p class="mu">${esc(r.tv)}</p>`:''}<div class="grid g2"><div class="card scroll">${body||'<p class="mu">Keine Spiele für uns.</p>'}</div><div class="card"><h3>Tabelle</h3><p>Wir stehen auf <b>Platz ${me}</b>.</p>${G.mp.mgr.map(m=>`<div class="small">${esc(m.name)} · ${esc(C(m.uc).name)}: Platz ${tb.indexOf(m.uc)+1}</div>`).join('')}<p class="small mu" style="margin-top:8px">Alle Neuigkeiten stehen unter News.</p></div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true))}
  if(s)queue(()=>mpSeasonModal(s));if(G.ev)queue(eventModal);if(!$('#modal').innerHTML){const n=UI.q.shift();if(n)n()}}
 Object.assign(ACT,{
- mpNew:()=>{if(UI.mpNew){UI.mpNew=null}else{const n=($('#mpname')?.value||'').trim();if(!n)return toast('Gib der gemeinsamen Karriere einen Namen.');UI.mpNew=n}renderStart()},
+ mpOpen:()=>mpModal(),
+ mpNew:()=>{if(UI.mpNew){UI.mpNew=null}else{const n=($('#mpname')?.value||'').trim();if(!n)return toast('Gib der gemeinsamen Karriere einen Namen.');UI.mpNew=n;$('#modal').innerHTML=''}renderStart()},
  mpInvite:async v=>{const u=($('#mpinv'+v)?.value||'').trim();if(!u)return toast('Benutzername eingeben.');try{await srvApi('/api/mp/'+v+'/invite',{method:'POST',body:{username:u}});toast(u+' ist eingeladen.');mpList()}catch(e){toast(e.message)}},
  mpStart:async v=>{try{await srvApi('/api/mp/'+v+'/start',{method:'POST',body:{}});toast('Los geht’s – du bist am Zug.');mpList()}catch(e){toast(e.message)}},
  mpDel:async v=>{if(UI.mpdel!==v){UI.mpdel=v;return toast('Zum Löschen noch einmal klicken.')}try{await srvApi('/api/mp/'+v+'/delete',{method:'POST',body:{}});UI.mpdel=null;mpList()}catch(e){toast(e.message)}},
  mpLeaveG:async v=>{try{await srvApi('/api/mp/'+v+'/leave',{method:'POST',body:{}});mpList()}catch(e){toast(e.message)}},
  mpJoin:v=>mpJoinUI(+v),
- mpJoinCancel:()=>{G=null;UI.mpj=null;closeModal();renderStart();mpList()},
- mpJoinPick:async v=>{const J=UI.mpj;if(!J)return;try{const me=SRV.user;mpAdd(me.id,me.display||me.username,+v);const cn=C(+v).name;await srvApi('/api/mp/'+J.id+'/join',{method:'POST',body:{club:+v,clubName:cn,data:await mpData(),ver:J.g.ver}});toast('Du übernimmst '+cn+'. Es geht los, sobald der Gründer startet.')}catch(e){toast(e.message)}G=null;UI.mpj=null;closeModal();renderStart();mpList()},
+ mpJoinCancel:()=>{G=null;UI.mpj=null;$('#modal').innerHTML='';renderStart();mpModal()},
+ mpJoinPick:async v=>{const J=UI.mpj;if(!J)return;try{const me=SRV.user;mpAdd(me.id,me.display||me.username,+v);const cn=C(+v).name;await srvApi('/api/mp/'+J.id+'/join',{method:'POST',body:{club:+v,clubName:cn,data:await mpData(),ver:J.g.ver}});toast('Du übernimmst '+cn+'. Es geht los, sobald der Gründer startet.')}catch(e){toast(e.message)}G=null;UI.mpj=null;$('#modal').innerHTML='';renderStart();mpModal()},
  mpPlay:async v=>{try{toast('Karriere wird geladen …');await mpLoad(+v);UI.mpSaved=Date.now();ensureXI();UI.scr='buero';renderAll();mpSince()}catch(e){G=null;toast(e.message)}},
  mpSkip:async v=>{try{await mpLoad(+v);const M=G.mp;const t=M.mgr.findIndex(m=>m.uid===UI.mpg.turn.uid);if(t<0)throw new Error('Unbekannter Manager.');
   if(t===M.mgr.length-1){UI.mpBusy=true;await mpRound(true)}else{UI.mpg.mine=true;await mpUpload('skip');mpLeave();toast('Der Zug wurde vom Co-Trainer gemacht.')}}catch(e){toast(e.message);mpLeave()}},
