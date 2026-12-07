@@ -116,6 +116,7 @@ section{padding:110px 0}
 .dark .intro{color:rgba(255,255,255,.72)}
 .dark::before{content:"";position:absolute;inset:auto -10% -40% -10%;height:70%;background:radial-gradient(ellipse at center,rgba(31,122,53,.35),transparent 65%);pointer-events:none}
 .dark .wrap{position:relative}
+.dark .feat p,.dark .feat li{color:rgba(255,255,255,.82)}.dark .feat .num{color:var(--gold)}.dark .feat li::before{background:var(--gold);box-shadow:inset 0 0 0 3.5px #fff3c4}
 .comps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .comp{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:24px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.01))}
 .comp b{display:block;font:800 26px/1.05 var(--disp);text-transform:uppercase;margin:14px 0 8px}
@@ -230,6 +231,7 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
     <a class="brand" href="/"><i aria-hidden="true"></i><span>DER <b>ANKICK</b></span></a>
     <nav aria-label="Hauptmenü">
       <a href="#spiel">Das Spiel</a>
+      <a href="#mehrspieler">Mehrspieler</a>
       <a href="#neu">Funktionen</a>
       <a href="#wettbewerbe">Wettbewerbe</a>
       <a href="#verein">Dein Verein</a>
@@ -243,9 +245,9 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
 <section class="hero" aria-label="Der Ankick">
   <div class="wrap">
     <div>
-      <span class="kick">Saison 2026/27 läuft</span>
+      <span class="kick">Neu: Duell &amp; gemeinsame Karriere</span>
       <h1>Der <b>Ankick</b></h1>
-      <p class="lead">Der Fußballmanager im Browser. Übernimm einen Verein, stell die Elf auf, verhandle mit Spielern, Beratern und Sponsoren, fördere deine U23 und den Nachwuchs, bau ein neues Stadion – und führe deinen Klub Saison für Saison bis in den Europapokal.</p>
+      <p class="lead">Der Fußballmanager im Browser. Übernimm einen Verein, gib ihm eine Spielidee, verhandle mit Spielern, Beratern und Sponsoren, fördere deine U23 und den Nachwuchs, bau ein neues Stadion – und führe deinen Klub bis in den Europapokal. Deine Spiele erlebst du live in 2D oder als Text-Reportage. Und wenn du dich messen willst: Fordere andere Manager zum Duell heraus oder spielt gemeinsam in einer Liga.</p>
       <div class="cta">
         <a class="btn red" href="#anmelden" data-login>Jetzt spielen</a>
         <a class="btn line" href="/handbuch.html">📖 Zum Handbuch</a>
@@ -259,17 +261,17 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
     </div>
     <div class="stack" aria-hidden="true">
       <div class="s s1"><img src="img/news.jpg" alt=""></div>
-      <div class="s s2"><img src="img/aufstellung2.jpg" alt=""></div>
+      <div class="s s2"><img src="img/live2d.jpg" alt=""></div>
       <div class="s s3"><img src="img/entwicklung.jpg" alt=""></div>
-      <div class="tag t1">⚽ <span>Live-Ticker</span> <em>2:1</em></div>
+      <div class="tag t1">⚽ <span>Live in 2D</span> <em>2:1</em></div>
       <div class="tag t2">📈 <span>Entwicklung</span> <em>+4</em></div>
     </div>
   </div>
 </section>
 
 <div class="ticker" aria-hidden="true"><div>
-  <span>Kampfmannschaft</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>TV-Rechte</span><span>Stadionneubau</span><span>Mitarbeiter-Markt</span><span>Europapokal</span><span>WM &amp; EM</span>
-  <span>Kampfmannschaft</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>TV-Rechte</span><span>Stadionneubau</span><span>Mitarbeiter-Markt</span><span>Europapokal</span><span>WM &amp; EM</span>
+  <span>Live-Spiel in 2D</span><span>Text-Reportage</span><span>Spielidee &amp; Taktik</span><span>Duell &amp; Bestenliste</span><span>Gemeinsame Karriere</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>Stadionneubau</span><span>Europapokal</span><span>WM &amp; EM</span>
+  <span>Live-Spiel in 2D</span><span>Text-Reportage</span><span>Spielidee &amp; Taktik</span><span>Duell &amp; Bestenliste</span><span>Gemeinsame Karriere</span><span>U23-Liga</span><span>Jugendturniere</span><span>Transfermarkt</span><span>Vertragsverhandlungen</span><span>Stadionneubau</span><span>Europapokal</span><span>WM &amp; EM</span>
 </div></div>
 
 <section id="spiel">
@@ -281,24 +283,39 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
     <div class="feat rv">
       <div class="txt">
         <span class="num">01 · Matchday</span>
-        <h3>Aufstellung &amp; Taktik</h3>
-        <p>Wähle aus zahlreichen Formationen, zieh deine Spieler auf das Feld und stelle Ausrichtung, Einsatz, Pressing und Spielweise ein. Die Partie verfolgst du live im Ticker – mit Einwechslungen und Umstellungen in der Halbzeit.</p>
+        <h3>Spieltag live</h3>
+        <p>Verfolge deine Partie auf dem 2D-Spielfeld: Die Mannschaften verschieben sich mit dem Ball, Ecken und Freistöße werden ausgespielt, jedes Tor kommt mit Torvideo. Lieber zum Lesen? Dann läuft das Spiel als Text-Reportage mit Konferenz aus den anderen Stadien.</p>
         <ul>
-          <li>Automatisch die beste Elf aufstellen lassen</li>
-          <li>Form, Fitness, Sperren und Verletzungen auf einen Blick</li>
-          <li>Live-Spiel mit Anzeigetafel, Noten und Statistik</li>
+          <li>Wechsel und Taktik-Umstellungen während des Spiels</li>
+          <li>Torschüsse, Heatmap und Spielverlauf mit erwarteten Toren</li>
+          <li>Sofortergebnis – dann wechselt der Co-Trainer für dich</li>
         </ul>
       </div>
-      <div class="shot bar"><img src="img/aufstellung2.jpg" alt="Aufstellung und Taktik im Spiel" loading="lazy"></div>
+      <div class="shot bar"><img src="img/live2d.jpg" alt="Live-Spiel auf dem 2D-Spielfeld" loading="lazy"></div>
     </div>
 
     <div class="feat flip rv">
       <div class="txt">
-        <span class="num">02 · Transfers</span>
+        <span class="num">02 · Taktik</span>
+        <h3>Deine Spielidee</h3>
+        <p>Ballbesitz, Gegenpressing, Konter oder Mauern: Wähle eine Spielidee und stimme sie fein ab – mit Ball und gegen den Ball. Die Taktiktafel zeigt sofort Abwehrlinie, Pressing und die Wirkung auf Chancen, Risiko und Kraft.</p>
+        <ul>
+          <li>Anweisungen für jeden Spieler auf dem Feld</li>
+          <li>Eigene Schützen für Elfmeter, Ecken und Freistöße</li>
+          <li>Stärken und Schwächen jedes Spielers auf einen Blick</li>
+        </ul>
+      </div>
+      <div class="shot bar"><img src="img/taktik.jpg" alt="Taktik mit Spielidee und Taktiktafel" loading="lazy"></div>
+    </div>
+
+    <div class="feat rv">
+      <div class="txt">
+        <span class="num">03 · Transfers</span>
         <h3>Verhandeln wie die Profis</h3>
         <p>Gehalt, Laufzeit, Handgeld, Punkt- und Torprämien, Ausstiegsklauseln: Jede Verhandlung zeigt dir live, wie nah dein Angebot an der Forderung liegt. Auch beim Verkauf handelst du Erfolgsprämien und Weiterverkaufsbeteiligungen aus.</p>
         <ul>
           <li>Spieler, Mitarbeiter und dein eigener Managervertrag</li>
+          <li>Transferbudget vom Vorstand – oder der Sportdirektor kauft für dich ein</li>
           <li>Einzelne Spieler gezielt scouten lassen</li>
           <li>Leihgeschäfte mit Statistik der verliehenen Spieler</li>
         </ul>
@@ -306,9 +323,9 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
       <div class="shot bar"><img src="img/vertrag.jpg" alt="Vertragsverhandlung" loading="lazy"></div>
     </div>
 
-    <div class="feat rv">
+    <div class="feat flip rv">
       <div class="txt">
-        <span class="num">03 · Saisonplanung</span>
+        <span class="num">04 · Saisonplanung</span>
         <h3>Dein Kalender</h3>
         <p>Trainingslager, Testspiele, Sponsorenabende und Jugendturniere planst du direkt im Kalender. Jeder Tag zählt: Training, Regeneration und Termine wollen gut verteilt sein.</p>
         <ul>
@@ -318,6 +335,42 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
         </ul>
       </div>
       <div class="shot bar"><img src="img/kalender.jpg" alt="Kalender im Spiel" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section id="mehrspieler" class="dark">
+  <div class="wrap">
+    <p class="kicker">Mehrspieler</p>
+    <h2 class="sec">Miss dich mit anderen</h2>
+    <p class="intro">Allein ist gut, gemeinsam ist besser: Fordere andere Manager live heraus oder führt zusammen eine ganze Liga.</p>
+
+    <div class="feat rv">
+      <div class="txt">
+        <span class="num">Duell</span>
+        <h3>Duell &amp; Bestenliste</h3>
+        <p>Sieh nach, wer gerade online ist, und fordere ihn heraus. Deine Mannschaft aus dem Spielstand trifft auf seine – beide schauen dasselbe Spiel zur gleichen Zeit und wechseln selbst. Danach gibt es Duell-Punkte für die Bestenliste.</p>
+        <ul>
+          <li>Live im 2D- oder Text-Modus, mit gemeinsamer Spieluhr</li>
+          <li>Bestenliste mit Punkten, Bilanz, Toren und Serie</li>
+          <li>Keine Folgen für deine Karriere – nur Ehre</li>
+        </ul>
+      </div>
+      <div class="shot bar"><img src="img/duell.jpg" alt="Duell-Lobby und Bestenliste" loading="lazy"></div>
+    </div>
+
+    <div class="feat flip rv">
+      <div class="txt">
+        <span class="num">Gemeinsame Karriere</span>
+        <h3>Eure eigene Liga</h3>
+        <p>Zwei bis vier Manager übernehmen Vereine derselben Liga. Jeder macht seinen Zug am eigenen Gerät, wann er Zeit hat. Sind alle durch, wird der Spieltag berechnet – und beim nächsten Mal siehst du, was inzwischen passiert ist.</p>
+        <ul>
+          <li>Kopf-an-Kopf-Spiele gegen die Aufstellung des Mitspielers</li>
+          <li>Transfers untereinander per Angebot</li>
+          <li>Zug offen gelassen? Nach 48 Stunden springt der Co-Trainer ein</li>
+        </ul>
+      </div>
+      <div class="shot bar"><img src="img/gemeinsam.jpg" alt="Gemeinsame Karriere: Übersicht seit dem letzten Zug" loading="lazy"></div>
     </div>
   </div>
 </section>
@@ -402,6 +455,8 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
         <li><a href="/handbuch.html#nachwuchs"><em>7</em>Nachwuchs</a></li>
         <li><a href="/handbuch.html#finanzen"><em>9</em>Finanzen &amp; TV</a></li>
         <li><a href="/handbuch.html#stadion"><em>10</em>Stadion &amp; Neubau</a></li>
+        <li><a href="/handbuch.html#duell"><em>13</em>Duell &amp; Bestenliste</a></li>
+        <li><a href="/handbuch.html#gemeinsam"><em>14</em>Gemeinsame Karriere</a></li>
       </ul>
     </div>
   </div>
@@ -415,7 +470,7 @@ footer nav{display:flex;gap:20px}footer nav a{text-decoration:none}footer nav a:
       <ol class="steps">
         <li><div><b>Zugang erhalten</b><span>Deinen Benutzernamen und ein Erst-Passwort bekommst du vom Spielleiter.</span></div></li>
         <li><div><b>Anmelden</b><span>Beim ersten Mal legst du ein eigenes Passwort fest.</span></div></li>
-        <li><div><b>Verein wählen</b><span>Starte eine Karriere oder spiele weiter. Bis zu 5 Spielstände werden auf dem Server gespeichert – auf jedem Gerät abrufbar.</span></div></li>
+        <li><div><b>Verein wählen</b><span>Starte eine Karriere, spiel weiter oder lege eine gemeinsame Karriere mit Freunden an. Bis zu 5 Spielstände werden auf dem Server gespeichert – auf jedem Gerät abrufbar.</span></div></li>
       </ol>
     </div>
 
