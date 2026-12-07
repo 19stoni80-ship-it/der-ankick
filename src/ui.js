@@ -35,9 +35,9 @@ async function srvInit(){if(!/^https?:$/.test(location.protocol))return;try{cons
 async function gz64(str){const blob=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();return await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)})}
 async function ungz64(b64){const bl=await (await fetch('data:application/octet-stream;base64,'+b64)).blob();return await new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 async function srvPut(n,str,meta){return srvApi('/api/slots/'+n,{method:'PUT',body:{data:await gz64(str),meta}})}
-function srvAutosave(force){if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
+function srvAutosave(force){if(UI.duel||(G&&G.duelW))return;if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
  srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch')).catch(()=>{}).finally(()=>{SRV.busy=false})}
-function save(){const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
+function save(){if(UI.duel||(G&&G.duelW))return true;const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
 async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
 async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
 function hasSave(){return !!UI.hasSave}
@@ -88,8 +88,9 @@ function renderStart(){
 }
 
 // ---------- Hauptlayout ----------
-const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['optionen','Optionen']];
+const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['duell','Duell ⚔️'],['optionen','Optionen']];
 function renderAll(){
+ if(UI.duel)return;
  if(!G||G.uc==null){renderStart();return}
  const cl=UC(),L=UL();const ended=G.step>=G.sched.length;
  $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}</div></div></div>${expChips()}
@@ -350,7 +351,7 @@ function phPick(q,clubSet){const seed=hash((q.f||'')+(q.l||'')+q.id);const g=phG
 function photoAv(p,size){phAssignAll();if(p.ph==null)phPick(p,null);const t=p.ph;const W=size,H=Math.round(size*PHOTO_AV.h/PHOTO_AV.w);const c=t%PHOTO_AV.c,rr=Math.floor(t/PHOTO_AV.c);
  return `<span class="phav" role="img" aria-label="Spielerfoto" style="width:${W}px;height:${H}px;background-size:${W*PHOTO_AV.c}px ${H*PHOTO_AV.r}px;background-position:-${c*W}px -${rr*H}px"></span>`}
 // Comic-Avatar: fester, praktisch einmaliger Schlüssel je Spieler (Zufallszahl + Hautton-Gruppe nach Herkunft)
-function avAssign(p){G.avn=(G.avn||0)+1;const seed=(hash('av'+p.id)^Math.imul(G.avn,2654435761))>>>0;const grp=avGroup(p,avRand(seed^0x51ed27));p.av=seed+'|'+grp}
+function avAssign(p){G.avn=(G.avn||0)+1;const seed=(hash('av'+(p.oid||p.id))^Math.imul(G.avn,2654435761))>>>0;const grp=avGroup(p,avRand(seed^0x51ed27));p.av=seed+'|'+grp}
 function avFromKey(k,age){const[s,g]=String(k).split('|');return avatarOpts(+s||1,g||null,age)}
 function faceSVG(p,size=58){if((G.avs||'foto')==='foto'&&typeof PHOTO_AV!=='undefined')return photoAv(p,size);if(!p.av)avAssign(p);{const o=avFromKey(p.av,p.a);o.id='p'+p.id+'_'+size;const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}const seed=hash((p.f||'')+(p.l||'')+p.id);const r=avRand(seed^0x9e3779b9);const o=avatarOpts(seed,avGroup(p,r),p.a);o.id='p'+p.id+'_'+size;
  const col=p.cl>=0?C(p.cl):null;if(col){o.shirt=col.col[0];o.trim=col.col[1]}return avatarSVG(o,size)}
@@ -472,14 +473,15 @@ function lvFrame(now){const L=UI.LV;if(!L||!$('#lpl')){return}const dt=Math.min(
   if(p.k>0&&p.t!==L.poss){const v=p.t?p.x:105-p.x;if(dl==null||v>dl[0])dl=[v,p.x]}});
  const ol=$('#loff');if(ol){const show=UI.lv==='live'&&dl&&m.s[1-L.poss].tac.ab;ol.setAttribute('opacity',show?.85:0);if(dl){ol.setAttribute('x1',dl[1]);ol.setAttribute('x2',dl[1])}}
  UI.raf=requestAnimationFrame(lvFrame)}
-function loop(){clearTimeout(UI.timer);const m=UI.m;if(!m||UI.paused)return;const L=UI.LV;
+function loop(){clearTimeout(UI.timer);const m=UI.m;if(!m||UI.paused)return;const L=UI.LV;const D=UI.duel;
  if(UI.vidOn){UI.timer=setTimeout(loop,120);return}
  if(UI.lmode==='text'&&UI.TX&&(UI.TX.q.length||UI.TX.run)){UI.timer=setTimeout(loop,60);return}
  if(L&&(L.busy||L.q.length)&&!$('#lpl')){L.q=[];L.busy=false;L.hold=null;L.focus=null}
  if(L&&(L.busy||L.q.length)&&!m.done){UI.timer=setTimeout(loop,40);return}
- if(m.done){drawLive();return endLiveUI()}
- m.step();if(UI.lmode==='text')txMinute(m);else lvMinute(m);drawLive();if(m.min===45&&!m.done){UI.paused=true;drawLive();tacPanel();return}
- const quiet=UI.hl&&m.vz&&!m.vz.sh.some(e=>e.m===m.min);UI.timer=setTimeout(loop,quiet?25:{1:600,2:260,4:90}[UI.sp]);}
+ if(m.done){drawLive();if(D)duelReport();return endLiveUI()}
+ if(D&&!duelReady(m)){UI.timer=setTimeout(loop,120);return}
+ if(D)dSeed(()=>m.step());else m.step();if(UI.lmode==='text')txMinute(m);else lvMinute(m);drawLive();if(m.min===45&&!m.done&&!D){UI.paused=true;drawLive();tacPanel();return}
+ const quiet=UI.hl&&m.vz&&!m.vz.sh.some(e=>e.m===m.min);UI.timer=setTimeout(loop,D?(D.safe-m.min>2?40:quiet?60:250):quiet?25:{1:600,2:260,4:90}[UI.sp]);}
 function drawLive(){
  const m=UI.m;if(!$('#lsc'))return;const L=UI.LV;const hold=UI.lmode==='text'?(UI.TX&&UI.TX.hold&&UI.TX.hold.m===m.min?UI.TX.hold:null):(L&&L.hold&&L.hold.m===m.min?L.hold:null);const g=m.g.slice();if(hold)hold.goal.forEach(t=>g[t]--);
  $('#lsc').textContent=g[0]+':'+g[1];$('#lmin').textContent=(m.done&&!hold?'Ende':m.min+"'")+(m.agg?' · Gesamt '+(g[0]+m.agg[0])+':'+(g[1]+m.agg[1]):'')+(m.pens&&!hold?' · i.E. '+m.pens[0]+':'+m.pens[1]:'');
@@ -677,10 +679,10 @@ const ACT={
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
- lend:()=>{clearTimeout(UI.timer);UI.m.s.forEach(S=>S.auto=true);UI.m.run();UI.paused=false;if(UI.TX){UI.TX.q=[];UI.TX.run=false;UI.TX.hold=null;if(UI.lmode==='text')txLine(UI.m.min,'big','Abpfiff! Endstand '+UI.m.g[0]+':'+UI.m.g[1]+'.')}if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
- lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
+ lend:()=>{if(UI.duel)return toast('Im Duell läuft die Uhr für beide gleich.');clearTimeout(UI.timer);UI.m.s.forEach(S=>S.auto=true);UI.m.run();UI.paused=false;if(UI.TX){UI.TX.q=[];UI.TX.run=false;UI.TX.hold=null;if(UI.lmode==='text')txLine(UI.m.min,'big','Abpfiff! Endstand '+UI.m.g[0]+':'+UI.m.g[1]+'.')}if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
+ lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;if(UI.duel){duelCmd('sub',{o:+$('#lout').value,n:+$('#lin').value});UI.paused=false;drawLive();tacPanel();loop();return}const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
  report:()=>reportModal(),
- afterMatch:()=>{const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
+ afterMatch:()=>{if(UI.duel)return duelEnd();const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
   if(m.fr){const e=m.fr;e.played=1;e.res=[res.gh,res.ga];book('Testspiele',e.inc-e.gage);news('Testspiel: '+C(res.h).name+' '+res.gh+':'+res.ga+' '+C(res.a).name+'.','info');save()}else{UI.mainRes=res;UI.mainResStep=G.step}
   if(UI.frq&&UI.frq.length)return nextFriendly();doFinish(UI.mainRes)},
  evc:v=>{const e=UI.evo;const r=e.ch[+v][1]();G.ev=null;save();modal(`<h2>Entscheidung gefragt</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
@@ -1643,8 +1645,8 @@ function skHTML(p){if(talentHidden(p))return '<span class="mu">? · ? · ? <span
 Object.assign(ACT,{spTab:v=>{UI.sptk=v;renderAll()},tkUp:v=>{const[k,i]=v.split(':');const l=tkGet(UC())[k];const j=+i;if(j>0)[l[j-1],l[j]]=[l[j],l[j-1]];save();renderAll()},tkDel:v=>{const[k,i]=v.split(':');const l=tkGet(UC())[k];if(l.length>1)l.splice(+i,1);save();renderAll()},tkAdd:v=>{const[k,id]=v.split(':');const l=tkGet(UC())[k];const max=SPT[k][2];if(l.length>=max)l.pop();l.push(+id);save();renderAll()},tacTab:v=>{UI.tt=v;renderAll()},tacIdea:v=>{const cl=UC();const t=tacN(cl.tac,cl);Object.assign(t,TIDEAS[+v][2]);tacSync(t);save();renderAll()},piSel:v=>{UI.pis=+v;renderAll()},piBtn:v=>{const[id,k,x]=v.split(':');const cl=UC();cl.pi=cl.pi||{};const o=cl.pi[id]||(cl.pi[id]={});o[k]=+x;save();renderAll()},piReset:()=>{UC().pi={};save();renderAll()},tacSet:v=>{const[k,x]=v.split(':');const t=tacN(UC().tac,UC());t[k]=k==='s'?x:+x;tacSync(t);save();renderAll()}});
 Object.assign(CH,{piSet:(v,el)=>{const[id,k]=el.dataset.k.split(':');const cl=UC();cl.pi=cl.pi||{};const o=cl.pi[id]||(cl.pi[id]={});o[k]=+v;save();renderAll()},
  tkSet:(v,el)=>{const[k,i]=el.dataset.k.split(':');const tk=tkGet(UC());const id=+v;const j=tk[k].indexOf(id);if(j>=0&&j!==+i)tk[k][j]=tk[k][+i];tk[k][+i]=id;save();renderAll()},
- ltI:v=>{if(v==='')return;const m=UI.m,i=m.s[0].cid===G.uc?0:1;Object.assign(m.s[i].tac,TIDEAS[+v][2]);tacSync(m.s[i].tac);m.rate();tacPanel()},
- ltX:(v,el)=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;const k=el.dataset.k;m.s[i].tac[k]=k==='s'?v:+v;tacSync(m.s[i].tac);m.rate()}});
+ ltI:v=>{if(v==='')return;const m=UI.m,i=m.s[0].cid===G.uc?0:1;if(UI.duel){duelCmd('tac',{f:'idea',v:+v});return}Object.assign(m.s[i].tac,TIDEAS[+v][2]);tacSync(m.s[i].tac);m.rate();tacPanel()},
+ ltX:(v,el)=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;const k=el.dataset.k;if(UI.duel){duelCmd('tac',{f:k,v:k==='s'?v:+v});return}m.s[i].tac[k]=k==='s'?v:+v;tacSync(m.s[i].tac);m.rate()}});
 function trIcons(p){if(talentHidden(p))return '';const t=ptraits(p);const b=(k,n)=>{const d=TRAITS[k];return `<span class="trb ${n?'n':''}" title="${d[1]}: ${d[2]}">${d[0]}</span>`};const h=t.pos.map(k=>b(k)).concat(t.neg.map(k=>b(k,1)));return h.length?`<span class="trset">${h.join('')}</span>`:''}
 function trCard(p){if(talentHidden(p))return `<div class="small mu" style="margin-top:10px">Stärken und Schwächen: unbekannt – Spieler scouten lassen.</div>`;const t=ptraits(p);if(!t.pos.length&&!t.neg.length)return `<div class="small mu" style="margin-top:10px">Keine besonderen Stärken oder Schwächen.</div>`;
  const c=(k,n)=>{const d=TRAITS[k];return `<span class="trc ${n?'n':''}" title="${d[2]}">${d[0]} ${d[1]}</span>`};return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${t.pos.map(k=>c(k)).join('')}${t.neg.map(k=>c(k,1)).join('')}</div>`}
@@ -1723,5 +1725,86 @@ function expModal(k){const pl=k==='pl';const yr=G.y+1;
 function matchTag(e){if(!e||e.o==null)return '';const k=e.c==='fr'?'fr':e.c;const lab=k==='fr'?'TESTSPIEL':k==='liga'?'LIGA':k==='cup'?(e.s||'POKAL').replace(' – ',' · ').toUpperCase():k==='eu'?(e.s||'EUROPAPOKAL').replace(/\s*·.*$/,'').toUpperCase():'';if(!lab)return '';
  const sh=k==='fr'?'TEST':k==='liga'?'LIGA':k==='cup'?'CUP':'EU';return `<span class="mtag mt-${k}" title="${esc(e.s||lab)}"><span class="hide-m">${esc(lab)}</span><span class="show-m">${sh}</span></span>`}
 Object.assign(ACT,{expOpen:v=>{UI.q=UI.q.filter(f=>!f._exp);expModal(v)},expExt:v=>{const[k,id]=v.split(':');const back=()=>expModal(k);back._exp=1;UI.q.unshift(back);if(k==='pl')contractModal(+id);else staffNegModal('ext',id,0)}});
+// ---------- Duell-Modus (beide online) und Bestenliste ----------
+const DUEL={ms:1100,ht:10000,lead:6000};
+function mul32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function dSeed(fn){const D=UI.duel;const mr=Math.random,r0=R,u=G.uc;Math.random=D.rng;R=D.rng;G.uc=-7;try{return fn()}finally{Math.random=mr;R=r0;G.uc=u}}
+function dClock(t0){const e=Date.now()-t0;if(e<0)return 0;if(e<45*DUEL.ms)return Math.floor(e/DUEL.ms);if(e<45*DUEL.ms+DUEL.ht)return 45;return Math.min(90,45+Math.floor((e-45*DUEL.ms-DUEL.ht)/DUEL.ms))}
+async function dApi(path,body){const r=await fetch('/api/duell/'+path,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{credentials:'same-origin',cache:'no-store'});const j=await r.json().catch(()=>({}));if(j.mpOff&&!UI.dmpoff){UI.dmpoff=true;if(UI.scr==='duell'&&!UI.duel)renderAll()}if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j}
+function duelTeam(cl){cl=cl||UC();if(cl.id===G.uc)ensureXI();const ids=cl.sq.filter(id=>P(id)&&!P(id).ln);const players=ids.map(id=>{const p=P(id);skv(p);trInnate(p);return JSON.parse(JSON.stringify(p))});
+ const c=JSON.parse(JSON.stringify(cl));for(const k of ['hist','hi','his','news','fx','tr','ys','yh'])delete c[k];return {club:c,players}}
+function duelWorld(teams,side){const W={P:{},C:[],L:{},NTA:[],NP:{},y:G?G.y:2026,step:0,sched:[],news:[],cal:{y:0,b:{},ev:[],n:0},tasks:{},staff:{},uc:side+1,duelW:1};
+ teams.forEach((t,i)=>{const cid=i+1,base=(i+1)*100000,map={};t.players.forEach((p,j)=>map[p.id]=base+j+1);
+  t.players.forEach(p=>{const q=JSON.parse(JSON.stringify(p));q.oid=p.oid||p.id;q.id=map[p.id];q.cl=cid;q.ln=0;W.P[q.id]=q});
+  const c=JSON.parse(JSON.stringify(t.club));const mp=x=>x==null?null:(map[x]??null);c.id=cid;c.hum=1;c.lg=null;c.sq=t.players.map(p=>map[p.id]);
+  c.xi=Array.isArray(c.xi)?c.xi.map(mp):null;if(c.xi&&c.xi.length!==11)c.xi=null;c.bench=(c.bench||[]).map(mp).filter(x=>x!=null);
+  if(c.tk&&typeof c.tk==='object'){const tk={};for(const k in c.tk)tk[k]=Array.isArray(c.tk[k])?c.tk[k].map(mp).filter(x=>x!=null):c.tk[k];c.tk=tk}
+  if(c.pi&&typeof c.pi==='object'){const pi={};for(const k in c.pi)if(map[k])pi[map[k]]=c.pi[k];c.pi=pi}
+  W.C[cid]=c});return W}
+// Spiel starten (vom Server oder als Probe-Duell gegen eine Testmannschaft)
+function duelStart(info){if(UI.duel)return;if(UI.m){toast('Erst das laufende Spiel beenden.');return}
+ save();closeModal2&&closeModal2();$('#modal').innerHTML='';UI.q=[];
+ const D=UI.duel={gid:info.gid||null,local:!!info.local,real:G,side:info.side,names:info.names||['',''],t0:info.t0,ev:[],n:0,ai:0,safe:0,rng:mul32(info.seed>>>0),res:null,sent:false,delta:null,pt:0};
+ G=duelWorld(info.teams,info.side);TRC.clear();
+ UI.fx={h:1,a:2,fr:null};UI.lmode=PREF().vm||'2d';UI.tvm=null;UI.sp=1;UI.paused=false;UI.shown=0;
+ UI.m=dSeed(()=>new Match(1,2,{nat:1,fr:1,duel:1,txt:true,live:true,neutral:true}));UI.m.isFr=true;UI.m.s.forEach(S=>S.auto=false);
+ liveModal();{const bx=$('#modal .box');if(bx)bx.classList.add('induel')}duelBar();clearTimeout(UI.timer);UI.paused=false;duelPoll();loop()}
+function duelBar(){const D=UI.duel;if(!D)return;let el=$('#dbar');const box=$('#modal .box');if(!box)return;if(!el){el=document.createElement('div');el.id='dbar';el.className='dbar';box.prepend(el)}
+ const me=D.names[D.side]||'Du',op=D.names[1-D.side]||'Testmannschaft';const left=Math.ceil((D.t0-Date.now())/1000);
+ el.innerHTML=`<b>Duell</b> · ${esc(D.side===0?me:op)} gegen ${esc(D.side===0?op:me)}${D.local?' · <span class="mu">Probe-Duell, zählt nicht für die Bestenliste</span>':''}${left>0?` · <b>Anpfiff in ${left} s</b>`:''}${D.res?` · Endstand gemeldet${D.delta!=null?` · <b>${D.delta>=0?'+':''}${D.delta} Duell-Punkte</b>`:''}`:''}`}
+async function duelPoll(){const D=UI.duel;if(!D)return;clearTimeout(D.pt);
+ try{if(D.local){D.safe=dClock(D.t0)}else{const j=await dApi('m/'+D.gid+'?since='+D.n);if(UI.duel!==D)return;D.ev.push(...j.ev);D.n=j.n;D.safe=j.safe;if(j.res&&D.res==null&&D.sent)D.res=j.res}}catch(e){}
+ duelBar();const m=UI.m;if(m&&m.done){duelReport();return}D.pt=setTimeout(duelPoll,D.local?400:700)}
+// vor jeder Spielminute: Befehle beider Seiten anwenden, die für diese Minute gelten
+function duelReady(m){const D=UI.duel;const nx=m.min+1;if(nx>D.safe)return false;
+ while(D.ai<D.ev.length&&D.ev[D.ai].min<=nx){const e=D.ev[D.ai++];const S=m.s[e.side];if(!S)continue;
+  dSeed(()=>{if(e.k==='sub'){const ok=m.sub(e.side,+e.d.o,+e.d.n);if(e.side===D.side&&!ok)toast('Wechsel war nicht mehr möglich.')}
+   else if(e.k==='tac'){if(e.d.f==='idea'&&TIDEAS[+e.d.v])Object.assign(S.tac,TIDEAS[+e.d.v][2]);else if(e.d.f&&e.d.f!=='idea')S.tac[e.d.f]=e.d.f==='s'?e.d.v:+e.d.v;tacSync(S.tac);m.rate()}})}
+ return true}
+async function duelCmd(k,d){const D=UI.duel;if(!D)return;try{let min;if(D.local){min=Math.max(1,dClock(D.t0)+2);D.ev.push({k,side:D.side,min,d})}else{const j=await dApi('m/'+D.gid+'/cmd',Object.assign({k},k==='sub'?{o:d.o,n:d.n}:{f:d.f,v:d.v}));min=j.min;duelPoll()}
+ toast(k==='sub'?`Wechsel kommt in der ${min}. Minute.`:`Taktik gilt ab der ${min}. Minute.`)}catch(e){toast(e.message)}}
+async function duelReport(){const D=UI.duel;if(!D||D.sent)return;D.sent=true;const m=UI.m;
+ if(!D.local){try{const j=await dApi('m/'+D.gid+'/result',{g0:m.g[0],g1:m.g[1]});D.res=j.res;D.delta=j.delta}catch(e){D.sent=false;D.pt=setTimeout(duelPoll,1500);return}}else D.res=m.g.slice();duelBar()}
+function duelEnd(){const D=UI.duel;if(!D)return;clearTimeout(D.pt);clearTimeout(UI.timer);const m=UI.m;const g=m?m.g.slice():[0,0];
+ G=D.real;TRC.clear();UI.duel=null;UI.m=null;UI.fx=null;UI.LV=null;UI.TX=null;$('#modal').innerHTML='';$('#modal2').innerHTML='';
+ const my=g[D.side],op=g[1-D.side];UI.dlast={g:[my,op],delta:D.delta,local:D.local,op:D.names[1-D.side]};UI.scr='duell';renderAll();duelPing(true);
+ toast(`Duell beendet: ${my}:${op}${D.delta!=null?` · ${D.delta>=0?'+':''}${D.delta} Duell-Punkte`:''}`)}
+function duelProbe(){if(UI.m)return toast('Erst das laufende Spiel beenden.');const u=UC();const pool=G.C.filter(c=>c&&c.id!==G.uc&&c.sq&&c.sq.length>=14&&c.lg!=null);const ts=teamStr(u);
+ const opp=pool.map(c=>[c,Math.abs(teamStr(c)-ts)+R()*4]).sort((a,b)=>a[1]-b[1])[0][0];
+ duelStart({local:true,side:0,names:[SRV.user?SRV.user.display:'Du',opp.name],t0:Date.now()+3000,seed:Math.floor(Math.random()*4e9),teams:[duelTeam(u),duelTeam(opp)]})}
+// Lobby: Anwesenheit melden, Herausforderungen abholen
+async function duelPing(force){if(UI.dmpoff||!SRV.on||!G||G.uc==null||UI.duel)return;if(!force&&UI.scr!=='duell'&&Date.now()-(UI.dlp||0)<12000)return;UI.dlp=Date.now();
+ try{const cl=UC();const j=await dApi('ping',{club:cl.name,str:Math.round(teamStr(cl)),busy:!!UI.m});if(UI.duel)return;UI.dl=Object.assign(UI.dl||{},j);
+  if(j.match&&!UI.duel){const f=await dApi('m/'+j.match+'?full=1');if(!UI.duel&&f.teams)duelStart({gid:j.match,side:f.side,names:f.names,t0:f.t0,seed:f.seed,teams:f.teams});return}
+  duelInc();if(UI.scr==='duell'&&!$('#modal').innerHTML){const el=$('#dlob');if(el)el.innerHTML=duelLobbyHTML()}}catch(e){}}
+setInterval(()=>duelPing(),3000);
+function duelInc(){const inc=(UI.dl&&UI.dl.inc)||[];let el=$('#dinc');if(!inc.length||UI.duel){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='dinc';el.className='dinc';document.body.appendChild(el)}const c=inc[0];
+ el.innerHTML=`<span>⚔️ <b>${esc(c.name)}</b> (${esc(c.club)}, Stärke ${c.str}, ${c.elo} Punkte) fordert dich zum Duell heraus · noch ${c.left} s</span><span class="row" style="gap:6px"><button class="btn sm" data-a="duelAns" data-v="0:${c.id}">Ablehnen</button><button class="btn sm red" data-a="duelAns" data-v="1:${c.id}">Annehmen</button></span>`}
+function duelLobbyHTML(){const d=UI.dl;if(!d)return '<p class="mu">Lobby wird geladen …</p>';
+ const st={free:'<span class="tag g">bereit</span>',busy:'<span class="tag y">im Spiel</span>',duel:'<span class="tag y">im Duell</span>'};
+ const out=(d.out||[]).find(o=>o.status==='open');const sent=(d.out||[]).filter(o=>o.status!=='open'&&o.status!=='angenommen').slice(-1)[0];
+ return `${out?`<div class="dwait">Warte auf Antwort von <b>${esc(out.name)}</b> … noch ${out.left} s</div>`:''}${sent?`<div class="small mu" style="margin-bottom:8px">${esc(sent.name)}: Herausforderung ${esc(sent.status)}.</div>`:''}
+ ${d.online&&d.online.length?`<table class="dtab"><thead><tr><th></th><th>Manager</th><th>Verein</th><th class="num">Stärke</th><th class="num">Punkte</th><th></th></tr></thead><tbody>${d.online.map(o=>`<tr><td><span class="ddot ${o.state}"></span></td><td><b>${esc(o.name)}</b></td><td>${esc(o.club)}</td><td class="num">${o.str}</td><td class="num">${o.elo}</td><td style="text-align:right">${o.state==='free'?`<button class="btn sm" data-a="duelCh" data-v="${o.id}" ${out?'disabled':''}>Herausfordern</button>`:st[o.state]}</td></tr>`).join('')}</tbody></table>`
+ :'<p class="mu">Gerade ist niemand sonst online. Sobald jemand das Spiel öffnet, erscheint er hier.</p>'}`}
+SCR.duell=()=>{const d=UI.dl||{};const me=d.me;const L=UI.dlast;
+ const lastC=L?`<div class="card dres"><b>Letztes Duell gegen ${esc(L.op||'?')}: ${L.g[0]}:${L.g[1]}</b>${L.delta!=null?` · ${L.delta>=0?'+':''}${L.delta} Duell-Punkte`:''}${L.local?' · Probe-Duell':''}</div>`:'';
+ if(UI.dmpoff)return `<h2>Duell</h2><div class="card"><p>Duelle und die Bestenliste sind für dein Konto ausgeschaltet (Jugendschutz-Einstellung im Benutzerkonto).</p></div>`;
+ if(!SRV.on)return `<h2>Duell</h2>${lastC}<div class="card"><p>Duelle gegen andere Manager gibt es auf <b>ankick.tonisteiner.com</b>, wenn du angemeldet bist. Hier kannst du ein <b>Probe-Duell</b> gegen eine ähnlich starke Testmannschaft spielen – mit Duell-Uhr und Wechseln wie im echten Duell. Es zählt nicht für die Bestenliste.</p><button class="btn red" data-a="duelProbe">Probe-Duell starten</button></div>`;
+ if(!UI.dtop||Date.now()-UI.dtopT>20000){UI.dtopT=Date.now();dApi('top').then(j=>{UI.dtop=j;if(UI.scr==='duell'&&!UI.duel&&!$('#modal').innerHTML){const el=$('#dtop');if(el)el.innerHTML=duelTopHTML()}}).catch(()=>{})}
+ return `<h2>Duell</h2>${L?`<div class="card dres"><b>Letztes Duell gegen ${esc(L.op||'?')}: ${L.g[0]}:${L.g[1]}</b>${L.delta!=null?` · ${L.delta>=0?'+':''}${L.delta} Duell-Punkte`:''}${L.local?' · Probe-Duell':''}</div>`:''}
+ <div class="grid g2"><div class="card"><h3>Wer ist online? ${me?`<span class="small mu">Deine Duell-Punkte: <b>${me.elo}</b> · ${me.w}-${me.d}-${me.l}</span>`:''}</h3><div id="dlob">${duelLobbyHTML()}</div>
+ <p class="small mu" style="margin-top:10px">Es spielt deine Mannschaft aus dem aktuellen Spielstand mit Aufstellung, Taktik, Anweisungen und Standards. Ein Duell hat keine Folgen für Geld, Fitness oder Verletzungen. Wechsel und Taktik-Änderungen gelten ab der übernächsten Minute, damit beide Bildschirme gleich bleiben.</p>
+ <button class="btn sm" data-a="duelProbe" style="margin-top:6px">Probe-Duell gegen Testmannschaft</button></div>
+ <div class="card"><h3>Bestenliste</h3><div id="dtop">${duelTopHTML()}</div></div></div>`};
+function duelTopHTML(){const t=UI.dtop;if(!t)return '<p class="mu">Wird geladen …</p>';if(!t.top.length)return '<p class="mu">Noch keine Duelle gespielt. Fordere jemanden heraus!</p>';
+ const ser=s=>s>1?s+' Siege':s===1?'1 Sieg':s<-1?(-s)+' Niederlagen':s===-1?'1 Niederlage':'–';
+ return `<table class="dtab"><thead><tr><th>#</th><th>Manager</th><th class="num">Punkte</th><th class="num">S-U-N</th><th class="num">Tore</th><th class="hide-m">Serie</th></tr></thead><tbody>${t.top.map((r,i)=>`<tr class="${r.id===t.me?'me':''}"><td>${i+1}</td><td><b>${esc(r.name)}</b><div class="small mu">${esc(r.club||'')}</div></td><td class="num"><b>${r.elo}</b></td><td class="num">${r.w}-${r.d}-${r.l}</td><td class="num">${r.gf}:${r.ga}</td><td class="hide-m">${ser(r.streak)}</td></tr>`).join('')}</tbody></table>
+ ${t.last&&t.last.length?`<h3 style="margin-top:14px">Deine letzten Duelle</h3>${t.last.map(g=>{const a=g.a===t.me;const my=a?g.ga:g.gb,op=a?g.gb:g.ga;const dl=a?g.delta:-g.delta;return `<div class="small"><span class="tag ${my>op?'g':my<op?'r':''}">${my>op?'S':my<op?'N':'U'}</span> ${my}:${op} gegen <b>${esc(a?g.nb:g.na)}</b> (${esc(a?g.club_b:g.club_a)}) · ${dl>=0?'+':''}${dl}</div>`}).join('')}`:''}`}
+Object.assign(ACT,{duelProbe:()=>duelProbe(),
+ duelCh:async v=>{if(UI.m)return toast('Erst das laufende Spiel beenden.');try{await dApi('challenge',{to:+v,team:duelTeam(),str:Math.round(teamStr(UC()))});toast('Herausforderung gesendet.');duelPing(true)}catch(e){toast(e.message)}},
+ duelAns:async v=>{const[a,id]=v.split(':');const el=$('#dinc');if(el)el.remove();if(a==='1'&&UI.m){toast('Erst das laufende Spiel beenden.');return}
+  try{const j=await dApi('answer',{id,accept:a==='1',team:a==='1'?duelTeam():null});if(UI.dl)UI.dl.inc=[];if(j.match){const f=await dApi('m/'+j.match+'?full=1');duelStart({gid:j.match,side:f.side,names:f.names,t0:f.t0,seed:f.seed,teams:f.teams})}}catch(e){toast(e.message)}}});
+
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }

@@ -1,5 +1,5 @@
 // ===== ENGINE =====
-const R=Math.random;
+let R=Math.random;
 const ri=(a,b)=>a+Math.floor(R()*(b-a+1));
 const pick=a=>a[Math.floor(R()*a.length)];
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
@@ -157,14 +157,14 @@ const WT={TW:[0,0,0],AV:[.8,.2,0],IV:[1,0,0],DM:[.45,.55,0],ZM:[0,1,0],OM:[0,.6,
 const SW={TW:0,AV:.6,IV:.7,DM:.8,ZM:1.6,OM:3.2,FL:3.4,ST:6},AW={TW:.05,AV:1.4,IV:.5,DM:1,ZM:2.6,OM:4,FL:3.8,ST:2};
 function mkSide(cid,home){
  const cl=C(cid);let xi,bench;
- if(cid===G.uc&&cl.xi&&cl.xi.length===11){
+ if((cid===G.uc||cl.hum)&&cl.xi&&cl.xi.length===11){
   const ok=id=>id!=null&&P(id)&&P(id).cl===cid&&avail(P(id));
   xi=cl.xi.map(id=>ok(id)?id:null);const slots=formOf(cl);
   xi.forEach((id,i)=>{if(id!=null)return;let best=null,bv=-1;for(const q of cl.sq){if(xi.includes(q)||!ok(q))continue;const v=peff(P(q),slots[i][0]);if(v>bv){bv=v;best=q}}xi[i]=best});
   bench=(cl.bench||[]).filter(id=>ok(id)&&!xi.includes(id));
   if(!bench.length)bench=autoLineup(cl).bench.filter(id=>!xi.includes(id));
  }else{const a=autoLineup(cl);xi=a.xi;bench=a.bench}
- return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:cid===G.uc?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
+ return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:(cid===G.uc||cl.hum)?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
 }
 function rateSide(S,O,m){
  let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25,ld=0,ft=0,fs=0;
@@ -190,7 +190,7 @@ const TX={
 };
 const fillT=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]||'');
 class Match{
- constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;if(o.fr)this.isFr=true;this.s=[mkSide(h,1),mkSide(a,0)];if(!o.live)this.s.forEach(S=>S.auto=true);this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];if(this.txt)this.vz={sh:[],ht:[new Array(294).fill(0),new Array(294).fill(0)],hp:{},fl:[[0,0,0]],xg:[0,0],pm:[]};this.rate()}
+ constructor(h,a,o={}){this.comp=o.nat?'N':EU_K?'E':stepComp();this.euk=this.comp==='E'?(EU_K||o.eu||euUserComp()):null;CUR_COMP=this.comp;this.nat=!!o.nat;this.agg=o.agg||null;this.cup=!!o.cup;this.neutral=!!o.neutral;this.txt=!!o.txt;if(o.fr)this.isFr=true;if(o.duel)this.duel=true;this.s=[mkSide(h,1),mkSide(a,0)];if(!o.live)this.s.forEach(S=>S.auto=true);this.min=0;this.g=[0,0];this.log=[];this.sc=[];this.pc=[0,0];this.pens=null;this.done=false;this.ball=[50,50];if(this.txt)this.vz={sh:[],ht:[new Array(294).fill(0),new Array(294).fill(0)],hp:{},fl:[[0,0,0]],xg:[0,0],pm:[]};this.rate()}
  vzTouch(i,att){const S=this.s[i];const ks=[];S.xi.forEach((id,k)=>{if(id!=null)ks.push(k)});if(!ks.length)return;let k=ks[Math.floor(Math.random()*ks.length)];if(S.slots[k]==='TW'&&Math.random()<.8)k=ks[Math.floor(Math.random()*ks.length)];const id=S.xi[k];const l=S.lay[k];
   const x=clamp(4+l[2]*.62+(att?(l[0]==='TW'?2:14):-2)+gauss()*8,.5,104.5),y=clamp(l[1]*.68+gauss()*6,.5,67.5);this.vzAdd(i,id,x,y,1)}
  vzAdd(i,id,x,y,w){const c=Math.min(20,Math.floor(x/5))+21*Math.min(13,Math.floor(y/5));this.vz.ht[i][c]+=w;if(id!=null){const h=this.vz.hp[id]||(this.vz.hp[id]={});h[c]=(h[c]||0)+w}}
@@ -257,7 +257,7 @@ class Match{
   S.xi[k]=null;this.rate();}
  injury(i){const S=this.s[i];const cand=S.xi.map((id,k)=>[id,k]).filter(x=>x[0]!=null);if(!cand.length)return;let[id,k]=pick(cand);if(hasT(P(id),'iron')&&R()<.65)return;if(!hasT(P(id),'inj')){const h=cand.find(x=>hasT(P(x[0]),'inj'));if(h&&R()<.3)[id,k]=h}S.inj.push(id);this.say(fillT(pick(TX.inj),{P:pname(P(id))}),'inj',i);
   S.xi[k]=null;if(S.subs<5){const pos=S.slots[k];let best=null,bv=-1;for(const b of S.bench){const v=peff(P(b),pos);if(v>bv){bv=v;best=b}}if(best!=null){this.sub(i,k,best,true)}}this.rate();}
- maxSubs(){return this.isFr?11:5}
+ maxSubs(){return this.duel?5:this.isFr?11:5}
  sub(i,k,inId,forced){const S=this.s[i];if(S.subs>=this.maxSubs()||!S.bench.includes(inId))return false;const out=S.xi[k];S.xi[k]=inId;S.bench=S.bench.filter(x=>x!==inId);S.played.add(inId);(S.sin=S.sin||new Set).add(inId);S.subs++;(S.sw=S.sw||[]).push({m:this.min,o:out,n:inId,inj:!!forced});
   this.say('Wechsel bei '+this.tn(i)+': '+pname(P(inId))+(out!=null?' kommt für '+pname(P(out)):' kommt ins Spiel')+'.','sub',i);this.rate();return true}
  coQ(i){const S=this.s[i];return S.cid===G.uc?stf('co'):clamp(((C(S.cid)||{}).ts||60)/100,.3,.9)}
@@ -2173,7 +2173,7 @@ function sdBuyWeek(st){if(!windowOpen())return;const pr=sdProf();const cl=UC();G
  news('Sportdirektor: '+pname(p)+' ('+p.p+', '+p.a+' J., Stärke '+Math.round(p.s)+') verpflichtet'+(fee?' für '+fmtM(fee)+' von '+C(from).name:' (ablösefrei)')+', '+fmtM(wage)+'/Jahr.','transfer')}
 
 // ---------- Taktik mit/gegen den Ball, Spieleranweisungen, Standards ----------
-function tacN(t,cl){if(t.tp==null&&(!cl||cl.id===G.uc)){t.tp=1;t.br=1;t.sh=0;t.li=1;t.bv=0;t.ec=1;t.fs=0}if(t.tp==null){const h=hash('tac'+(cl?cl.id:0));const L=cl&&G.L[cl.lg];const rel=L&&L.b!=null?cl.ts-L.b:0;
+function tacN(t,cl){if(t.tp==null&&(!cl||cl.id===G.uc||cl.hum)){t.tp=1;t.br=1;t.sh=0;t.li=1;t.bv=0;t.ec=1;t.fs=0}if(t.tp==null){const h=hash('tac'+(cl?cl.id:0));const L=cl&&G.L[cl.lg];const rel=L&&L.b!=null?cl.ts-L.b:0;
   t.tp=1;t.br=t.s==='fluegel'?2:t.s==='kurz'?(h%2):1;t.sh=t.s==='lang'&&h%3===0?1:0;t.li=rel>4?2:rel<-4?0:1;t.bv=(h>>>3)%2;t.ec=1+((h>>>5)%2);t.fs=(h>>>7)%2}
  if(t.br==null)t.br=1;if(t.sh==null)t.sh=0;if(t.li==null)t.li=1;if(t.bv==null)t.bv=0;if(t.ec==null)t.ec=1;if(t.fs==null)t.fs=0;if(t.pr==null)t.pr=1;return t}
 function tacSync(t){tacN(t);t.a=clamp(Math.round((t.tp-1)*.8+(t.li-1)*.6+(t.pr-1)*.4+(t.sh?.4:0)+(t.s==='konter'?-.6:0)),-2,2);return t}
@@ -2195,7 +2195,7 @@ const PI_OPT={TW:[['o','Spieleröffnung',['kurz','weit']]],AV:[['o','Offensive',
  OM:[['o','Rolle',['Spielmacher','hängende Spitze']],['s','Abschlüsse',['weniger','normal','öfter']]],FL:[['o','Rolle',['an der Linie flanken','nach innen ziehen']],['s','Abschlüsse',['weniger','normal','öfter']]],
  ST:[['o','Rolle',['Zielspieler','Konterstürmer','falsche Neun']],['s','Abschlüsse',['weniger','normal','öfter']]]};
 const PI_DEF={TW:{o:0},AV:{o:1},IV:{o:0,c:1},DM:{o:0,s:1},ZM:{o:1,s:1},OM:{o:0,s:1},FL:{o:0,s:1},ST:{o:0,s:1}};
-function piIns(S,k){if(S.cid!==G.uc)return null;const id=S.xi[k];const pi=C(G.uc).pi;return id!=null&&pi&&pi[id]?pi[id]:null}
+function piIns(S,k){const cl=C(S.cid);if(S.cid!==G.uc&&!(cl&&cl.hum))return null;const id=S.xi[k];const pi=cl&&cl.pi;return id!=null&&pi&&pi[id]?pi[id]:null}
 function piMod(S,k){const r={d:1,m:1,a:1,sw:1,aw:1,md:0};const ins=piIns(S,k);if(!ins)return r;const pos=S.slots[k];const o=ins.o;
  if(ins.s!=null&&pos!=='TW'&&pos!=='AV'&&pos!=='IV')r.sw*=[.6,1,1.5][ins.s];r.md=ins.md||0;
  if(pos==='AV'){if(o===0){r.d=1.015;r.aw=.6;r.a=.97}else if(o===2){r.d=.985;r.a=1.04;r.aw=1.6}}
@@ -2222,7 +2222,7 @@ const TR_GK_P=['pk','ref','lead','nerve','iron'],TR_GK_N=['gkout','feet','inj','
 const TR_F_P=['fit','sniper','pass','lead','nerve','iron','joker','fair','fast'],TR_F_N=['inj','lazy','hot','nerv','fitw','moody','slow'];
 const TR_X={fit:'fitw',fitw:'fit',iron:'inj',inj:'iron',nerve:'nerv',nerv:'nerve',fair:'hot',hot:'fair',fast:'slow',slow:'fast'};
 const TRC=new Map();
-function trInnate(p){const gk=p.p==='TW';const key=(gk?'g':'f')+p.id;const c0=TRC.get(p.id);if(c0&&c0.k===key)return c0;let h=hash('tr'+p.id);const rnd=()=>{h=Math.imul(h^(h>>>15),2246822507)>>>0;h=(h^(h>>>13))>>>0;return h/4294967296};
+function trInnate(p){const gk=p.p==='TW';const oid=p.oid||p.id;const key=(gk?'g':'f')+oid+':'+p.id;const c0=TRC.get(p.id);if(c0&&c0.k===key)return c0;let h=hash('tr'+oid);const rnd=()=>{h=Math.imul(h^(h>>>15),2246822507)>>>0;h=(h^(h>>>13))>>>0;return h/4294967296};
  const P0=(gk?TR_GK_P:TR_F_P).filter(k=>!(k==='sniper'&&!['ST','FL','OM'].includes(p.p))&&!(k==='pass'&&!['ZM','OM','DM','AV'].includes(p.p))&&!(k==='joker'&&!['ST','FL','OM'].includes(p.p)));const N0=gk?TR_GK_N:TR_F_N;
  const pos=[],neg=[];const q=clamp((p.pt||p.s)-55,0,40)/40;const take=(L,out)=>{const c=L.filter(k=>!out.includes(k)&&!pos.includes(TR_X[k])&&!neg.includes(TR_X[k]));if(c.length)out.push(c[Math.floor(rnd()*c.length)])};
  if(rnd()<.25+q*.45)take(P0,pos);if(rnd()<.08+q*.25)take(P0,pos);if(rnd()<.38-q*.12)take(N0,neg);if(rnd()<.08)take(N0,neg);

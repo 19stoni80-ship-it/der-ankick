@@ -108,6 +108,9 @@ const konto = require('./konto.js')(db, { loescheSpielstaende: uid => db.prepare
   game: 'ankick', currentUser, send, readBody,
   slotInfo: uid => { const r = db.prepare('SELECT SUM(n>0) belegt, MAX(n=0) auto, MAX(updated) zuletzt FROM slots WHERE user_id=?').get(uid); return { belegt: r.belegt || 0, max: SLOTS, autosave: !!r.auto, zuletzt: r.zuletzt || null }; } });
 
+// ---------- Duell-Modus und Bestenliste ----------
+const duell = require('./duell.js')(db, { send, readBody });
+
 // ---------- API ----------
 async function api(req, res, url) {
   const m = req.method, p = url.pathname;
@@ -162,6 +165,7 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
   if (u.must_change && p !== '/api/me') return send(res, 403, { error: 'Bitte zuerst ein eigenes Passwort festlegen.', mustChange: true });
+  if (await duell.handle(req, res, url, u)) return;
 
   // ---------- Spielstände ----------
   if (p === '/api/slots' && m === 'GET') {
