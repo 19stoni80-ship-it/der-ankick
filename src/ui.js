@@ -509,9 +509,9 @@ function lvView(soft){const m=UI.m;if(!m.vz)return;const v=UI.lv;const LC=liveCo
 function tacPanel(){
  const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const el=$('#ltac');if(!el)return;
  if(!UI.paused||m.done){el.innerHTML='';return}
- el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3>Taktik &amp; Wechsel <span class="small mu">${S.subs}/5 Wechsel</span></h3>
+ el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3>Taktik &amp; Wechsel <span class="small mu">${S.subs}/${m.maxSubs()} Wechsel</span></h3>
  <div class="ltgrid"><label class="small">Spielidee<select data-ch="ltI"><option value="">eigene Mischung</option>${TIDEAS.map(([n],i)=>`<option value="${i}" ${tIdea(tacN(S.tac))===i?'selected':''}>${n}</option>`).join('')}</select></label>${TACF.map(([k,l,opts])=>`<label class="small">${l}<select data-ch="ltX" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(tacN(S.tac)[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div>
- ${S.subs<5&&S.bench.length?`<div class="row"><select id="lout">${S.xi.map((id,k)=>[id,k]).reverse().map(([id,k])=>id!=null?`<option value="${k}">${S.slots[k]} ${esc(P(id).l)} (${Math.round(peff(P(id),S.slots[k]))}) · Fit ${Math.round(P(id).fi)} %</option>`:'').join('')}</select><span>raus, rein:</span><select id="lin">${S.bench.map(id=>`<option value="${id}">${P(id).p} ${esc(P(id).l)} (${Math.round(P(id).s)}) ${trEmo(P(id))}</option>`).join('')}</select><button class="btn sm on" data-a="lsub">Wechseln</button></div>`:'<p class="small mu">Keine Wechsel mehr möglich.</p>'}</div>`;
+ ${S.subs<m.maxSubs()&&S.bench.length?`<div class="row"><select id="lout">${S.xi.map((id,k)=>[id,k]).reverse().map(([id,k])=>id!=null?`<option value="${k}">${S.slots[k]} ${esc(P(id).l)} (${Math.round(peff(P(id),S.slots[k]))}) · Fit ${Math.round(P(id).fi)} %</option>`:'').join('')}</select><span>raus, rein:</span><select id="lin">${S.bench.map(id=>`<option value="${id}">${P(id).p} ${esc(P(id).l)} (${Math.round(P(id).s)}) ${trEmo(P(id))}</option>`).join('')}</select><button class="btn sm on" data-a="lsub">Wechseln</button></div>`:'<p class="small mu">Keine Wechsel mehr möglich.</p>'}</div>`;
 }
 function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn red" data-a="report" style="margin-bottom:10px">Spielbericht ▸</button>`}
 function reportModal(){
@@ -672,8 +672,8 @@ const ACT={
  clubOffer:v=>{const p=P(+v);const r=clubNegotiate(p.id,num('#bf'));save();playerModal(p.id,r.msg)},
  dealX:v=>{dealCancel(+v);save();playerModal(+v,'Die Verhandlung mit dem Verein ist beendet.')},
  liveText:()=>{UI.lmodeF='text';ACT.live()},
- live:()=>{UI.lmode=UI.lmodeF||PREF().vm||'2d';UI.lmodeF=null;UI.tvm=null;UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true,live:true}:{cup:UI.fx.cup,txt:true,live:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
- instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();UI.tvm=null;const P0=PREF();if(P0.tv&&P0.tvInst){const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const gl=m.sc.map((x,i)=>[x,i]).filter(([x])=>P0.tvAll||x[2]===ui);if(gl.length){tvSeq(m,gl.map(([,i])=>i),reportModal);return}}reportModal()},
+ live:()=>{UI.lmode=UI.lmodeF||PREF().vm||'2d';UI.lmodeF=null;UI.tvm=null;UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true,live:true}:{cup:UI.fx.cup,txt:true,live:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
+ instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();UI.tvm=null;const P0=PREF();if(P0.tv&&P0.tvInst){const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const gl=m.sc.map((x,i)=>[x,i]).filter(([x])=>P0.tvAll||x[2]===ui);if(gl.length){tvSeq(m,gl.map(([,i])=>i),reportModal);return}}reportModal()},
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
