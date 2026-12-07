@@ -2281,3 +2281,44 @@ function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L
 function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
  return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
+// ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
+// Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
+function careerPool(){const out=[];COUNTRIES.forEach((co,ci)=>{const Ls=G.L.filter(X=>X.ci===ci);if(!Ls.length)return;const maxT=Math.max(...Ls.map(X=>X.t));if(maxT<2)return;
+ for(const X of Ls){if(X.t===maxT)X.ids.forEach(id=>out.push({id,low:1}));else if(X.t===maxT-1){const s=X.ids.slice().sort((a,b)=>C(a).ts-C(b).ts);s.slice(0,Math.ceil(s.length/3)).forEach(id=>out.push({id,low:0}))}}});return out}
+function careerOffers(n,excl){n=n||3;excl=excl||[];const pool=careerPool().filter(x=>!excl.includes(x.id));const byC={};pool.forEach(x=>{const c=C(x.id).c;(byC[c]=byC[c]||[]).push(x)});const cs=Object.keys(byC);const res=[];let g=0;
+ while(res.length<n&&g++<300){const L=byC[pick(cs)];const low=R()<.7;const sub=L.filter(x=>!!x.low===low);const x=pick(sub.length?sub:L);if(!res.includes(x.id))res.push(x.id)}return res}
+// Eckdaten eines Vereins für die Angebotskarte
+function jobInfo(id){const c=C(id);const L=G.L[c.lg];const rk=L.ids.slice().sort((a,b)=>C(b).ts-C(a).ts).indexOf(id)+1;const n=L.ids.length;
+ const u=G.uc,g0=G.goal;G.uc=id;let goal;try{seasonGoal();goal=G.goal}finally{G.uc=u;G.goal=g0}
+ const sq=c.sq.map(P).filter(Boolean);const age=sq.reduce((s,p)=>s+p.a,0)/Math.max(1,sq.length);const wb=aiWB(c);
+ const wage=niceRound(clamp(wb/25e6,.12,3)*250000*(1+((G.mrep||30)-30)/200));
+ const tr=[];if(age<25.2)tr.push('Junge Mannschaft mit Talenten');else if(age>27.5)tr.push('Erfahrener Kader');if(c.money<wb*.4)tr.push('klamme Kasse');else if(c.money>wb*1.5)tr.push('solide Finanzen');
+ if((c.cap||0)>=20000)tr.push('großes Stadion');if((c.fb||0)>=(c.cap||1)*.8)tr.push('treue Fans');if(rk>n*2/3)tr.push('Abstiegskandidat');else if(rk<=3)tr.push('Favorit');
+ return {c,L,rk,n,goal,age,wage,yrs:2,poor:c.money<wb*.5,young:age<25.5,weak:rk>n*2/3,fans:(c.fb||0)>=(c.cap||1)*.7,tr:tr.slice(0,3)}}
+// Vorstellungsgespräch: Fragen mit vereinsabhängiger Wirkung (-1 … +1)
+const IVQ=[
+ {q:'Was ist Ihr Ziel für die erste Saison?',a:[['Den Klassenerhalt sichern.',i=>/Klassenerhalt|oder besser/.test(i.goal.t)?1:i.goal.t==='Aufstieg'?-.5:0,'„Ehrlich und bodenständig.“','„Das ist uns etwas zu wenig.“'],
+  ['Oben mitspielen.',i=>i.weak?-.5:/Hälfte|Platz 1/.test(i.goal.t)?1:.3,'„Genau das wollen wir hören.“','„Schöne Worte – realistisch ist das nicht.“'],
+  ['Wir steigen auf!',i=>i.goal.t==='Aufstieg'?1:-1,'„Sie haben Mut – gefällt mir!“','„Mit diesem Kader? Das klingt nach Luftschlössern.“']]},
+ {q:'Wie soll Ihre Mannschaft spielen?',a:[['Offensiv und mutig – die Leute sollen gern ins Stadion kommen.',i=>i.fans?1:.3,'„Das werden unsere Fans lieben.“','„Hoffentlich nicht auf Kosten der Abwehr.“'],
+  ['Kompakt stehen, erst hinten dicht.',i=>i.weak?1:-.3,'„Vernünftig für unsere Lage.“','„Etwas langweilig für unseren Anspruch.“'],
+  ['Flexibel, je nach Gegner.',i=>.5,'„Ein kluger Ansatz.“','„Hm, das sagen alle.“']]},
+ {q:'Setzen Sie auf die Jugend oder auf Erfahrung?',a:[['Auf die Jugend – Talente bringen wir groß raus.',i=>i.young||i.poor?1:0,'„Das passt perfekt zu uns.“','„Wir brauchen jetzt Ergebnisse.“'],
+  ['Auf erfahrene Spieler.',i=>i.poor?-1:.4,'„Erfahrung gewinnt Spiele, richtig.“','„Und wer soll die bezahlen?“'],
+  ['Auf eine gesunde Mischung.',i=>.5,'„Ausgewogen, sehr gut.“','„Ein bisschen unentschlossen.“']]},
+ {q:'Wir haben nicht viel Geld. Wie gehen Sie damit um?',poor:1,a:[['Ich arbeite mit dem, was da ist.',i=>1,'„Genau so einen Trainer suchen wir.“','„“'],
+  ['Ohne Verstärkungen wird es schwer.',i=>-1,'„Dafür sind Sie hier falsch, fürchte ich.“','„Dafür sind Sie hier falsch, fürchte ich.“'],
+  ['Teuer verkaufen, klug einkaufen.',i=>.6,'„Ein Plan, der zu uns passt.“','„Leichter gesagt als getan.“']]},
+ {q:'Wie gehen Sie mit Druck von den Fans um?',a:[['Ich suche das Gespräch mit ihnen.',i=>i.fans?1:.5,'„Unsere Fans werden das schätzen.“','„Gut gemeint.“'],
+  ['Ich konzentriere mich ganz auf die Mannschaft.',i=>.4,'„Professionell.“','„Ein bisschen kühl.“'],
+  ['Die Fans sind nicht mein Thema.',i=>-1,'„“','„Bei uns sind die Fans alles. Schade.“']]},
+ {q:'Warum gerade unser Verein?',a:[['Ich sehe hier viel Potenzial.',i=>i.young?1:.5,'„Das freut uns zu hören.“','„Das sagt jeder.“'],
+  ['Ich verfolge den Verein schon lange.',i=>R()<.5?1:-.3,'„Ein Kenner – wunderbar!“','„Komisch, dann wüssten Sie unseren Tabellenplatz …“'],
+  ['Ehrlich gesagt: Ich brauche einen Einstieg.',i=>-.4,'„Immerhin ehrlich.“','„Immerhin ehrlich – überzeugend ist das nicht.“']]}];
+function ivPick(info){const qs=IVQ.map((q,i)=>i).filter(i=>!IVQ[i].poor||info.poor);const out=[];while(out.length<2&&qs.length)out.push(qs.splice(ri(0,qs.length-1),1)[0]);return out}
+// Wunschspieler: bis zu 2 Spieler des alten Vereins folgen dem Trainer
+function followTry(pid,oldId){const p=P(pid);const cl=UC(),o=C(oldId);if(!p||p.cl!==oldId)return{ok:0,msg:'nicht mehr beim Verein'};
+ const fee=niceRound(pval(p)*.7);if(cl.money<fee)return{ok:0,msg:'Ablöse von '+fmtM(fee)+' ist zu teuer'};
+ const ch=clamp(.45+(cl.ts-o.ts)/40+((p.mo||60)-60)/150+(G.L[cl.lg].t<G.L[o.lg].t?.15:G.L[cl.lg].t>G.L[o.lg].t?-.15:0),.1,.92);
+ if(R()>ch)return{ok:0,msg:'möchte lieber bleiben'};
+ book('Transfers',-fee);o.money+=fee;moveP(p,G.uc,{t:'buy',fee});p.c=Math.max(p.c||0,G.y+2);p.mo=85;news(pname(p)+' folgt dir zu '+cl.name+' ('+fmtM(fee)+' Ablöse).','transfer');return{ok:1,msg:'kommt mit ('+fmtM(fee)+' Ablöse)'}}

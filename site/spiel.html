@@ -285,6 +285,10 @@ textarea{width:100%;min-height:120px;background:#fff;color:var(--ink);border:1px
 .ddot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a}.ddot.busy,.ddot.duel{background:#f59e0b}
 .induel [data-a=lsp],.induel [data-a=lend]{display:none}
 .mpg{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fafcff}.mpg .tag{margin:2px 2px 0 0}
+.ofgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.ofc{border:1px solid var(--ln);border-radius:12px;padding:14px;background:#fff;display:flex;flex-direction:column}
+.ofg{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:10px;font-size:14px}.ofg span{color:#64748b}.ofg b{text-align:right}.ofc .btn.red{margin-top:auto!important}
+.ivbar{position:relative;height:12px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,#dc2626,#f59e0b 45%,#16a34a)}.ivbar i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;background:#111;border-radius:3px;box-shadow:0 0 0 2px #fff}
+.carsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}@media (min-width:900px){.carsteps{grid-template-columns:1fr 1fr}}.carsteps>div{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px}.carsteps i{font-style:normal;font-size:24px}.carsteps span{font-size:13.5px;color:#475569}
 .dres{background:#f0fdf4;margin-bottom:12px}
 </style>
 </head>
@@ -3002,6 +3006,47 @@ function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L
 function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
  return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
+// ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
+// Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
+function careerPool(){const out=[];COUNTRIES.forEach((co,ci)=>{const Ls=G.L.filter(X=>X.ci===ci);if(!Ls.length)return;const maxT=Math.max(...Ls.map(X=>X.t));if(maxT<2)return;
+ for(const X of Ls){if(X.t===maxT)X.ids.forEach(id=>out.push({id,low:1}));else if(X.t===maxT-1){const s=X.ids.slice().sort((a,b)=>C(a).ts-C(b).ts);s.slice(0,Math.ceil(s.length/3)).forEach(id=>out.push({id,low:0}))}}});return out}
+function careerOffers(n,excl){n=n||3;excl=excl||[];const pool=careerPool().filter(x=>!excl.includes(x.id));const byC={};pool.forEach(x=>{const c=C(x.id).c;(byC[c]=byC[c]||[]).push(x)});const cs=Object.keys(byC);const res=[];let g=0;
+ while(res.length<n&&g++<300){const L=byC[pick(cs)];const low=R()<.7;const sub=L.filter(x=>!!x.low===low);const x=pick(sub.length?sub:L);if(!res.includes(x.id))res.push(x.id)}return res}
+// Eckdaten eines Vereins für die Angebotskarte
+function jobInfo(id){const c=C(id);const L=G.L[c.lg];const rk=L.ids.slice().sort((a,b)=>C(b).ts-C(a).ts).indexOf(id)+1;const n=L.ids.length;
+ const u=G.uc,g0=G.goal;G.uc=id;let goal;try{seasonGoal();goal=G.goal}finally{G.uc=u;G.goal=g0}
+ const sq=c.sq.map(P).filter(Boolean);const age=sq.reduce((s,p)=>s+p.a,0)/Math.max(1,sq.length);const wb=aiWB(c);
+ const wage=niceRound(clamp(wb/25e6,.12,3)*250000*(1+((G.mrep||30)-30)/200));
+ const tr=[];if(age<25.2)tr.push('Junge Mannschaft mit Talenten');else if(age>27.5)tr.push('Erfahrener Kader');if(c.money<wb*.4)tr.push('klamme Kasse');else if(c.money>wb*1.5)tr.push('solide Finanzen');
+ if((c.cap||0)>=20000)tr.push('großes Stadion');if((c.fb||0)>=(c.cap||1)*.8)tr.push('treue Fans');if(rk>n*2/3)tr.push('Abstiegskandidat');else if(rk<=3)tr.push('Favorit');
+ return {c,L,rk,n,goal,age,wage,yrs:2,poor:c.money<wb*.5,young:age<25.5,weak:rk>n*2/3,fans:(c.fb||0)>=(c.cap||1)*.7,tr:tr.slice(0,3)}}
+// Vorstellungsgespräch: Fragen mit vereinsabhängiger Wirkung (-1 … +1)
+const IVQ=[
+ {q:'Was ist Ihr Ziel für die erste Saison?',a:[['Den Klassenerhalt sichern.',i=>/Klassenerhalt|oder besser/.test(i.goal.t)?1:i.goal.t==='Aufstieg'?-.5:0,'„Ehrlich und bodenständig.“','„Das ist uns etwas zu wenig.“'],
+  ['Oben mitspielen.',i=>i.weak?-.5:/Hälfte|Platz 1/.test(i.goal.t)?1:.3,'„Genau das wollen wir hören.“','„Schöne Worte – realistisch ist das nicht.“'],
+  ['Wir steigen auf!',i=>i.goal.t==='Aufstieg'?1:-1,'„Sie haben Mut – gefällt mir!“','„Mit diesem Kader? Das klingt nach Luftschlössern.“']]},
+ {q:'Wie soll Ihre Mannschaft spielen?',a:[['Offensiv und mutig – die Leute sollen gern ins Stadion kommen.',i=>i.fans?1:.3,'„Das werden unsere Fans lieben.“','„Hoffentlich nicht auf Kosten der Abwehr.“'],
+  ['Kompakt stehen, erst hinten dicht.',i=>i.weak?1:-.3,'„Vernünftig für unsere Lage.“','„Etwas langweilig für unseren Anspruch.“'],
+  ['Flexibel, je nach Gegner.',i=>.5,'„Ein kluger Ansatz.“','„Hm, das sagen alle.“']]},
+ {q:'Setzen Sie auf die Jugend oder auf Erfahrung?',a:[['Auf die Jugend – Talente bringen wir groß raus.',i=>i.young||i.poor?1:0,'„Das passt perfekt zu uns.“','„Wir brauchen jetzt Ergebnisse.“'],
+  ['Auf erfahrene Spieler.',i=>i.poor?-1:.4,'„Erfahrung gewinnt Spiele, richtig.“','„Und wer soll die bezahlen?“'],
+  ['Auf eine gesunde Mischung.',i=>.5,'„Ausgewogen, sehr gut.“','„Ein bisschen unentschlossen.“']]},
+ {q:'Wir haben nicht viel Geld. Wie gehen Sie damit um?',poor:1,a:[['Ich arbeite mit dem, was da ist.',i=>1,'„Genau so einen Trainer suchen wir.“','„“'],
+  ['Ohne Verstärkungen wird es schwer.',i=>-1,'„Dafür sind Sie hier falsch, fürchte ich.“','„Dafür sind Sie hier falsch, fürchte ich.“'],
+  ['Teuer verkaufen, klug einkaufen.',i=>.6,'„Ein Plan, der zu uns passt.“','„Leichter gesagt als getan.“']]},
+ {q:'Wie gehen Sie mit Druck von den Fans um?',a:[['Ich suche das Gespräch mit ihnen.',i=>i.fans?1:.5,'„Unsere Fans werden das schätzen.“','„Gut gemeint.“'],
+  ['Ich konzentriere mich ganz auf die Mannschaft.',i=>.4,'„Professionell.“','„Ein bisschen kühl.“'],
+  ['Die Fans sind nicht mein Thema.',i=>-1,'„“','„Bei uns sind die Fans alles. Schade.“']]},
+ {q:'Warum gerade unser Verein?',a:[['Ich sehe hier viel Potenzial.',i=>i.young?1:.5,'„Das freut uns zu hören.“','„Das sagt jeder.“'],
+  ['Ich verfolge den Verein schon lange.',i=>R()<.5?1:-.3,'„Ein Kenner – wunderbar!“','„Komisch, dann wüssten Sie unseren Tabellenplatz …“'],
+  ['Ehrlich gesagt: Ich brauche einen Einstieg.',i=>-.4,'„Immerhin ehrlich.“','„Immerhin ehrlich – überzeugend ist das nicht.“']]}];
+function ivPick(info){const qs=IVQ.map((q,i)=>i).filter(i=>!IVQ[i].poor||info.poor);const out=[];while(out.length<2&&qs.length)out.push(qs.splice(ri(0,qs.length-1),1)[0]);return out}
+// Wunschspieler: bis zu 2 Spieler des alten Vereins folgen dem Trainer
+function followTry(pid,oldId){const p=P(pid);const cl=UC(),o=C(oldId);if(!p||p.cl!==oldId)return{ok:0,msg:'nicht mehr beim Verein'};
+ const fee=niceRound(pval(p)*.7);if(cl.money<fee)return{ok:0,msg:'Ablöse von '+fmtM(fee)+' ist zu teuer'};
+ const ch=clamp(.45+(cl.ts-o.ts)/40+((p.mo||60)-60)/150+(G.L[cl.lg].t<G.L[o.lg].t?.15:G.L[cl.lg].t>G.L[o.lg].t?-.15:0),.1,.92);
+ if(R()>ch)return{ok:0,msg:'möchte lieber bleiben'};
+ book('Transfers',-fee);o.money+=fee;moveP(p,G.uc,{t:'buy',fee});p.c=Math.max(p.c||0,G.y+2);p.mo=85;news(pname(p)+' folgt dir zu '+cl.name+' ('+fmtM(fee)+' Ablöse).','transfer');return{ok:1,msg:'kommt mit ('+fmtM(fee)+' Ablöse)'}}
 
 // ===== OBERFLÄCHE =====
 {
@@ -3029,7 +3074,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='97859e794309';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='201725458101';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3075,7 +3120,7 @@ function heroSVG(){
 }
 function renderStart(){
  if(SRV.on&&!UI.mpl&&!UI.mplT){UI.mplT=1;mpList()}
- const s=UI.start;const co=COUNTRIES[s.c];
+ const s=UI.start;const co=COUNTRIES[s.c];const car=s.mode!=='free'&&!UI.mpNew;
  if(!G||G._preview!==s.c+'-'+s.l){/* Vorschau ohne volle Welt: Namen + geschätzte Stärke */}
  const lg=co.lg[s.l];const names=lg.clubs.split('|');const n=names.length;
  const list=names.map((real,i)=>{const t=lg.b-lg.sp*.35+lg.sp*Math.pow(1-i/(n-1),1.7);const h=hash(real);const fake={name:altClub(real),col:[COLS[h%16],COLS[(h>>>5)%16]]};if(fake.col[0]===fake.col[1])fake.col[1]=fake.col[0]==='#ffffff'?'#111111':'#ffffff';
@@ -3085,16 +3130,18 @@ function renderStart(){
  <div class="form"><div class="grid" style="align-content:start">
   ${UI.mpNew?`<div class="card" style="border:2px solid var(--acc)"><b>👥 Gemeinsame Karriere „${esc(UI.mpNew)}“</b><p class="small" style="margin:6px 0 8px">Wähle jetzt Land, Liga und deinen Verein und klicke auf „Gemeinsame Karriere anlegen“. Alle Mitspieler wählen später einen Verein aus derselben Liga.</p><button class="btn sm" data-a="mpNew">Abbrechen</button></div>`:''}
   <div class="card grid"><h3>Neue Karriere</h3>
+  ${UI.mpNew?'':`<div class="chips"><button class="btn sm ${s.mode!=='free'?'on':''}" data-a="startMode" data-v="car">Trainerkarriere</button><button class="btn sm ${s.mode==='free'?'on':''}" data-a="startMode" data-v="free">Freie Vereinswahl</button></div>`}
   <label>Dein Name<br><input type="text" id="mname" value="${esc(s.name)}" placeholder="z. B. Werner Lorant" maxlength="30" style="width:100%"></label>
+  ${car?`<p class="small" style="margin:0">Du beginnst ohne Verein. Drei Klubs aus den unteren Ligen verschiedener Länder melden sich – nach Vorstellungsgespräch und Gehaltsverhandlung unterschreibst du bei einem davon. Mit Erfolgen steigt dein Ruf, und größere Vereine klopfen an.</p><button class="btn red" data-a="startGame" style="min-height:48px;font-size:17px">Karriere beginnen</button>`:`
   <label>Land<br><select id="sc" data-ch="startC" style="width:100%">${COUNTRIES.map((c,i)=>`<option value="${i}" ${i===s.c?'selected':''}>${c.n}</option>`).join('')}</select></label>
   <label>Liga<br><select id="sl" data-ch="startL" style="width:100%">${co.lg.map((l,i)=>`<option value="${i}" ${i===s.l?'selected':''}>${l.n}</option>`).join('')}</select></label>
-  <button class="btn red" data-a="startGame" ${s.cid==null?'disabled':''} style="min-height:48px;font-size:17px">${UI.mpNew?'Gemeinsame Karriere anlegen':'Karriere starten'}</button>
+  <button class="btn red" data-a="startGame" ${s.cid==null?'disabled':''} style="min-height:48px;font-size:17px">${UI.mpNew?'Gemeinsame Karriere anlegen':'Karriere starten'}</button>`}
   <p class="small mu" style="margin:0">Vereins- und Spielernamen sind nach deinen Regeln abgewandelt: Vereine mit zwei geänderten Buchstaben, Spieler mit neuem Vornamen und getauschtem erstem Selbstlaut im Nachnamen. Kader-Stand: Saison 2025/26.</p></div>
- </div><div class="card"><h3>Verein wählen <span class="small mu">${esc(co.n)} · ${esc(lg.n)}</span></h3><div class="clubpick">${list}</div></div></div></div>`;
+ </div>${car?`<div class="card"><h3>So beginnt deine Trainerkarriere</h3><div class="carsteps"><div><i>📨</i><b>Drei Angebote</b><span>Klubs aus der untersten Liga eines Landes oder schwache Vereine eine Liga darüber – aus zufälligen Ländern.</span></div><div><i>🤝</i><b>Vorstellungsgespräch</b><span>Der Präsident stellt dir Fragen. Gute Antworten verbessern das Vertragsangebot, schlechte verschlechtern es.</span></div><div><i>✍️</i><b>Gehaltsverhandlung</b><span>Fordere mehr oder nimm das Angebot an. Zu hoch gepokert? Dann sucht sich der Verein einen anderen.</span></div><div><i>📈</i><b>Aufsteigen</b><span>Mit Erfolgen wächst dein Ruf. Bei einem Wechsel kannst du bis zu 2 Wunschspieler mitnehmen.</span></div></div></div>`:`<div class="card"><h3>Verein wählen <span class="small mu">${esc(co.n)} · ${esc(lg.n)}</span></h3><div class="clubpick">${list}</div></div>`}</div></div>`;
 }
 
 // ---------- Hauptlayout ----------
-const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['duell','Duell ⚔️'],['optionen','Optionen']];
+const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['karriere','Karriere'],['duell','Duell ⚔️'],['optionen','Optionen']];
 function renderAll(){
  if(UI.duel)return;
  if(!G||G.uc==null){renderStart();return}
@@ -3601,12 +3648,7 @@ function seasonEndFlow(){
  else if(G.conf<=10){G.fired=true;UI.firedWhy='';queue(firedModal,newSeasonUI)}
  else{if(out.ok&&R()<.6){const o=jobOffers(true);if(o.length)queue(()=>jobModal(o,false))}queue(newSeasonUI)}
 }
-function jobModal(ids,fired){
- modal(`<h2>${fired?(UI.firedWhy==='vertrag'?'Vertrag ausgelaufen':'Entlassen!'):'Jobangebote'}</h2><p>${fired?(UI.firedWhy==='vertrag'?'Dein Vertrag ist ausgelaufen und wurde nicht verlängert. Andere Vereine haben angerufen:':'Der Vorstand hat dir das Vertrauen entzogen. Mit sofortiger Wirkung bist du freigestellt. Zum Glück haben andere Vereine angerufen:'):'Deine Arbeit hat sich herumgesprochen. Diese Vereine wollen dich als Trainer:'}</p>
- <div class="grid" style="gap:8px">${ids.map(id=>{const c=C(id);return `<button class="btn" data-a="job" data-v="${id}" style="text-align:left;display:flex;gap:10px;align-items:center">${badge(c,30)}<span><b>${esc(c.name)}</b><br><span class="small mu">${esc(lgName(G.L[c.lg]))} · Stärke ${Math.round(c.ts)}</span></span></button>`}).join('')}
- ${fired?'':`<button class="btn" data-a="close">Ablehnen – ich bleibe bei ${esc(UC().name)}</button>`}</div>`);
- UI.jobFired=fired;
-}
+function jobModal(ids,fired){UI.jobFired=fired;UI.car={mode:'job',offers:ids.slice(),gone:[],fired,intro:fired?(UI.firedWhy==='vertrag'?'Dein Vertrag ist ausgelaufen und wurde nicht verlängert. Andere Vereine haben angerufen:':'Der Vorstand hat dir das Vertrauen entzogen. Mit sofortiger Wirkung bist du freigestellt. Zum Glück haben andere Vereine angerufen:'):'Deine Arbeit hat sich herumgesprochen. Diese Vereine wollen dich als Trainer:'};careerOffersModal()}
 function firedModal(){
  const cur=UC();let o=G.C.filter(c=>c.c===cur.c&&c.id!==G.uc&&c.ts<cur.ts-1);o=shuffle(o).slice(0,3);
  if(!o.length)o=shuffle(G.C.filter(c=>c.c===cur.c&&c.id!==G.uc)).slice(0,3);
@@ -3634,8 +3676,9 @@ function putXI(id,k){const cl=UC();ensureXI();const cur=cl.xi.indexOf(id);const 
 function benchXI(k){const cl=UC();const id=cl.xi[k];if(id==null)return '';cl.xi[k]=null;if(cl.bench.includes(id))return 'Auf die Bank gesetzt.';if(cl.bench.length<9){cl.bench.push(id);return 'Auf die Bank gesetzt.'}return 'Aus der Startelf genommen (die Bank ist voll).'}
 const ACT={
  nav:v=>{UI.scr=v;UI.slot=null;UI.confirmNew=0;renderAll();window.scrollTo(0,0)},
+ startMode:v=>{UI.start.mode=v;UI.start.name=$('#mname').value;renderStart()},
  pickClub:v=>{UI.start.cid=+v;UI.start.name=$('#mname').value;renderStart()},
- startGame:()=>{const s=UI.start;$('#app').innerHTML='<div style="padding:40px;font:18px Barlow,sans-serif">Welt wird erschaffen: 520 Vereine, über 12.000 Spieler …</div>';
+ startGame:()=>{const s=UI.start;if(s.mode!=='free'&&!UI.mpNew){s.name=($('#mname')?.value||'').trim();return careerStart(s.name||'Manager')}$('#app').innerHTML='<div style="padding:40px;font:18px Barlow,sans-serif">Welt wird erschaffen: 520 Vereine, über 12.000 Spieler …</div>';
   setTimeout(()=>{const name=($('#mname')?.value||s.name||'').trim()||'Manager';
    // Vereins-ID = Summe aller Vereine vor dieser Liga + Index
    let id=0;for(let ci=0;ci<COUNTRIES.length;ci++)for(let li=0;li<COUNTRIES[ci].lg.length;li++){if(ci===s.c&&li===s.l){id+=s.cid;ci=99;break}id+=COUNTRIES[ci].lg[li].clubs.split('|').length}
@@ -4890,6 +4933,71 @@ Object.assign(ACT,{
  mpPause:async()=>{modal('<h2>Wird gespeichert …</h2>');if(await mpUpload('save')){mpLeave();toast('Gespeichert. Du kannst später weitermachen.')}else closeModal()}});
 setInterval(()=>{if(!G&&SRV.on&&$('#mpbox')&&!UI.mpj)mpList()},30000);
 window.mpList=mpList;
+
+// ---------- Trainerkarriere: Angebote, Vorstellungsgespräch, Gehaltsverhandlung, Wunschspieler ----------
+function careerStart(name){$('#app').innerHTML='<div style="padding:40px;font:18px Barlow,sans-serif">Welt wird erschaffen: 520 Vereine, über 12.000 Spieler …</div>';
+ setTimeout(()=>{newWorld();G.y0=G.y;G.mgr=(name||'Manager').slice(0,30);G.mrep=30;G.uc=null;UI.car={mode:'start',offers:careerOffers(3),gone:[]};renderStart();careerOffersModal()},30)}
+function careerOffersModal(msg){const K=UI.car;if(!K.offers.length){K.offers=careerOffers(3,K.gone);msg='Neue Vereine haben sich gemeldet.'}
+ const cards=K.offers.map(id=>{const I=jobInfo(id);const c=I.c;const co=COUNTRIES[I.L.ci];
+  return `<div class="ofc"><div class="row" style="gap:10px;align-items:center">${badge(c,44)}<div><b style="font-size:18px">${esc(c.name)}</b><div class="small mu">${esc(co.n)} · ${esc(I.L.n)}</div></div></div>
+  <div class="ofg"><span>Stärke</span><b>${Math.round(c.ts)}</b><span>Prognose</span><b>Platz ${I.rk} von ${I.n}</b><span>Ziel des Vorstands</span><b>${esc(I.goal.t)}</b><span>Kontostand</span><b>${fmtM(c.money)}</b><span>Stadion</span><b>${fmtN(c.cap||0)} Plätze</b><span>Dein Vertrag</span><b>${I.yrs} Jahre · ${fmtM(I.wage)}/Jahr</b></div>
+  ${I.tr.length?`<p class="small" style="margin:8px 0 0">${I.tr.map(t=>esc(t[0].toUpperCase()+t.slice(1))).join(' · ')}</p>`:''}
+  <button class="btn red" data-a="carTalk" data-v="${id}" style="margin-top:10px;width:100%">Zum Vorstellungsgespräch</button></div>`}).join('');
+ modal(`<h2>${K.mode==='start'?'Deine ersten Jobangebote':'Jobangebote'}</h2><p class="mu" style="margin:0 0 10px">${K.mode==='start'?`Willkommen, ${esc(G.mgr)}! Noch hast du keinen Verein. Diese drei Klubs wollen mit dir sprechen:`:esc(K.intro||'Diese Vereine wollen dich als Trainer:')}</p>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<div class="ofgrid">${cards}</div>${K.mode!=='start'&&!K.fired?'<div class="row" style="margin-top:12px"><button class="btn" data-a="carStay">Ablehnen – ich bleibe</button></div>':''}`,true)}
+function careerTalk(id){const K=UI.car;const I=jobInfo(id);K.cur={id,I,qs:ivPick(I),qi:0,s:0,ans:[]};ivModal()}
+function ivModal(fb){const K=UI.car,T=K.cur;const c=T.I.c;
+ if(T.qi>=T.qs.length){const s=T.s;const v=s>=1.2?['beeindruckt','Der Präsident lächelt: „Sie sind unser Wunschkandidat. Reden wir über Ihren Vertrag.“','g']:s>=.3?['zufrieden','Der Präsident nickt: „Gutes Gespräch. Lassen Sie uns über die Zahlen reden.“','g']:s>-.5?['unentschlossen','Der Präsident zögert: „Wir sind noch nicht ganz überzeugt, aber reden wir weiter.“','y']:['skeptisch','Der Präsident verzieht das Gesicht: „Ehrlich gesagt hatten wir uns mehr erwartet. Unser Angebot fällt entsprechend aus.“','r'];
+  const w=niceRound(T.I.wage*(1+.07*s));T.off={w,yrs:T.I.yrs,bo:{}};T.max=Math.round(w*(1.06+.04*s));T.pat=clamp(3+(s>=1.2?1:s<=-.5?-1:0),2,4);
+  return modal(`<h2>Vorstellungsgespräch bei ${esc(c.name)}</h2>${fb?`<div class="card" style="margin-bottom:10px"><i>${esc(fb)}</i></div>`:''}<div class="card"><p style="margin:0 0 6px">Der Vorstand ist <span class="tag ${v[2]}">${v[0]}</span></p><p style="margin:0">${esc(v[1])}</p>
+   <div class="ivbar"><i style="left:${clamp(50+s*22,4,96)}%"></i></div><div class="row small mu" style="justify-content:space-between"><span>schlechteres Angebot</span><span>besseres Angebot</span></div>
+   <p class="small" style="margin:8px 0 0">Angebot: <b>${fmtM(w)}</b> pro Jahr für <b>${T.off.yrs} Jahre</b> · Geduld in der Verhandlung: ${'●'.repeat(T.pat)}</p></div>
+   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-a="carBack">Zurück zu den Angeboten</button><button class="btn red" data-a="carNeg">Zur Gehaltsverhandlung</button></div>`)}
+ const Q=IVQ[T.qs[T.qi]];
+ modal(`<h2>Vorstellungsgespräch bei ${esc(c.name)}</h2><p class="mu" style="margin:0 0 10px">Frage ${T.qi+1} von ${T.qs.length} · Der Präsident fragt:</p>${fb?`<div class="card" style="margin-bottom:10px"><i>${esc(fb)}</i></div>`:''}<div class="card"><b>„${esc(Q.q)}“</b></div><div class="grid" style="gap:8px;margin-top:10px">${Q.a.map((a,i)=>`<button class="btn" data-a="carAns" data-v="${i}" style="text-align:left">${esc(a[0])}</button>`).join('')}</div>`)}
+function careerNegModal(msg){const T=UI.car.cur;const o=T.off;if(UI.car.mode==='start')G.uc=T.id;
+ ctPkModal({pre:'jn',title:'Dein Vertrag bei '+T.I.c.name,sub:'Angebot nach dem Vorstellungsgespräch',pat:T.pat,msg,w:o.w,yrs:o.yrs,
+  yrsOpts:[1,2,3,4].map(y=>[y,y+' '+(y>1?'Jahre':'Jahr')+' (bis '+seasonLbl(G.y+y-1)+')']),ref:o.w+sbVal(o.bo||{},o.yrs),refLbl:'Angebot des Vorstands ('+o.yrs+' J.)',mode:'off',bo:o.bo,go:'carGo',goL:'Forderung stellen',close:'carBack',
+  btns:`<button class="btn on" data-a="carYes">Angebot so annehmen</button>`,extra:`<p class="small mu" style="margin:6px 0 0">Das Angebot: <b>${fmtM(o.w)}</b> pro Jahr für <b>${o.yrs} Jahre</b>. Das Vorstellungsgespräch hat es ${T.s>=.3?'verbessert':T.s>-.5?'kaum verändert':'verschlechtert'}.</p>`})}
+function careerGo(){const T=UI.car.cur;const w=Math.round(num('#jn_w')),yrs=clamp(+$('#jn_y').value||2,1,4),bo=sbClean(sbRead('jn'));const pk=w+sbVal(bo,yrs);const mx=T.max*(yrs>T.off.yrs?.97:1);
+ if(pk<=mx)return careerSign({w,yrs,bo});
+ if(pk<=mx*1.2){T.pat--;if(T.pat<=0)return careerFail();return careerNegModal('„So weit können wir nicht gehen. Als Gesamtpaket sind höchstens etwa '+fmtM(niceRound(mx))+' pro Jahr drin.“')}
+ T.pat-=2;if(T.pat<=0)return careerFail();careerNegModal('„Das ist weit von unserer Vorstellung entfernt.“')}
+function careerFail(){const K=UI.car;if(K.mode==='start')G.uc=null;const id=K.cur.id;K.offers=K.offers.filter(x=>x!==id);K.gone.push(id);K.cur=null;careerOffersModal(C(id).name+' hat die Gespräche abgebrochen und sich für einen anderen Trainer entschieden.')}
+function careerSign(ct){const K=UI.car,T=K.cur;const id=T.id;const mc={y:G.y+ct.yrs-1,w:ct.w,off:null,ask:0,bo:sbClean(ct.bo||{})};if(mc.bo.hg)delete mc.bo.hg;
+ if(K.mode==='start'){G.uc=id;initClubState();ntInit();G.conf=clamp(Math.round(60+4*T.s),45,75);G.fan=60;G.mrep=30;G.mc=mc;G.yl=1;G.tp=TR_PRESET.std[1].map(d=>d.slice());G.trainInt=1;G.loan=0;
+  G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));startSeason();calInit();G.startD=G.cal.dates[0];
+  news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+' – Vertrag bis '+seasonLbl(mc.y)+', '+fmtM(mc.w)+' pro Jahr.','board');G.car=[{cid:id,club:UC().name,y:G.y,how:'Start'}];
+  UI.car=null;ensureXI();UI.scr='sponsoren';save();closeModal();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.');return}
+ // Vereinswechsel während der Karriere
+ const old=G.uc,oldName=UC().name,fired=K.fired;if(!G.car)G.car=[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
+ takeJob(id);G.mc=mc;G.conf=clamp(Math.round(60+4*T.s),45,75);G.car.push({cid:id,club:UC().name,y:G.y,how:fired?(UI.firedWhy==='vertrag'?'Vertragsende':'nach Entlassung'):'Wechsel',from:oldName});
+ if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');
+ ensureXI();save();UI.car={mode:'follow',old,sel:[]};followModal()}
+function followModal(res){const K=UI.car;const o=C(K.old);const sq=o.sq.map(P).filter(p=>p&&!p.ln).sort((a,b)=>b.s-a.s).slice(0,18);
+ if(res)return modal(`<h2>Wunschspieler</h2>${res.map(r=>`<div class="card" style="margin-bottom:6px"><b>${esc(r.n)}</b> ${r.ok?'<span class="tag g">kommt mit</span>':'<span class="tag r">bleibt</span>'} <span class="small mu">${esc(r.msg)}</span></div>`).join('')}<div class="row" style="margin-top:12px"><button class="btn red" data-a="carDone">Weiter</button></div>`);
+ modal(`<h2>Wunschspieler mitnehmen</h2><p class="mu" style="margin:0 0 10px">Bis zu 2 Spieler von ${esc(o.name)} kannst du fragen, ob sie dir folgen. Der Verein bekommt 70 % des Marktwerts. Ob ein Spieler mitkommt, hängt von seiner Laune und vom neuen Verein ab.</p>
+  <div class="scroll" style="max-height:50vh"><table><tbody>${sq.map(p=>`<tr class="click ${K.sel.includes(p.id)?'me':''}" data-a="carSel" data-v="${p.id}"><td>${posTag(p.p)}</td><td><b>${esc(pname(p))}</b></td><td class="num">${p.a} J.</td><td class="num">Stärke ${Math.round(p.s)}</td><td class="num">${fmtM(niceRound(pval(p)*.7))}</td><td>${K.sel.includes(p.id)?'✔':''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-a="carDone">Niemanden mitnehmen</button><button class="btn red" data-a="carFollow" ${K.sel.length?'':'disabled'}>${K.sel.length?K.sel.length+' Spieler fragen':'Spieler auswählen'}</button></div>`,true)}
+Object.assign(ACT,{
+ carTalk:v=>careerTalk(+v),
+ carAns:v=>{const T=UI.car.cur;const Q=IVQ[T.qs[T.qi]];const a=Q.a[+v];const d=a[1](T.I)+(R()-.5)*.3;T.s+=d;T.qi++;ivModal((d>=0?a[2]:a[3])||'')},
+ carNeg:()=>careerNegModal(),carGo:()=>careerGo(),carYes:()=>{const o=UI.car.cur.off;careerSign({w:o.w,yrs:o.yrs,bo:o.bo})},
+ carBack:()=>{if(UI.car.mode==='start')G.uc=null;UI.car.cur=null;careerOffersModal()},
+ carStay:()=>{UI.car=null;closeModal()},
+ carSel:v=>{const K=UI.car;const id=+v;const i=K.sel.indexOf(id);if(i>=0)K.sel.splice(i,1);else if(K.sel.length<2)K.sel.push(id);else toast('Höchstens 2 Spieler.');followModal()},
+ carFollow:()=>{const K=UI.car;const res=K.sel.map(id=>{const p=P(id);const r=followTry(id,K.old);return {n:pname(p),...r}});save();followModal(res)},
+ carDone:()=>{UI.car=null;UI.scr='buero';closeModal()}});
+// Karriere-Bildschirm
+SCR.karriere=()=>{const h=G.hist||[];const car=G.car&&G.car.length?G.car:[{cid:G.uc,club:UC().name,y:G.y0||G.y,how:'Start'}];
+ const tit={m:0,p:0,e:0};h.forEach(x=>{if(x.champs&&x.champs[x.lg]===x.uc)tit.m++;if(x.cup===x.uc)tit.p++;for(const k in x.eu||{})if(x.eu[k]===x.uc)tit.e++});
+ const m=G.mc||{};const rep=Math.round(G.mrep||30);const rl=rep>=80?'Weltklasse':rep>=65?'Spitzentrainer':rep>=50?'Etabliert':rep>=35?'Aufstrebend':'Unbekannt';
+ return `<h2>Karriere</h2><div class="grid g2"><div class="card"><h3>${esc(G.mgr||'Manager')}</h3><p style="margin:0 0 6px">Trainer bei <b>${esc(UC().name)}</b> seit ${seasonLbl(car[car.length-1].y)}</p>
+  <p class="small mu" style="margin:0 0 10px">Vertrag bis ${seasonLbl(m.y||G.y)} · ${fmtM(m.w||0)} pro Jahr</p>
+  <div class="small">Ruf als Trainer: <b>${rl}</b> (${rep})</div><div class="ivbar" style="margin:6px 0 2px"><i style="left:${rep}%"></i></div>
+  <div class="row" style="gap:16px;margin-top:12px"><div><div class="big">${h.length}</div><div class="small mu">Saisonen</div></div><div><div class="big">${car.length}</div><div class="small mu">Vereine</div></div><div><div class="big">${tit.m}</div><div class="small mu">Meistertitel</div></div><div><div class="big">${tit.p}</div><div class="small mu">Pokalsiege</div></div><div><div class="big">${tit.e}</div><div class="small mu">Europapokal</div></div></div>
+  <p class="small mu" style="margin:12px 0 0">Der Ruf steigt mit Erfolgen und erfüllten Zielen. Je besser er ist, desto größere Vereine melden sich.</p></div>
+  <div class="card"><h3>Stationen</h3>${car.slice().reverse().map((s,i)=>{const c=C(s.cid);return `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px">${c?badge(c,30):''}<div><b>${esc(s.club)}</b><div class="small mu">ab ${seasonLbl(s.y)} · ${esc(s.how)}${s.from?' (vorher '+esc(s.from)+')':''}</div></div>${i===0?'<span class="tag g" style="margin-left:auto">aktuell</span>':''}</div>`}).join('')}</div></div>
+  <div class="card scroll" style="margin-top:14px"><h3>Saison für Saison</h3>${h.length?`<table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th><th>Titel</th></tr></thead><tbody>${h.map(x=>{const t=[x.champs&&x.champs[x.lg]===x.uc?'🏆 Meister':'',x.cup===x.uc?'🥇 Pokal':'',...Object.keys(x.eu||{}).filter(k=>x.eu[k]===x.uc).map(k=>'⭐ '+EU_NAMES[k])].filter(Boolean).join(' · ');return `<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td><td class="small">${t}</td></tr>`}).join('')}</tbody></table>`:'<p class="mu">Erscheint nach deiner ersten Saison.</p>'}</div>`};
 
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
