@@ -600,8 +600,8 @@ function seasonEndFlow(){
 }
 function jobModal(ids,fired){UI.jobFired=fired;UI.car={mode:'job',offers:ids.slice(),gone:[],fired,intro:fired?(UI.firedWhy==='vertrag'?'Dein Vertrag ist ausgelaufen und wurde nicht verlängert. Andere Vereine haben angerufen:':'Der Vorstand hat dir das Vertrauen entzogen. Mit sofortiger Wirkung bist du freigestellt. Zum Glück haben andere Vereine angerufen:'):'Deine Arbeit hat sich herumgesprochen. Diese Vereine wollen dich als Trainer:'};careerOffersModal()}
 function firedModal(){
- const cur=UC();let o=G.C.filter(c=>c.c===cur.c&&c.id!==G.uc&&c.ts<cur.ts-1);o=shuffle(o).slice(0,3);
- if(!o.length)o=shuffle(G.C.filter(c=>c.c===cur.c&&c.id!==G.uc)).slice(0,3);
+ const cur=UC();const ban=G.fireBan||{};const okc=c=>c.c===cur.c&&c.id!==G.uc&&c.lg!=null&&!c.guest&&!isReserve(c)&&!(ban[c.id]>=G.y-1);let o=G.C.filter(c=>okc(c)&&c.ts<cur.ts-1);o=shuffle(o).slice(0,3);
+ if(!o.length)o=shuffle(G.C.filter(okc)).slice(0,3);
  jobModal(o.map(c=>c.id),true);
 }
 function rebuildAfterJob(){
@@ -1886,7 +1886,7 @@ window.mpList=mpList;
 
 // ---------- Trainerkarriere: Angebote, Vorstellungsgespräch, Gehaltsverhandlung, Wunschspieler ----------
 function careerStart(name){$('#app').innerHTML='<div style="padding:40px;font:18px Barlow,sans-serif">Welt wird erschaffen: 520 Vereine, über 12.000 Spieler …</div>';
- setTimeout(()=>{newWorld();G.y0=G.y;G.mgr=(name||'Manager').slice(0,30);G.mrep=30;G.uc=null;UI.car={mode:'start',offers:careerOffers(3),gone:[]};renderStart();careerOffersModal()},30)}
+ setTimeout(()=>{newWorld();G.y0=G.y;G.mgr=(name||'Manager').slice(0,30);G.mrep=30;G.conf=60;G.uc=null;UI.car={mode:'start',offers:careerOffers(3),gone:[]};renderStart();careerOffersModal()},30)}
 function careerOffersModal(msg){const K=UI.car;if(!K.offers.length){K.offers=careerOffers(3,K.gone);msg='Neue Vereine haben sich gemeldet.'}
  const cards=K.offers.map(id=>{const I=jobInfo(id);const c=I.c;const co=COUNTRIES[I.L.ci];
   return `<div class="ofc"><div class="row" style="gap:10px;align-items:center">${badge(c,44)}<div><b style="font-size:18px">${esc(c.name)}</b><div class="small mu">${esc(co.n)} · ${esc(I.L.n)}</div></div></div>
@@ -1920,9 +1920,10 @@ function careerSign(ct){const K=UI.car,T=K.cur;const id=T.id;const mc={y:G.y+ct.
   UI.car=null;ensureXI();UI.scr='sponsoren';save();closeModal();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.');return}
  // Vereinswechsel während der Karriere
  const old=G.uc,oldName=UC().name,fired=K.fired;if(!G.car)G.car=[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
+ if(fired&&UI.firedWhy!=='vertrag'){G.fireBan=G.fireBan||{};G.fireBan[old]=G.y}
  takeJob(id);G.mc=mc;G.conf=clamp(Math.round(60+4*T.s),45,75);G.car.push({cid:id,club:UC().name,y:G.y,how:fired?(UI.firedWhy==='vertrag'?'Vertragsende':'nach Entlassung'):'Wechsel',from:oldName});
  if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');
- ensureXI();save();UI.car={mode:'follow',old,sel:[]};followModal()}
+ ensureXI();UI.firedWhy=null;save();UI.car={mode:'follow',old,sel:[]};followModal()}
 function followModal(res){const K=UI.car;const o=C(K.old);const sq=o.sq.map(P).filter(p=>p&&!p.ln).sort((a,b)=>b.s-a.s).slice(0,18);
  if(res)return modal(`<h2>Wunschspieler</h2>${res.map(r=>`<div class="card" style="margin-bottom:6px"><b>${esc(r.n)}</b> ${r.ok?'<span class="tag g">kommt mit</span>':'<span class="tag r">bleibt</span>'} <span class="small mu">${esc(r.msg)}</span></div>`).join('')}<div class="row" style="margin-top:12px"><button class="btn red" data-a="carDone">Weiter</button></div>`);
  modal(`<h2>Wunschspieler mitnehmen</h2><p class="mu" style="margin:0 0 10px">Bis zu 2 Spieler von ${esc(o.name)} kannst du fragen, ob sie dir folgen. Der Verein bekommt 70 % des Marktwerts. Ob ein Spieler mitkommt, hängt von seiner Laune und vom neuen Verein ab.</p>

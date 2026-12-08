@@ -707,7 +707,7 @@ function endSeason(){
  return out;
 }
 function jobOffers(better){
- const cur=UC();const cand=G.C.filter(c=>c.id!==G.uc&&!c.guest&&(better?c.ts>cur.ts+2&&c.ts<cur.ts+12:c.ts<cur.ts-1&&c.ts>cur.ts-14));
+ const cur=UC();const ban=G.fireBan||{};const cand=G.C.filter(c=>c.id!==G.uc&&!c.guest&&c.lg!=null&&!isReserve(c)&&!(ban[c.id]>=G.y-1)&&(better?c.ts>cur.ts+2&&c.ts<cur.ts+12:c.ts<cur.ts-1&&c.ts>cur.ts-14));
  return shuffle(cand).slice(0,3).map(c=>c.id);
 }
 function takeJob(cid){G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;}
@@ -2283,8 +2283,9 @@ function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
 // ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
 // Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
+const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$/.test(c.rn||c.name);
 function careerPool(){const out=[];COUNTRIES.forEach((co,ci)=>{const Ls=G.L.filter(X=>X.ci===ci);if(!Ls.length)return;const maxT=Math.max(...Ls.map(X=>X.t));if(maxT<2)return;
- for(const X of Ls){if(X.t===maxT)X.ids.forEach(id=>out.push({id,low:1}));else if(X.t===maxT-1){const s=X.ids.slice().sort((a,b)=>C(a).ts-C(b).ts);s.slice(0,Math.ceil(s.length/3)).forEach(id=>out.push({id,low:0}))}}});return out}
+ for(const X of Ls){if(X.t===maxT)X.ids.filter(id=>!isReserve(C(id))).forEach(id=>out.push({id,low:1}));else if(X.t===maxT-1){const s=X.ids.filter(id=>!isReserve(C(id))).sort((a,b)=>C(a).ts-C(b).ts);s.slice(0,Math.ceil(s.length/3)).forEach(id=>out.push({id,low:0}))}}});return out}
 function careerOffers(n,excl){n=n||3;excl=excl||[];const pool=careerPool().filter(x=>!excl.includes(x.id));const byC={};pool.forEach(x=>{const c=C(x.id).c;(byC[c]=byC[c]||[]).push(x)});const cs=Object.keys(byC);const res=[];let g=0;
  while(res.length<n&&g++<300){const L=byC[pick(cs)];const low=R()<.7;const sub=L.filter(x=>!!x.low===low);const x=pick(sub.length?sub:L);if(!res.includes(x.id))res.push(x.id)}return res}
 // Eckdaten eines Vereins für die Angebotskarte
