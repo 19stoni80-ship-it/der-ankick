@@ -1124,7 +1124,7 @@ function sponsorOffers(){
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
 function startSeasonUser(){bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money}
-function startSeasonUser2(){{const uk=euUserComp();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
+function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
  startSeasonUser();if(G.mp)mpEach(()=>startSeasonUser());G.ended=0;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}
@@ -1188,7 +1188,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
  if(st.k==='W'&&st.w===0){winterReview();trbSet('W')}squadCheck();G.conf=clamp(G.conf+(55-G.conf)*.006,0,100);
- tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
+ tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();bclWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
  return rep}
 // Woche der anderen Manager (gemeinsame Karriere): ihr Spiel, Finanzen, Mitarbeiter, Training, Angebote, Ereignisse
 function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();const res=f&&G.mp.wk&&G.mp.wk.r?G.mp.wk.r[f.h+'-'+f.a]||null:null;const rep={res,ev:[]};
@@ -1267,57 +1267,62 @@ function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1)*(cid===G.uc?1+(G.succ||0):1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
 // ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
 function dealOf(pid){const d=G.deals&&G.deals[pid];const p=P(pid);if(!d||!p)return null;if(p.cl!==d.from||d.exp<G.step){delete G.deals[pid];return null}return d}
-function clubNegotiate(pid,fee){const p=P(pid),cl=UC();if(p.cl<0)return{ok:1,msg:''};
+function clubNegotiate(pid,fee,cls){const p=P(pid),cl=UC();if(p.cl<0)return{ok:1,msg:''};
  if(G.mp&&HU(p.cl)&&p.cl!==G.uc){const M=G.mp,j=mpIdx(p.cl),sl=M.mgr[j].sl||{};fee=Math.round(fee||0);if(fee<=0)return{ok:0,msg:'Gib eine Ablöse ein.'};if(cl.money<fee)return{ok:0,msg:'Dafür fehlt das Geld.'};sl.offers=sl.offers||[];if(sl.offers.some(o=>o.pid===pid&&o.cid===G.uc))return{ok:0,msg:'Dein Angebot liegt '+M.mgr[j].name+' schon vor.'};
   sl.offers.push({pid,cid:G.uc,fee,y:G.y,w:G.step,max:fee,mp:1});mpNewsTo(p.cl,(G.mgr||'Ein Mitspieler')+' ('+cl.name+') bietet '+fmtM(fee)+' für '+pname(p)+'. Du entscheidest bei den Transferangeboten in den News.','offer');return{ok:0,msg:'Angebot über '+fmtM(fee)+' an '+M.mgr[j].name+' geschickt. Die Antwort kommt im nächsten Zug.'}}if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};if(p.pend)return{ok:0,msg:'Für '+pname(p)+' ist bereits ein Wechsel vereinbart.'};
  G.deals=G.deals||{};G.talks=G.talks||{};const club=C(p.cl);fee=Math.round(fee||0);
  const t=G.talks[pid]&&G.talks[pid].from===p.cl&&G.talks[pid].y===G.y?G.talks[pid]:(G.talks[pid]={from:p.cl,y:G.y,n:0,ask:askPrice(p)*(.93+R()*.1),block:-1});
  if(t.block>=G.step)return{ok:0,msg:club.name+' will vorerst nicht mehr über '+pname(p)+' sprechen. Versuch es in ein paar Wochen wieder.'};
  if(cl.money<fee)return{ok:0,msg:'So viel Geld hast du nicht auf dem Konto ('+fmtM(cl.money)+').'};
- if(fee>trbLeft())return{ok:0,msg:'Der Vorstand gibt dafür kein Geld frei: Vom Transferbudget sind nur noch '+fmtM(trbLeft())+' übrig.'};
- if(fee>=t.ask){const f=niceRound(fee);G.deals[pid]={from:p.cl,fee:f,exp:G.step+4};delete G.talks[pid];
-  return{ok:1,msg:'Einigung mit '+club.name+': '+fmtM(f)+' Ablöse für '+pname(p)+'. Jetzt mit dem Spieler über den Vertrag verhandeln.'}}
+ if(fee>trbLeftFor(pid))return{ok:0,budget:1,msg:'Der Vorstand gibt dafür kein Geld frei: Vom Transferbudget sind nur noch '+fmtM(trbLeftFor(pid))+' übrig. Du kannst den Vorstand bitten, das Geld für diesen Spieler freizugeben.'};
+ const c=sclNorm(cls),ct=sclTxt(c),cv=ct?bclCost(pid,c):0,tot=fee+cv;
+ if(ct&&fee<t.ask*.35)return{ok:0,msg:club.name+': „Wir brauchen einen ordentlichen Sockelbetrag. Unter '+fmtM(niceRound(t.ask*.4))+' fester Ablöse geht nichts.“'};
+ if(tot>=t.ask){const f=niceRound(fee);G.deals[pid]={from:p.cl,fee:f,exp:G.step+4,c:ct?c:null};delete G.talks[pid];
+  return{ok:1,msg:'Einigung mit '+club.name+': '+fmtM(f)+' Ablöse'+(ct?' plus '+ct:'')+' für '+pname(p)+'. Jetzt mit dem Spieler über den Vertrag verhandeln.'}}
  t.n++;if(t.n>=3){t.block=G.step+2;t.n=0;return{ok:0,msg:club.name+' bricht die Gespräche ab: „Mit diesen Angeboten kommen wir nicht zusammen.“'}}
+ if(ct){const need=niceRound(Math.max(t.ask-cv,t.ask*.4)*1.02);return{ok:0,msg:club.name+': „Die Klauseln sind uns '+fmtM(niceRound(cv))+' wert. Mit diesen Klauseln brauchen wir noch '+fmtM(need)+' feste Ablöse.“ (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
  if(fee<t.ask*.7)return{ok:0,msg:club.name+': „Das ist nicht ernst gemeint. Unter '+fmtM(niceRound(t.ask*1.05))+' brauchen wir nicht zu reden.“ (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'};
  return{ok:0,msg:club.name+' lehnt ab und fordert '+fmtM(niceRound(t.ask*1.02))+'. (noch '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+')'}}
 function dealCancel(pid){if(G.deals)delete G.deals[pid]}
 // ---- Schritt 2: Vertrag mit dem Spieler ----
 function tryBuy(pid,fee,wage,yrs,bo){
  const p=P(pid),cl=UC();const free=p.cl<0;if(p.ln)return{ok:0,msg:pname(p)+' ist nur ausgeliehen und kann nicht gekauft werden.'};
- if(!free){const d=dealOf(pid);if(!d)return{ok:0,msg:'Zuerst musst du dich mit '+C(p.cl).name+' auf die Ablöse einigen.'};fee=d.fee}
+ let cls=null;if(!free){const d=dealOf(pid);if(!d)return{ok:0,msg:'Zuerst musst du dich mit '+C(p.cl).name+' auf die Ablöse einigen.'};fee=d.fee;cls=d.c||null}
  if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
  if(!free&&cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
  bo=cleanBo(bo,p);const tw=wage+bonusVal(p,bo,yrs);if(cl.money<(free?0:fee)+(bo.hg||0))return{ok:0,msg:'Ablöse und Handgeld übersteigen deinen Kontostand.'};
  if(p.s>cl.ts+12&&tw<playerDemand(p,G.uc)*1.6)return{ok:0,msg:pname(p)+' hat kein Interesse an einem Wechsel zu einem Verein dieser Größe.'};
  const dem=playerDemand(p,G.uc);if(tw<dem*(.94+R()*.08))return{ok:0,msg:'Der Berater von '+pname(p)+' winkt ab: Gehalt und Boni sind ihm zusammen zu wenig (gefordert ca. '+fmtM(dem)+' pro Jahr).',dem};
  if(!free)dealCancel(pid);
- if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
- if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
- moveP(p,G.uc,{t:free?'free':'buy',fee:free?0:fee});p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
+ if(!free&&!windowOpen()){pendAdd({t:'buy',pid,from:p.cl,fee,wage,yrs,bo,cls});news('Vereinbart: '+pname(p)+' wechselt '+nextWindowLbl()+' für '+fmtM(fee)+' von '+C(p.cl).name+' zu uns.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' wechselt '+nextWindowLbl()+' zu euch. Die Ablöse wird erst beim Wechsel fällig.'}}
+ const from=p.cl;if(!free){book('Transfers',-fee);C(p.cl).money+=fee;}
+ moveP(p,G.uc,{t:free?'free':'buy',fee:free?0:fee});if(!free)bclAttach(p,from,cls);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
  return{ok:1,msg:pname(p)+' unterschreibt bis '+seasonLbl(p.c).slice(0,4)+'! Willkommen im Team.'};
 }
-function moveP(p,cid,info){const from=p.cl;if(p.res&&G.res){G.res.sq=G.res.sq.filter(x=>x!==p.id);G.res.xi=(G.res.xi||[]).filter(x=>x!==p.id);delete p.res}if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0;if(from!==cid){thAdd(p,from,cid,info);if(p.scl)sclMove(p,from,cid,info)}}
+function moveP(p,cid,info){const from=p.cl;if(p.res&&G.res){G.res.sq=G.res.sq.filter(x=>x!==p.id);G.res.xi=(G.res.xi||[]).filter(x=>x!==p.id);delete p.res}if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0;if(from!==cid){thAdd(p,from,cid,info);if(p.scl)sclMove(p,from,cid,info);if(p.bcl)bclMove(p,from,cid,info)}}
 // ---- Transferhistorie ----
 function nowDay(){try{calInit();return G.cal.dates[Math.min(G.step,G.sched.length-1)]}catch(e){return day0(Date.now())}}
 function startDay(){if(!G.startD){const y0=Math.min(G.y,...(G.hist||[]).map(h=>h.y));const t=new Date(y0,6,1).getTime();G.startD=addD(t,-wday(t))}return G.startD}
 function thAdd(p,from,to,info){if(!G.startD)return;(p.th=p.th||[]).push({d:nowDay(),y:G.y,from,to,t:(info&&info.t)||(to<0?'out':'buy'),fee:Math.round((info&&info.fee)||0)})}
 function sinceOf(p){const th=p.th||[];for(let i=th.length-1;i>=0;i--)if(th[i].to===p.cl)return th[i];return null}
 function sellTo(pid,cid,fee,cl){const p=P(pid);moveP(p,cid,{t:'buy',fee});C(cid).money-=fee;book('Transfers',fee);if(G.mp&&HU(cid))mpNewsTo(cid,'Transfer perfekt: '+pname(p)+' kommt für '+fmtM(fee)+' von '+UC().name+'.','transfer');p.w=Math.max(p.w,wageFor(p));scInit();G.sc.k[p.id]=stars(p);
- const k=sclTxt(cl);if(k){p.scl={cid,y:G.y,me:cl.me||0,eu:cl.eu||0,ga:cl.ga||0,gn:cl.gn||0,gb:p.ct[0],rs:cl.rs||0};(G.sclP=G.sclP||[]).push(p.id)}
+ const k=sclTxt(cl);if(k){p.scl={cid,y:G.y,me:cl.me||0,eu:cl.eu||0,ga:cl.ga||0,gn:cl.gn||0,gb:p.ct[0],go:cl.go||0,gz:cl.gz||0,gl:p.ct[1],rs:cl.rs||0};(G.sclP=G.sclP||[]).push(p.id)}
  news(pname(p)+' wechselt für '+fmtM(fee)+' zu '+C(cid).name+(k?' ('+k+')':'')+'.','transfer')}
 // ---- Verkaufsklauseln: Erfolgs-, Europapokal-, Einsatzprämie, Weiterverkaufsbeteiligung ----
 function stepFor(v){v=Math.abs(v||0);return v>=5e6?100000:v>=1e6?50000:v>=2e5?10000:v>=5e4?5000:v>=1e4?1000:v>=2000?500:100}
 const SCL_YRS=3;
-function sclTxt(c){if(!c)return '';const a=[];if(c.me)a.push(fmtM(c.me)+' bei Meistertitel');if(c.eu)a.push(fmtM(c.eu)+' bei Europapokal');if(c.ga&&c.gn)a.push(fmtM(c.ga)+' nach '+c.gn+' Pflichtspielen');if(c.rs)a.push(c.rs+' % Weiterverkauf');return a.join(', ')}
+function sclTxt(c){if(!c)return '';const a=[];if(c.me)a.push(fmtM(c.me)+' bei Meistertitel');if(c.eu)a.push(fmtM(c.eu)+' bei Europapokal');if(c.ga&&c.gn)a.push(fmtM(c.ga)+' nach '+c.gn+' Pflichtspielen');if(c.go&&c.gz)a.push(fmtM(c.go)+' nach '+c.gz+' Pflichtspieltoren');if(c.rs)a.push(c.rs+' % Weiterverkauf');return a.join(', ')}
 function sclOdds(pid,cid){const p=P(pid),b=C(cid);const L=G.L[b.lg];const top=L?Math.max(...L.ids.map(id=>C(id).ts)):b.ts;const gap=top-b.ts;
  const me1=clamp(.45-gap*.07,.01,.55),eu1=clamp(.8-gap*.05,.03,.9);const gps=p.s>=b.ts-1?32:p.s>=b.ts-5?22:p.s>=b.ts-9?12:5;
- return{me:1-Math.pow(1-me1,SCL_YRS),eu:1-Math.pow(1-eu1,SCL_YRS),gps}}
+ const rate=(p.ct&&p.ct[0]>=15?p.ct[1]/p.ct[0]:({ST:.45,FL:.28,OM:.25,ZM:.1,DM:.05,AV:.04,IV:.05,TW:0}[p.p]??.05))*clamp(1+(p.s-b.ts)*.03,.6,1.5);
+ return{me:1-Math.pow(1-me1,SCL_YRS),eu:1-Math.pow(1-eu1,SCL_YRS),gps,gls:Math.round(gps*rate*10)/10}}
 const sclGameP=(n,gps)=>n<=0?0:clamp(1.25-n/(gps*SCL_YRS),.03,.97);
+const sclGoalP=(n,gls)=>n<=0?0:gls<=0?.01:clamp(1.25-n/(gls*SCL_YRS),.01,.97);
 function sclCost(o,c){const d=sclOdds(o.pid,o.cid);const p=P(o.pid);
- return .85*((c.me||0)*d.me+(c.eu||0)*d.eu+(c.gn?(c.ga||0)*sclGameP(c.gn,d.gps):0))+(c.rs||0)/100*pval(p)*(p.a<=24?.9:p.a<=28?.6:.3)}
+ return .85*((c.me||0)*d.me+(c.eu||0)*d.eu+(c.gn?(c.ga||0)*sclGameP(c.gn,d.gps):0)+(c.gz?(c.go||0)*sclGoalP(c.gz,d.gls):0))+(c.rs||0)/100*pval(p)*(p.a<=24?.9:p.a<=28?.6:.3)}
 // Verhandlung über ein Kaufangebot für einen eigenen Spieler
 function sellNegotiate(i,fee,c){const o=G.offers[i];if(!o||o.loan)return{msg:'Das Angebot ist nicht mehr da.',gone:1};const b=C(o.cid),p=P(o.pid);
- c={me:Math.max(0,c.me||0),eu:Math.max(0,c.eu||0),ga:Math.max(0,c.ga||0),gn:c.ga>0?(c.gn||20):0,rs:clamp(Math.round(c.rs||0),0,50)};fee=Math.max(0,Math.round(fee));
+ c=sclNorm(c);fee=Math.max(0,Math.round(fee));
  const cost=sclCost(o,c),tot=fee+cost;o.cnt=o.cnt||0;
  if(tot<=o.max){o.fee=fee;o.cl=c;o.cnt++;return{ok:1,msg:b.name+' ist einverstanden: '+Math.round(fee).toLocaleString('de-DE')+' € Ablöse'+(sclTxt(c)?' plus '+sclTxt(c):'')+'. Du kannst jetzt annehmen.'}}
  o.cnt++;if(o.cnt>=4||tot>o.max*1.35){G.offers.splice(i,1);p.mo=clamp(p.mo-(p.tl?0:3),0,100);return{gone:1,msg:b.name+' bricht die Verhandlungen ab und zieht das Angebot für '+pname(p)+' zurück.'}}
@@ -1325,10 +1330,12 @@ function sellNegotiate(i,fee,c){const o=G.offers[i];if(!o||o.loan)return{msg:'Da
  if(room>=fee*.75&&room>0){const nf=Math.max(Math.min(room,fee),0);o.fee=nf;o.cl=c;return{msg:b.name+': „Mit diesen Klauseln zahlen wir höchstens '+Math.round(nf).toLocaleString('de-DE')+' € Ablöse.“'}}
  const nf=niceRound(Math.min(fee,o.max));if(nf>o.fee&&!sclTxt(o.cl)){o.fee=niceRound(o.fee+(nf-o.fee)*.5)}
  return{msg:b.name+': „Diese Klauseln sind uns zu teuer. Ohne Zusätze bieten wir '+Math.round(o.fee).toLocaleString('de-DE')+' €.“'}}
+function sclNorm(c){c=c||{};return{me:Math.max(0,Math.round(c.me||0)),eu:Math.max(0,Math.round(c.eu||0)),ga:Math.max(0,Math.round(c.ga||0)),gn:c.ga>0?(c.gn||20):0,go:Math.max(0,Math.round(c.go||0)),gz:c.go>0?(c.gz||10):0,rs:clamp(Math.round(c.rs||0),0,50)}}
 function sclPay(p,amt,why){const b=C(p.scl.cid);b.money-=amt;book('Transferprämien',amt);news(b.name+' zahlt '+fmtM(amt)+' für '+pname(p)+': '+why+'.','transfer')}
 function sclClean(){G.sclP=(G.sclP||[]).filter(id=>{const p=P(id);return p&&p.scl})}
 function sclWeek(){for(const id of G.sclP||[]){const p=P(id);if(!p||!p.scl)continue;const c=p.scl;if(p.cl!==c.cid||G.y>=c.y+SCL_YRS)continue;
-  if(c.ga&&c.gn&&!c.gp&&p.ct[0]-c.gb>=c.gn){c.gp=1;sclPay(p,c.ga,'Einsatzprämie nach '+c.gn+' Pflichtspielen')}}}
+  if(c.ga&&c.gn&&!c.gp&&p.ct[0]-c.gb>=c.gn){c.gp=1;sclPay(p,c.ga,'Einsatzprämie nach '+c.gn+' Pflichtspielen')}
+  if(c.go&&c.gz&&!c.tp&&p.ct[1]-(c.gl||0)>=c.gz){c.tp=1;sclPay(p,c.go,'Torprämie nach '+c.gz+' Pflichtspieltoren')}}}
 function sclSeason(champs){sclClean();for(const id of G.sclP||[]){const p=P(id);if(!p||!p.scl)continue;const c=p.scl;if(p.cl!==c.cid||G.y>=c.y+SCL_YRS)continue;
   if(c.me&&!c.mp&&champs[C(c.cid).lg]===c.cid){c.mp=1;sclPay(p,c.me,'Erfolgsprämie für den Meistertitel')}}}
 function sclEuro(){if(!G.eu)return;for(const id of G.sclP||[]){const p=P(id);if(!p||!p.scl)continue;const c=p.scl;if(p.cl!==c.cid||c.ep||!c.eu||G.y>c.y+SCL_YRS)continue;
@@ -1337,6 +1344,21 @@ function sclEuro(){if(!G.eu)return;for(const id of G.sclP||[]){const p=P(id);if(
 function sclMove(p,from,to,info){const c=p.scl;if(!c||from!==c.cid)return;const t=info&&info.t;if(t==='loan'||t==='loanret')return;
  if(c.rs&&to>=0&&to!==G.uc&&info&&info.fee>0){const amt=niceRound(info.fee*c.rs/100);if(amt>0){C(from).money-=amt;book('Transferprämien',amt);news('Weiterverkauf: '+pname(p)+' wechselt für '+fmtM(info.fee)+' von '+C(from).name+' zu '+C(to).name+' – wir erhalten '+c.rs+' % = '+fmtM(amt)+'.','transfer')}}
  delete p.scl;sclClean()}
+// ---- Kaufklauseln: wir zahlen dem abgebenden Verein Prämien ----
+function bclCost(pid,c){const p=P(pid);const d=sclOdds(pid,G.uc);c=sclNorm(c);
+ return .8*((c.me||0)*d.me+(c.eu||0)*d.eu+(c.gn?(c.ga||0)*sclGameP(c.gn,d.gps):0)+(c.gz?(c.go||0)*sclGoalP(c.gz,d.gls):0))+.8*(c.rs||0)/100*pval(p)*(p.a<=24?.9:p.a<=28?.6:.3)}
+function bclAttach(p,from,c){if(!c||!sclTxt(c))return;p.bcl=Object.assign({from,y:G.y,gb:p.ct[0],gl:p.ct[1]},sclNorm(c));(G.bclP=G.bclP||[]).push(p.id);news('Klauseln mit '+C(from).name+' für '+pname(p)+': '+sclTxt(p.bcl)+'.','transfer')}
+function bclPay(p,amt,why){const c=p.bcl;book('Transferprämien',-amt);C(c.from).money+=amt;news('Wir zahlen '+fmtM(amt)+' an '+C(c.from).name+' für '+pname(p)+': '+why+'.','transfer')}
+function bclList(){G.bclP=(G.bclP||[]).filter(id=>{const p=P(id);return p&&p.bcl});return G.bclP.map(P)}
+function bclLive(p){const c=p.bcl;return c&&p.cl===G.uc&&G.y<c.y+SCL_YRS}
+function bclWeek(){for(const p of bclList()){if(!bclLive(p))continue;const c=p.bcl;
+  if(c.ga&&c.gn&&!c.gp&&p.ct[0]-c.gb>=c.gn){c.gp=1;bclPay(p,c.ga,'Einsatzprämie nach '+c.gn+' Pflichtspielen')}
+  if(c.go&&c.gz&&!c.tp&&p.ct[1]-c.gl>=c.gz){c.tp=1;bclPay(p,c.go,'Torprämie nach '+c.gz+' Pflichtspieltoren')}}}
+function bclMeister(){for(const p of bclList()){const c=p.bcl;if(bclLive(p)&&c.me&&!c.mp){c.mp=1;bclPay(p,c.me,'Erfolgsprämie für den Meistertitel')}}}
+function bclEuro(){for(const p of bclList()){const c=p.bcl;if(p.cl===G.uc&&G.y<=c.y+SCL_YRS&&c.eu&&!c.ep){c.ep=1;bclPay(p,c.eu,'Prämie für die Europapokal-Teilnahme')}}}
+function bclMove(p,from,to,info){const c=p.bcl;if(!c||from!==G.uc)return;const t=info&&info.t;if(t==='loan'||t==='loanret')return;
+ if(c.rs&&to>=0&&info&&info.fee>0){const amt=niceRound(info.fee*c.rs/100);if(amt>0)bclPay(p,amt,'Weiterverkaufsbeteiligung '+c.rs+' % von '+fmtM(info.fee))}
+ delete p.bcl;bclList()}
 const loanRef=p=>niceRound(Math.max(10000,pval(p)*.06));
 // Nachverhandeln: Gegenforderung an einen Interessenten
 function counterOffer(i,amt){const o=G.offers[i];if(!o)return 'Das Angebot ist nicht mehr da.';const p=P(o.pid);const c=C(o.cid);amt=Math.round(amt);
@@ -1380,7 +1402,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   if(o.t==='buy'||o.t==='loan'){if(p.cl!==o.from){news('Geplatzt: Der vereinbarte Wechsel von '+pname(p)+' kommt nicht zustande – der Spieler steht nicht mehr bei '+C(o.from).name+' unter Vertrag.','transfer');continue}
    if(cl.sq.length>=32){news('Geplatzt: '+pname(p)+' kann nicht kommen – der Kader ist voll (max. 32).','transfer');continue}
    if(o.t==='buy'){const need=o.fee+((o.bo&&o.bo.hg)||0);if(cl.money<need){news('Geplatzt: Für den Wechsel von '+pname(p)+' fehlt das Geld ('+fmtM(need)+').','transfer');continue}
-    book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc,{t:'buy',fee:o.fee});p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
+    book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc,{t:'buy',fee:o.fee});bclAttach(p,o.from,o.cls);p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
    else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc,{t:'loan',fee:o.fee});p.ln={f:o.from,ws:o.ws,y:G.y};p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
@@ -1391,7 +1413,7 @@ function endSeasonUser(champs,euw){
  const ok=pos<=G.goal.pos;out.goal=G.goal;out.ok=ok;if(ok)stBonusPay('ziel');const miss=Math.max(0,pos-G.goal.pos);G.conf=clamp(G.conf+(ok?12:-(18+7*miss))+(pos===1?10:0),0,100);if(miss>=3)news('Der Vorstand ist schwer enttäuscht: Saisonziel um '+miss+' Plätze verfehlt.','board');G.mrep=clamp(G.mrep+(ok?5:-4)+(pos===1?8:0),0,100);
  sclSeason(champs);resFinish();tvSeasonEnd();
  G.hist.unshift({eu:euw,y:G.y,lg:L.id,pos,goal:G.goal.t,ok,cup:G.cup.win,champs,uc:G.uc,club:UC().name,cupR:G.cup.rounds.length});
- if(champs[L.id]===G.uc){spPay('me');bonusSeason('meist');stBonusPay('meist')}if(G.cup.win===G.uc){bonusSeason('pok');stBonusPay('pok')}if(G.cup.win===G.uc)spPay('po');for(const k in euw)if(euw[k]===G.uc)spPay('et',k);
+ if(champs[L.id]===G.uc){bclMeister();spPay('me');bonusSeason('meist');stBonusPay('meist')}if(G.cup.win===G.uc){bonusSeason('pok');stBonusPay('pok')}if(G.cup.win===G.uc)spPay('po');for(const k in euw)if(euw[k]===G.uc)spPay('et',k);
  if(champs[L.id]===G.uc)news('MEISTER! '+UC().name+' gewinnt die '+COUNTRIES[L.ci].n+' '+L.n+'!','cup');
  {let sc=0;if(ok)sc+=.04;if(pos===1)sc+=.08;if(G.cup.win===G.uc)sc+=.04;for(const k in euw)if(euw[k]===G.uc)sc+=.08;const old=G.succ||0;G.succ=Math.min(.3,old*.5+sc);if(G.succ>=.05&&G.succ>old+.02)news('Nach dem Erfolg steigen die Gehaltsforderungen: Spieler verlangen bei Verhandlungen rund '+Math.round(G.succ*100)+' % mehr.','board')}
  return out}
@@ -2914,9 +2936,23 @@ function revEst(){const b=(G.bil||[])[0];if(b&&b.fin){const inc=Object.entries(b
 function wageCap(){return niceRound(revEst()*.7)}
 function trbCalc(){const cl=UC();return Math.max(0,niceRound(Math.min(cl.money*.6,cl.money-.3*wageBill())))}
 function trbSet(when){const v=trbCalc();const old=G.trb;
- if(when==='W'&&old&&old.y===G.y){const rest=trbLeft();const nv=Math.max(rest,niceRound(v*.5));old.v=old.used-old.sale+nv;old.ask=0;news('Winter-Transferbudget: Der Vorstand gibt '+fmtM(nv)+' frei.','board');return}
+ if(when==='W'&&old&&old.y===G.y){const rest=trbLeft();const nv=Math.max(rest,niceRound(v*.5));delete old.pb;old.pn=0;old.v=old.used-old.sale+nv;old.ask=0;news('Winter-Transferbudget: Der Vorstand gibt '+fmtM(nv)+' frei.','board');return}
  G.trb={y:G.y,v,used:0,sale:0,ask:0};news('Transferbudget '+seasonLbl(G.y)+': Der Vorstand gibt '+fmtM(v)+' frei. Verkäufe erhöhen das Budget um die Hälfte der Ablöse.','board')}
-function trbLeft(){if(!G.trb)return Infinity;const t=G.trb;return Math.max(0,t.v+t.sale-t.used)}
+function trbPb(){const t=G.trb;if(!t||!t.pb)return null;const pb=t.pb,p=P(pb.pid);const alive=p&&p.cl!==G.uc&&(pb.exp>=G.step||p.pend||dealOf(pb.pid));if(alive)return pb;if(!(p&&p.cl===G.uc))t.v-=pb.v;delete t.pb;return null}
+function trbLeft(){if(!G.trb)return Infinity;const t=G.trb;const pb=trbPb();return Math.max(0,t.v+t.sale-t.used-(pb?pb.v:0))}
+function trbLeftFor(pid){const pb=trbPb();return trbLeft()+(pb&&pb.pid===pid?pb.v:0)}
+function trbPlayer(pid,fee){const t=G.trb,p=P(pid),cl=UC();if(!t||!p||p.cl<0||p.cl===G.uc)return{ok:0,msg:'Nicht möglich.'};fee=Math.round(fee||0);if(fee<=0)return{ok:0,msg:'Gib zuerst die Ablöse ein, die du bieten willst.'};
+ t.pa=t.pa||{};if(t.pa[pid]===G.step)return{ok:0,msg:'Der Vorstand hat heute schon über '+pname(p)+' entschieden.'};const pb=trbPb();if(pb&&pb.pid!==pid)return{ok:0,msg:'Der Vorstand hat schon Geld für '+pname(P(pb.pid))+' freigegeben. Erst wenn dieser Transfer erledigt oder geplatzt ist, gibt es eine weitere Freigabe.'};
+ const left=trbLeftFor(pid);if(fee<=left)return{ok:1,msg:'Dafür reicht das Transferbudget bereits.'};const need=niceRound(fee-left);
+ if((t.pn||0)>=2)return{ok:0,msg:'In diesem Transferfenster hast du den Vorstand schon zweimal um Geld für einen Spieler gebeten. Mehr ist nicht drin.'};
+ if(cl.money-fee<.15*wageBill())return{ok:0,msg:'Abgelehnt: Das Konto gibt das nicht her. Nach dem Transfer bliebe zu wenig für die Gehälter.'};
+ t.pa[pid]=G.step;const top=cl.sq.map(P).filter(x=>x.p===p.p).sort((a,b)=>b.s-a.s);const best=top.length?top[0].s:cl.ts-5;
+ const gain=p.s-cl.ts,posG=p.s-best,ratio=fee/Math.max(1,pval(p)),share=need/Math.max(1,cl.money);
+ let sc=.3+gain*.05+Math.max(0,posG)*.03+(p.a<=23?.12:p.a>=31?-.15:0)+(G.conf-55)/80-Math.max(0,ratio-1.15)*.8-share*1.2;
+ const pro=[],con=[];if(gain>=3)pro.push('eine klare Verstärkung');else if(gain<-2)con.push('nicht stärker als die Mannschaft');else if(gain<1)con.push('kaum stärker als die Mannschaft');if(p.a<=23)pro.push('jung und entwicklungsfähig');if(p.a>=31)con.push('schon '+p.a+' Jahre alt');if(ratio>1.3)con.push('deutlich über Marktwert');if(share>.3)con.push('ein großer Teil unseres Geldes');if(G.conf<45)con.push('das Vertrauen in dich ist gering');
+ if(R()<clamp(sc,.03,.95)){t.pb={pid,v:need,exp:G.step+6};t.pn=(t.pn||0)+1;t.v+=need;G.conf=clamp(G.conf-2,0,100);news('Der Vorstand gibt '+fmtM(need)+' zusätzlich für '+pname(p)+' frei.','board');
+  return{ok:1,msg:'Bewilligt! Der Vorstand gibt '+fmtM(need)+' zusätzlich frei – nur für '+pname(p)+(pro.length?' ('+pro.join(', ')+')':'')+'. Die Freigabe gilt 6 Wochen.'}}
+ G.conf=clamp(G.conf-1,0,100);return{ok:0,msg:'Abgelehnt. Der Vorstand will dafür kein zusätzliches Geld ausgeben'+(con.length?': '+con.join(', '):'')+'.'}}
 function trbBook(v){if(!G.trb)return;if(v<0)G.trb.used+=-v;else G.trb.sale+=Math.round(v*.5)}
 function trbAsk(){const t=G.trb;if(!t)return{ok:0,msg:'Kein Budget festgelegt.'};if(t.ask)return{ok:0,msg:'Du hast in diesem Transferfenster schon um mehr Geld gebeten.'};if(!windowOpen())return{ok:0,msg:'Das geht nur bei offenem Transferfenster.'};
  t.ask=1;const extra=niceRound(Math.max(t.v*.3,UC().money*.08));const room=UC().money-trbLeft()-.15*wageBill();
@@ -3144,7 +3180,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='ce60f1a8ce19';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='f3e02de0140d';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3155,8 +3191,8 @@ async function srvInit(){if(!/^https?:$/.test(location.protocol))return;try{cons
 async function gz64(str){const blob=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();return await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)})}
 async function ungz64(b64){const bl=await (await fetch('data:application/octet-stream;base64,'+b64)).blob();return await new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 async function srvPut(n,str,meta){return srvApi('/api/slots/'+n,{method:'PUT',body:{data:await gz64(str),meta}})}
-function srvAutosave(force){if(UI.duel||(G&&G.duelW)||(G&&G.mp))return;if(!SRV.on||SRV.busy||!G||G.uc==null)return;if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
- srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch')).catch(()=>{}).finally(()=>{SRV.busy=false})}
+function srvAutosave(force){if(UI.duel||(G&&G.duelW)||(G&&G.mp))return;if(!SRV.on||!G||G.uc==null)return;if(SRV.busy){if(force)SRV.again=1;return}if(!force&&Date.now()-SRV.last<180000)return;SRV.busy=true;SRV.last=Date.now();
+ srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch')).then(r=>{if(force)SRV.autoAt=Date.now()}).catch(()=>{}).finally(()=>{SRV.busy=false;if(SRV.again){SRV.again=0;srvAutosave(true)}})}
 function save(){if(UI.duel||(G&&G.duelW))return true;if(G&&G.mp){mpAutosave();return true}const s=JSON.stringify({G,NEXTP});const k=AKEY();IDB.tx('readwrite',st=>{st.put(String(Date.now()),k+'_at');return st.put(s,k)}).catch(()=>{try{localStorage.setItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''),s)}catch(e){}});srvAutosave();return true}
 async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
 async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
@@ -3489,6 +3525,22 @@ function thHTML(p){const kv=(k,v)=>`<div><div class="small mu">${k}</div><div st
  const rows=(p.th||[]).slice().reverse();
  return `<div class="grid g3" style="gap:12px;margin-top:12px">${kv(where,fmt(sd)+'<div class="small mu">'+(si?'':'Spielbeginn · ')+dur+'</div>')}${kv(si&&si.t==='loan'?'Leihgebühr':'Ablöse',fee+'<div class="small mu">'+feeSub+'</div>')}${val!=null?kv('Wert seither',`<span style="color:${val>=0?'var(--ok)':'var(--acc2)'}">${val>=0?'+':''}${val} %</span><div class="small mu">Marktwert jetzt ${fmtM(pval(p))}</div>`):''}</div>
  ${rows.length?`<details class="thist" ${rows.length<=4?'open':''}><summary><b>Transferhistorie</b> <span class="small mu">(${rows.length} Wechsel seit Spielbeginn)</span></summary><table><thead><tr><th>Datum</th><th>Wechsel</th><th>Art</th><th class="num">Betrag</th></tr></thead><tbody>${rows.map(h=>`<tr><td class="small">${fmt(h.d)}</td><td>${thClub(h.from)} → ${thClub(h.to)}</td><td><span class="tag ${h.to===G.uc?'g':h.from===G.uc?'y':''}">${TH_T[h.t]||h.t}</span></td><td class="num">${h.fee?fmtM(h.fee):'–'}</td></tr>`).join('')}</tbody></table></details>`:''}`}
+function bclForm(p,club,t){const id=p.id;const keep=UI.bcl&&UI.bcl.pid===id?UI.bcl:null;const c=(keep&&keep.c)||{};const fee=keep?keep.fee:(p.tl&&p.tp?p.tp:niceRound(pval(p)));const d=sclOdds(id,G.uc);const st=stepFor(fee);
+ const left=trbLeftFor(id),pb=trbPb();const mp=G.mp&&HU(p.cl);
+ const row=(lbl,hint,inp)=>`<tr><td><b>${lbl}</b><div class="small mu">${hint}</div></td><td style="white-space:nowrap">${inp}</td></tr>`;
+ const cls=mp?'':`<details id="bcd" ${keep&&keep.open||sclTxt(c)?'open':''} style="margin-top:8px"><summary>Zusatzklauseln anbieten (Prämien, Weiterverkauf)</summary>
+  <p class="small mu" style="margin:6px 0">Statt alles sofort zu zahlen, kannst du einen Teil der Ablöse an Bedingungen knüpfen. ${esc(club.name)} rechnet die Klauseln nach ihrer Wahrscheinlichkeit an – unsichere Prämien zählen weniger als Bargeld. Alle Prämien gelten ${SCL_YRS} Saisons.</p>
+  <table><tbody>
+  ${row('Erfolgsprämie','wenn wir Meister werden (Chance ca. '+Math.round(d.me*100)+' %)',mIn('bc_me',c.me||0,130,st))}
+  ${row('Europapokal-Prämie','wenn wir uns für den Europapokal qualifizieren (ca. '+Math.round(d.eu*100)+' %)',mIn('bc_eu',c.eu||0,130,st))}
+  ${row('Einsatzprämie','sobald er bei uns so viele Pflichtspiele hat (ca. '+d.gps+' pro Saison)',mIn('bc_ga',c.ga||0,130,st)+` nach <select id="bc_gn">${[10,20,30,50,75,100].map(n=>`<option value="${n}" ${(c.gn||20)===n?'selected':''}>${n}</option>`).join('')}</select> Spielen`)}
+  ${row('Torprämie','sobald er bei uns so viele Pflichtspieltore erzielt hat (ca. '+String(d.gls).replace('.',',')+' pro Saison)',mIn('bc_go',c.go||0,130,st)+` nach <select id="bc_gz">${[5,10,15,20,30,50].map(n=>`<option value="${n}" ${(c.gz||10)===n?'selected':''}>${n}</option>`).join('')}</select> Toren`)}
+  ${row('Weiterverkaufsbeteiligung','Anteil an der Ablöse, wenn wir ihn weiterverkaufen',mIn('bc_rs',c.rs||0,70,5)+' %')}
+  </tbody></table></details>`;
+ const over=fee>left&&isFinite(left);
+ return `<div class="row"><label>Feste Ablöse ${mIn('bf',fee,150)}</label><button class="btn red" data-a="clubOffer" data-v="${id}">Angebot an ${esc(club.name)}</button><span class="small mu">Marktwert ${fmtM(pval(p))}${p.tl&&p.tp?' · steht für '+fmtM(p.tp)+' auf der Transferliste':''}${t&&t.y===G.y&&t.n?' · '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+' übrig':''}</span></div>
+ ${G.trb?`<div class="row small" style="margin-top:6px;gap:8px"><span class="mu">Transferbudget für ihn: <b>${fmtM(left)}</b>${pb&&pb.pid===id?' <span class="tag g">Sonderfreigabe '+fmtM(pb.v)+'</span>':''}</span>${pb&&pb.pid===id?'':`<button class="btn sm" data-a="trbPl" data-v="${id}" title="Der Vorstand entscheidet nach Stärke, Alter, Preis, Kontostand und seinem Vertrauen in dich.">Vorstand um Freigabe bitten</button>`}${over?'<span style="color:var(--acc2)">Die Ablöse liegt über dem freien Budget.</span>':''}</div>`:''}
+ ${cls}`}
 function playerModal(id,msg){
  const p=P(id);const own=p.cl===G.uc;const cl=p.cl>=0?C(p.cl):null;
  const kv=(k,v)=>`<div><div class="small mu">${k}</div><div style="font-weight:700">${v}</div></div>`;
@@ -3499,15 +3551,16 @@ function playerModal(id,msg){
   act=`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Vertrag verlängern</h3><button class="btn on" data-a="ctOpen" data-v="${id}">Anbieten</button></div>${p.prom?`<p class="small mu" style="margin:6px 0 0">Versprechen: ${PROMS[p.prom.k][0]}${p.ak?' · Ausstiegsklausel '+fmtM(p.ak):''}</p>`:''}${G.capt===p.id?'<p class="small" style="margin:6px 0 0"><span class="tag g">Kapitän</span></p>':''}</div>
   <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Verkaufen ${p.tl?'<span class="tag y">auf der Transferliste</span>':''}</h3><div class="row"><label>Ablöseforderung <input type="text" inputmode="numeric" class="money" id="tp" value="${fmtN(p.tp||niceRound(pval(p)))}" step="${pval(p)>2e6?100000:10000}" style="width:150px"></label></div><p class="small mu" style="margin:6px 0 8px">Marktwert ${fmtM(pval(p))}. Je höher die Forderung über dem Marktwert liegt, desto seltener kommen Angebote.</p><div class="row"><button class="btn ${p.tl?'':'on'}" data-a="tl" data-v="${id}">${p.tl?'Forderung ändern':'Auf Transferliste setzen'}</button>${p.tl?`<button class="btn" data-a="tloff" data-v="${id}">Von Transferliste nehmen</button>`:''}</div></div>
   <div class="card"><h3>Verleihen ${p.lo?'<span class="tag y">auf der Leihliste</span>':''}</h3><div class="row"><label>Leihgebühr <input type="text" inputmode="numeric" class="money" id="lpf" value="${fmtN(p.lf||loanRef(p))}" step="10000" style="width:130px"></label><label>Leihverein zahlt <select id="lpw">${[[.5,'50 %'],[.75,'75 %'],[1,'100 %']].map(([v,t])=>`<option value="${v}" ${(p.lws||.75)===v?'selected':''}>${t}</option>`).join('')}</select> Gehalt</label></div><p class="small mu" style="margin:6px 0 8px">Übliche Leihgebühr ca. ${fmtM(loanRef(p))}. Leihe bis Saisonende.</p><div class="row"><button class="btn ${p.lo?'':'on'}" data-a="lo" data-v="${id}">${p.lo?'Bedingungen ändern':'Zum Verleih anbieten'}</button>${p.lo?`<button class="btn" data-a="looff" data-v="${id}">Nicht mehr verleihen</button>`:''}</div></div></div>
+  ${p.bcl?`<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Klauseln aus dem Kauf (an ${esc(C(p.bcl.from).name)})</h3><div class="small">${esc(sclTxt(p.bcl))} · gilt bis ${seasonLbl(p.bcl.y+SCL_YRS-1)}${p.bcl.gn?' · bisher '+(p.ct[0]-p.bcl.gb)+' Pflichtspiele':''}${p.bcl.gz?' · bisher '+(p.ct[1]-p.bcl.gl)+' Tore':''}${[p.bcl.mp?'Meisterprämie bezahlt':'',p.bcl.ep?'Europapokal-Prämie bezahlt':'',p.bcl.gp?'Einsatzprämie bezahlt':'',p.bcl.tp?'Torprämie bezahlt':''].filter(Boolean).map(x=>' · <span class="tag y">'+x+'</span>').join('')}</div></div>`:''}
   <div class="row" style="margin-top:12px">${resOn()?`<button class="btn" data-a="resPm" data-v="${id}">${p.res?'↑ In die 1. Mannschaft':'↓ In die U23'}</button>`:''}<button class="btn" data-a="release" data-v="${id}">${UI.confirmRel===id?'Sicher? Abfindung '+fmtM(rel):'Entlassen'}</button></div>`}
  else{const dem=playerDemand(p,G.uc);const d=p.cl>=0?dealOf(p.id):null;
   {scInit();const m=G.sc.m.find(x=>x.pid===p.id);const kn=G.sc.k[p.id]!=null;
-   var scc=(p.scl?`<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Klauseln aus unserem Verkauf</h3><div class="small">${esc(sclTxt(p.scl))}${p.scl.gn?' · bisher '+(p.ct[0]-p.scl.gb)+' Pflichtspiele':''}${[p.scl.mp?'Meisterprämie bezahlt':'',p.scl.ep?'Europapokal-Prämie bezahlt':'',p.scl.gp?'Einsatzprämie bezahlt':''].filter(Boolean).map(x=>' · <span class="tag g">'+x+'</span>').join('')}</div></div>`:'')+`<div class="card scp" style="margin-top:12px"><div class="row" style="justify-content:space-between"><div><h3 style="margin:0 0 4px">🔍 Spieler scouten</h3><div class="small mu">${m?'Dein Scout beobachtet ihn – Bericht in '+m.wl+' '+(m.wl>1?'Wochen':'Woche')+'.':kn?'Bereits gescoutet. Ein neuer Bericht kann die Einschätzung verbessern, wenn dein Scout inzwischen besser ist.':'Talent noch unbekannt. Ein Scout beobachtet ihn und schätzt Talent und Stärke ein.'}${m?'':` · ca. ${scPWeeks(p)} ${scPWeeks(p)>1?'Wochen':'Woche'} · ${fmtM(scPCost(p))} pro Woche · ${G.sc.m.length} von ${scSlots()} Aufträgen belegt`}</div></div>${m?`<button class="btn sm" data-a="scStop" data-v="${m.id}">Abbrechen</button>`:`<button class="btn ${kn?'':'red'}" data-a="scP" data-v="${p.id}">${kn?'Erneut scouten':'Scout losschicken'}</button>`}</div></div>`}const t=G.talks&&G.talks[p.id];const club=p.cl>=0?C(p.cl):null;
+   var scc=(p.scl?`<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Klauseln aus unserem Verkauf</h3><div class="small">${esc(sclTxt(p.scl))}${p.scl.gn?' · bisher '+(p.ct[0]-p.scl.gb)+' Pflichtspiele':''}${[p.scl.mp?'Meisterprämie bezahlt':'',p.scl.ep?'Europapokal-Prämie bezahlt':'',p.scl.gp?'Einsatzprämie bezahlt':'',p.scl.tp?'Torprämie bezahlt':''].filter(Boolean).map(x=>' · <span class="tag g">'+x+'</span>').join('')}</div></div>`:'')+`<div class="card scp" style="margin-top:12px"><div class="row" style="justify-content:space-between"><div><h3 style="margin:0 0 4px">🔍 Spieler scouten</h3><div class="small mu">${m?'Dein Scout beobachtet ihn – Bericht in '+m.wl+' '+(m.wl>1?'Wochen':'Woche')+'.':kn?'Bereits gescoutet. Ein neuer Bericht kann die Einschätzung verbessern, wenn dein Scout inzwischen besser ist.':'Talent noch unbekannt. Ein Scout beobachtet ihn und schätzt Talent und Stärke ein.'}${m?'':` · ca. ${scPWeeks(p)} ${scPWeeks(p)>1?'Wochen':'Woche'} · ${fmtM(scPCost(p))} pro Woche · ${G.sc.m.length} von ${scSlots()} Aufträgen belegt`}</div></div>${m?`<button class="btn sm" data-a="scStop" data-v="${m.id}">Abbrechen</button>`:`<button class="btn ${kn?'':'red'}" data-a="scP" data-v="${p.id}">${kn?'Erneut scouten':'Scout losschicken'}</button>`}</div></div>`}const t=G.talks&&G.talks[p.id];const club=p.cl>=0?C(p.cl):null;
   const contract=`<div class="cgrid"><div class="card"><h3 style="margin:0 0 8px">Grundvertrag</h3><div class="cfrow"><span>Jahresgehalt</span>${mIn('bw',dem,150)}</div><div class="cfrow"><span>Laufzeit</span><select id="by">${[1,2,3,4,5].map(y=>`<option value="${y}" ${y===3?'selected':''}>${y} Jahr${y>1?'e':''} (bis ${G.y+y})</option>`).join('')}</select></div><p class="small mu" style="margin:6px 0 0">Forderung etwa ${fmtM(dem)} pro Jahr.</p></div><div class="card">${cpBox('bb',p,'buy')}</div></div>${boForm(p,'bb')}<div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn red" data-a="buy" data-v="${id}">Vertrag anbieten</button></div>`;
   act=`<div class="card" style="margin-top:12px">${p.cl>=0?`
    <div class="negstep ${d?'done':'cur'}"><span class="nsn">1</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Ablöse mit ${badge(club,18)} ${esc(club.name)} verhandeln</h3>
-   ${d?`<p style="margin:0"><span class="tag g">Einigung</span> <b>${fmtM(d.fee)}</b> Ablöse · gilt noch ${Math.max(1,d.exp-G.step+1)} Wochen <button class="btn sm" data-a="dealX" data-v="${id}">Verhandlung abbrechen</button></p>`
-   :`<div class="row"><label>Ablöse ${mIn('bf',p.tl&&p.tp?p.tp:niceRound(pval(p)),150)}</label><button class="btn red" data-a="clubOffer" data-v="${id}">Angebot an ${esc(club.name)}</button><span class="small mu">Marktwert ${fmtM(pval(p))}${p.tl&&p.tp?' · steht für '+fmtM(p.tp)+' auf der Transferliste':''}${t&&t.y===G.y&&t.n?' · '+(3-t.n)+' Versuch'+(3-t.n>1?'e':'')+' übrig':''}</span></div>`}</div></div>
+   ${d?`<p style="margin:0"><span class="tag g">Einigung</span> <b>${fmtM(d.fee)}</b> Ablöse${d.c&&sclTxt(d.c)?' plus '+esc(sclTxt(d.c)):''} · gilt noch ${Math.max(1,d.exp-G.step+1)} Wochen <button class="btn sm" data-a="dealX" data-v="${id}">Verhandlung abbrechen</button></p>`
+   :bclForm(p,club,t)}</div></div>
    <div class="negstep ${d?'cur':'wait'}"><span class="nsn">2</span><div style="flex:1"><h3 style="margin:0 0 6px;display:block">Vertrag mit ${esc(pname(p))}</h3>${d?contract:'<p class="small mu" style="margin:0">Erst nach der Einigung mit dem Verein spricht der Spieler mit dir über Gehalt, Laufzeit und Prämien.</p>'}</div></div>`
    :`<h3>Vertragsangebot <span class="small mu" style="font-family:inherit;text-transform:none">– vereinslos, keine Ablöse</span></h3>${contract}`}
   ${p.cl>=0&&!p.ln?`<h3 style="margin-top:14px">Leihangebot (bis Saisonende)</h3><div class="row"><label>Leihgebühr ${mIn('lf',niceRound(Math.max(10000,pval(p)*.06)),130)}</label><label>Gehaltsanteil <select id="lw"><option value=".5">50 %</option><option value=".75">75 %</option><option value="1" selected>100 %</option></select></label><button class="btn" data-a="loanIn" data-v="${id}">Ausleihen</button></div>`:''}
@@ -3667,7 +3720,7 @@ function reportModal(){
  <div class="row" style="margin-top:10px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
 }
 function doFinish(res){if(G.mp)return mpTurnEnd(res);
- const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();weekReport(st,rep);
+ const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();if(res)srvAutosave(true);weekReport(st,rep);
  if(rep.dev&&!G.devOff)queue(()=>devModal(rep.dev));
  if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
 }
@@ -3803,7 +3856,8 @@ const ACT={
  looff:v=>{const p=P(+v);p.lo=0;save();playerModal(p.id,'Nicht mehr auf der Leihliste.')},
  release:v=>{const p=P(+v);if(UI.confirmRel!==p.id){UI.confirmRel=p.id;return playerModal(p.id)}const rel=niceRound(Math.max(0,p.c-G.y+1)*p.w*.5);book('Abfindungen',-rel);moveP(p,-1);UI.confirmRel=null;news(pname(p)+' wurde entlassen.','transfer');save();closeModal()},
  buy:v=>{const p=P(+v);const r=tryBuy(p.id,0,num('#bw'),+$('#by').value,readBo('bb'));save();playerModal(p.id,r.msg)},
- clubOffer:v=>{const p=P(+v);const r=clubNegotiate(p.id,num('#bf'));save();playerModal(p.id,r.msg)},
+ clubOffer:v=>{const p=P(+v);const c=$('#bc_me')?{me:num('#bc_me'),eu:num('#bc_eu'),ga:num('#bc_ga'),gn:+$('#bc_gn').value,go:num('#bc_go'),gz:+$('#bc_gz').value,rs:Math.min(50,num('#bc_rs'))}:null;UI.bcl={pid:p.id,fee:num('#bf'),c,open:!!($('#bcd')&&$('#bcd').open)};const r=clubNegotiate(p.id,num('#bf'),c);save();playerModal(p.id,r.msg)},
+ trbPl:v=>{const p=P(+v);const c=$('#bc_me')?{me:num('#bc_me'),eu:num('#bc_eu'),ga:num('#bc_ga'),gn:+$('#bc_gn').value,go:num('#bc_go'),gz:+$('#bc_gz').value,rs:Math.min(50,num('#bc_rs'))}:null;UI.bcl={pid:p.id,fee:num('#bf'),c,open:!!($('#bcd')&&$('#bcd').open)};const r=trbPlayer(p.id,num('#bf'));save();playerModal(p.id,r.msg);renderAll()},
  dealX:v=>{dealCancel(+v);save();playerModal(+v,'Die Verhandlung mit dem Verein ist beendet.')},
  liveText:()=>{UI.lmodeF='text';ACT.live()},
  live:()=>{UI.lmode=UI.lmodeF||PREF().vm||'2d';UI.lmodeF=null;UI.tvm=null;UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true,live:true}:{cup:UI.fx.cup,txt:true,live:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
@@ -4335,12 +4389,13 @@ function sellNegModal(i,msg){const o=G.offers[i];if(!o||o.loan)return closeModal
  ${row('Erfolgsprämie','wenn '+esc(b.name)+' in den nächsten '+SCL_YRS+' Saisons Meister wird',c.me?fmtM(c.me):'–',mIn('sl_me',c.me||0,130,st))}
  ${row('Europapokal-Prämie','wenn '+esc(b.name)+' sich in den nächsten '+SCL_YRS+' Saisons für den Europapokal qualifiziert',c.eu?fmtM(c.eu):'–',mIn('sl_eu',c.eu||0,130,st))}
  ${row('Einsatzprämie','einmalig, sobald er für '+esc(b.name)+' so viele Pflichtspiele absolviert hat',c.ga?fmtM(c.ga)+' / '+c.gn+' Sp.':'–',mIn('sl_ga',c.ga||0,130,st)+` nach <select id="sl_gn">${[10,20,30,50,75,100].map(n=>`<option value="${n}" ${(c.gn||20)===n?'selected':''}>${n}</option>`).join('')}</select> Spielen`)}
+ ${row('Torprämie','einmalig, sobald er für '+esc(b.name)+' so viele Pflichtspieltore erzielt hat (ca. '+String(d.gls).replace('.',',')+' pro Saison)',c.go?fmtM(c.go)+' / '+c.gz+' Tore':'–',mIn('sl_go',c.go||0,130,st)+` nach <select id="sl_gz">${[5,10,15,20,30,50].map(n=>`<option value="${n}" ${(c.gz||10)===n?'selected':''}>${n}</option>`).join('')}</select> Toren`)}
  ${row('Weiterverkaufsbeteiligung','Anteil an der Ablöse, wenn '+esc(b.name)+' ihn weiterverkauft',c.rs?c.rs+' %':'–',mIn('sl_rs',c.rs||0,70,5)+' %')}
  </tbody></table></div>
  <div class="row" style="margin-top:12px;justify-content:space-between"><span class="small mu">Einschätzung von ${esc(b.name)}: Meistertitel ${Math.round(d.me*100)} %, Europapokal ${Math.round(d.eu*100)} % (in ${SCL_YRS} Saisons), ca. ${d.gps} Pflichtspiele pro Saison. Prämien für unwahrscheinliche Erfolge kosten den Käufer wenig.</span>
  <span class="row"><button class="btn" data-a="sellNo">Ablehnen</button><button class="btn" data-a="sellGo">Forderung stellen</button><button class="btn on" data-a="sellAcc">Angebot annehmen</button></span></div>`,true)}
 Object.assign(ACT,{sellNeg:v=>sellNegModal(+v),
- sellGo:()=>{const i=UI.sln;const c={me:num('#sl_me'),eu:num('#sl_eu'),ga:num('#sl_ga'),gn:+$('#sl_gn').value,rs:Math.min(50,num('#sl_rs'))};const r=sellNegotiate(i,num('#sl_fee'),c);save();if(r.gone){closeModal();toast(r.msg);renderAll();return}sellNegModal(i,r.msg);renderAll()},
+ sellGo:()=>{const i=UI.sln;const c={me:num('#sl_me'),eu:num('#sl_eu'),ga:num('#sl_ga'),gn:+$('#sl_gn').value,go:num('#sl_go'),gz:+$('#sl_gz').value,rs:Math.min(50,num('#sl_rs'))};const r=sellNegotiate(i,num('#sl_fee'),c);save();if(r.gone){closeModal();toast(r.msg);renderAll();return}sellNegModal(i,r.msg);renderAll()},
  sellAcc:()=>{const i=UI.sln;closeModal();ACT.offerYes(String(i))},
  sellNo:()=>{const i=UI.sln;closeModal();ACT.offerNo(String(i))}});
 // ---------- Jugendturniere: Planung, Turnierseite, Live-Finale ----------
@@ -4700,7 +4755,7 @@ Object.assign(ACT,{mcNeg:()=>mcModal(),mcGo:()=>{const r=mcNeg(num('#mcn_w'),+$(
 function sqWarnHTML(mini){const is=squadIssues();if(!is.length)return '';return `<div class="card" style="margin:${mini?'12px 0 0':'0 0 14px'};border-left:4px solid var(--acc);background:#fff4f2"><b>⚠️ Kaderwarnung</b><ul style="margin:6px 0 0;padding-left:20px">${is.map(t=>`<li class="small">${esc(t)}</li>`).join('')}</ul><div class="row" style="margin-top:8px;gap:6px"><button class="btn sm red" data-a="nav" data-v="transfer">Zum Transfermarkt</button><button class="btn sm" data-a="nav" data-v="nachwuchs">Nachwuchs</button>${resOn()?'<button class="btn sm" data-a="sqU23">U23</button>':''}</div></div>`}
 function trbHTML(){if(!G.trb)return '';const t=G.trb;const left=trbLeft();const tot=t.v+t.sale;const pct=tot?Math.min(100,t.used/tot*100):100;
  return `<div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div style="flex:1 1 260px"><div class="small mu">Transferbudget ${seasonLbl(G.y)} (vom Vorstand freigegeben)</div><div class="big">${fmtM(left)} <span class="small mu">frei</span></div>
- <div class="bar" style="margin:8px 0 4px;height:8px"><i style="width:${pct}%;background:${pct>85?'var(--acc)':'var(--ok)'}"></i></div><div class="small mu">Rahmen ${fmtM(t.v)} · aus Verkäufen +${fmtM(t.sale)} · ausgegeben ${fmtM(t.used)}</div></div>
+ <div class="bar" style="margin:8px 0 4px;height:8px"><i style="width:${pct}%;background:${pct>85?'var(--acc)':'var(--ok)'}"></i></div><div class="small mu">Rahmen ${fmtM(t.v)} · aus Verkäufen +${fmtM(t.sale)} · ausgegeben ${fmtM(t.used)}${trbPb()?' · davon '+fmtM(trbPb().v)+' nur für '+esc(pname(P(trbPb().pid))):''}</div></div>
  <div style="text-align:right">${t.ask?'<span class="small mu">Budgetanfrage in diesem Fenster bereits gestellt</span>':`<button class="btn sm" data-a="trbAsk" ${windowOpen()?'':'disabled'}>Mehr Budget beantragen</button>`}<div class="small mu" style="margin-top:6px;max-width:260px">Verkäufe erhöhen das Budget um die Hälfte der Ablöse. Zur Winterpause legt der Vorstand neu fest.</div></div></div></div>`}
 function sdProfHTML(on){const p=sdProf();const st=on?'':'opacity:.55;pointer-events:none';const sel='style="margin-top:4px;font-size:13px;min-height:32px;padding:3px 6px"';
  return `<div class="row" style="gap:6px;margin-top:6px;${st}"><select data-ch="sdpos" ${sel}><option value="auto" ${p.pos==='auto'?'selected':''}>Position: wo es fehlt</option>${POS.map(k=>`<option value="${k}" ${p.pos===k?'selected':''}>${k} · ${POSN[k]}</option>`).join('')}</select>
