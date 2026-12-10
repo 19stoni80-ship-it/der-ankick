@@ -900,7 +900,7 @@ function spWeek(){const s=G.sp;if(!s)return;const now=G.step;const prem=UC().ts>
   const keep=L.filter(o=>o.exp>now);if(k==='m')L.filter(o=>o.exp<=now).forEach(o=>out.push(o.n));s[lst]=keep}
  if(out.length)news((out.length>1?'Die Sponsoren '+out.join(', ')+' haben ihre Angebote':'Der Sponsor '+out[0]+' hat sein Angebot')+' für das Trikot zurückgezogen.','board');
  if(s.main)s.offers=[];if(s.stad)s.so=[];if(s.taf)s.ao=[];if(!s.ban.includes(null))s.bo=[];
- const used=new Set([s.main&&s.main.n,s.stad&&s.stad.n,...s.ban.filter(Boolean).map(b=>b.n),...s.offers.map(o=>o.n),...s.bo.map(o=>o.n)]);
+ const used=new Set([s.main&&s.main.n,s.stad&&s.stad.n,...s.ban.filter(Boolean).map(b=>b.n),...s.offers.map(o=>o.n),...s.bo.map(o=>o.n),...Object.keys(s.dec||{}).filter(n=>now-s.dec[n]<10)]);
  const pickName=pool=>shuffle(pool.filter(x=>!used.has(x)))[0];
  const add=(lst,o,f)=>{if(o.n===SP_ES||o.n==='Eder & Steiner Arena')spBoost(o,f,prem);o.exp=now+(o.top?ri(5,10):ri(3,9));s[lst].push(o);used.add(o.n);return o};
  const window=G.sched[now]&&(G.sched[now].k==='V'||G.sched[now].k==='W')?1.4:1;
@@ -909,6 +909,10 @@ function spWeek(){const s=G.sp;if(!s)return;const now=G.step;const prem=UC().ts>
  if(!s.taf){const L=s.ao;if(L.length<4&&R()<(L.length<1?.5:.2)){const n=pickName(SPONSORS.concat(BANNAMES));if(n){const o=mkTaf(n);o.exp=now+ri(3,9);L.push(o);used.add(n)}}}
  if(s.ban.includes(null)){const L=s.bo;let tries=L.length<3?2:L.length<7?1:0;while(tries--&&R()<(L.length<3?.7:.3)*window){const n=!L.some(o=>o.n===SP_ES)&&R()<.08?SP_ES:pickName(SPONSORS.concat(BANNAMES));if(!n)break;add('bo',mkBan(n),2.2)}}
 }
+// Angebot direkt ablehnen; der Sponsor meldet sich ein paar Wochen nicht mehr
+function spDecline(k,i){const s=G.sp;const L=spList(k);const o=L[i];if(!o)return'';L.splice(i,1);s.dec=s.dec||{};s.dec[o.n]=G.step;
+ if(k==='m'&&!s.main&&!L.length){const used=new Set([o.n,...Object.keys(s.dec)]);const n=shuffle(SPONSORS.filter(x=>!used.has(x)))[0];if(n){const x=mkMain(n);x.exp=G.step+ri(3,8);L.push(x)}}
+ return o.n+' – Angebot abgelehnt.'}
 const spList=kind=>kind==='m'?G.sp.offers:kind==='s'?G.sp.so:kind==='a'?(G.sp.ao||(G.sp.ao=[])):G.sp.bo;
 function signSp(kind,i,fix,win,yrs){if(kind==='s'&&G.stLock&&G.y<G.stLock.until)return{ok:0,msg:'Die Namensrechte sind bis '+G.stLock.until+' an '+G.stLock.sp+' vergeben.'};const s=G.sp;const o=spList(kind)[i];if(!o)return{ok:0};const until=G.y+yrs-1;const lbl=until+'/'+String((until+1)%100).padStart(2,'0');
  if(kind==='b'){const slot=s.ban.indexOf(null);if(slot<0){o.msg='Alle Bandenflächen sind belegt. Baue das Stadion aus, um mehr Werbefläche zu bekommen.';return{ok:0}}
