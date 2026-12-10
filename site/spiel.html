@@ -289,6 +289,9 @@ textarea{width:100%;min-height:120px;background:#fff;color:var(--ink);border:1px
 .ofg{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:10px;font-size:14px}.ofg span{color:#64748b}.ofg b{text-align:right}.ofc .btn.red{margin-top:auto!important}
 .ivbar{position:relative;height:12px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,#dc2626,#f59e0b 45%,#16a34a)}.ivbar i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;background:#111;border-radius:3px;box-shadow:0 0 0 2px #fff}
 .carsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}@media (min-width:900px){.carsteps{grid-template-columns:1fr 1fr}}.carsteps>div{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px}.carsteps i{font-style:normal;font-size:24px}.carsteps span{font-size:13.5px;color:#475569}
+.pvrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln);flex-wrap:wrap}.pvrow:first-of-type{border-top:none}
+.pvg4{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.pvst .big{font-size:24px}.pvn{color:#dc2626}.pvp{color:#16a34a}
+.enbar{height:12px;border-radius:6px;background:#e2e8f0;overflow:hidden;margin:4px 0}.enbar i{display:block;height:100%}
 .dres{background:#f0fdf4;margin-bottom:12px}
 </style>
 </head>
@@ -1182,7 +1185,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
  if(st.k==='W'&&st.w===0){winterReview();trbSet('W')}squadCheck();G.conf=clamp(G.conf+(55-G.conf)*.006,0,100);
- tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();
+ tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
  return rep}
 // Woche der anderen Manager (gemeinsame Karriere): ihr Spiel, Finanzen, Mitarbeiter, Training, Angebote, Ereignisse
 function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();const res=f&&G.mp.wk&&G.mp.wk.r?G.mp.wk.r[f.h+'-'+f.a]||null:null;const rep={res,ev:[]};
@@ -1248,7 +1251,7 @@ function weeklyTraining(kind,mode){trInit();calInit();
  const gMix=ses.length?1.3*sh.tech+1*sh.kond+1*sh.takt+1*sh.schuss+.5*sh.regen:0;const rMix=4*sh.kond+10*sh.regen;
  const RT=resTrainG();
  for(const id in G.P){const p=G.P[id];if(p.cl<0)continue;if(mode==='user'&&p.cl!==G.uc)continue;if(mode==='world'&&HU(p.cl))continue;const user=p.cl===G.uc&&!(p.res&&RT);
-  let g=(p.res&&RT&&p.cl===G.uc)?RT.g*prep*(p.a>23&&G.res.foc==='jung'?.7:1):(user?1.6*gi*gMix*(.35+.65*vol)*trainMult()*hall*(1+.25*stf('co'))*(p.p==='TW'?1+.4*stf('tw'):1):1)*prep;let rec=(p.res&&RT&&p.cl===G.uc)?RT.rec:user?fr+rMix+(1-vol)*8+recBonus()+5*stf('ath')+3*stf('ern'):13;
+  let g=(p.res&&RT&&p.cl===G.uc)?RT.g*prep*(p.a>23&&G.res.foc==='jung'?.7:1):(user?1.6*gi*gMix*(.35+.65*vol)*trainMult()*pvEnF()*hall*(1+.25*stf('co'))*(p.p==='TW'?1+.4*stf('tw'):1):1)*prep;let rec=(p.res&&RT&&p.cl===G.uc)?RT.rec:user?fr+rMix+(1-vol)*8+recBonus()+5*stf('ath')+3*stf('ern'):13;
   if(p.inj>0){p.inj--;if(user&&p.inj>0&&R()<facL('tc','regen')*.08+stf('phy')*.3)p.inj--}
   if(p.a<=24&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.0065*g*(.5+R())*eliteF(p.s)*(hasT(p,'lazy')?.7:1));
   else if(p.a>=31)p.s-=.025*(p.a-30)*R()*(user?1.15-.3*Math.min(1,vol)*(1-sh.regen):1);
@@ -2850,7 +2853,7 @@ function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Mat
 function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
 function stBonusPay(kind){let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
  if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
- const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
+ const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);pvIn(m.bo[kind],'Prämie ('+{ziel:'Saisonziel',kl:'Nichtabstieg',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+')');news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
 // Verhandlung des eigenen Vertrags mit dem Vorstand
 function mcMax(){const m=G.mc;return Math.round(m.off.w*(1.06+(G.conf-50)/220)+sbVal(m.off.bo||{},m.off.yrs))}
 function mcNeg(w,yrs,bo){const m=G.mc;if(!m||!m.off)return{end:1,msg:'Es liegt kein Angebot vor.'};if(m.pat==null)m.pat=3;bo=sbClean(bo);yrs=clamp(+yrs||2,1,5);w=Math.round(w);
@@ -2859,7 +2862,7 @@ function mcNeg(w,yrs,bo){const m=G.mc;if(!m||!m.off)return{end:1,msg:'Es liegt k
  if(pk<=mx*1.2){m.pat--;if(m.pat<=0)return mcBreak();return{msg:'Der Vorstand: „So weit können wir nicht gehen. Als Gesamtpaket sind höchstens etwa '+fmtM(niceRound(mx))+' pro Jahr drin.“'}}
  m.pat-=2;if(m.pat<=0)return mcBreak();return{msg:'Der Vorstand ist irritiert: „Das ist weit von unserer Vorstellung entfernt.“'}}
 function mcBreak(){const m=G.mc;m.off=null;m.pat=null;G.conf=clamp(G.conf-5,0,100);news('Die Gespräche über deinen Vertrag sind gescheitert. Der Vorstand ist verstimmt.','board');return{end:1,msg:'Der Vorstand bricht die Verhandlungen ab. Du kannst in der nächsten Saison neu anfragen.'}}
-function mcSign(){const m=G.mc;const o=m.off;if(o.bo&&o.bo.hg)book('Trainerprämien',-o.bo.hg);m.y=Math.max(m.y,G.y)+o.yrs;m.w=o.w;m.bo=sbClean(o.bo);delete m.bo.hg;m.off=null;m.pat=null;
+function mcSign(){const m=G.mc;const o=m.off;if(o.bo&&o.bo.hg){book('Trainerprämien',-o.bo.hg);pvIn(o.bo.hg,'Handgeld')}m.y=Math.max(m.y,G.y)+o.yrs;m.w=o.w;m.bo=sbClean(o.bo);delete m.bo.hg;m.off=null;m.pat=null;
  news('Du hast deinen Vertrag bis '+seasonLbl(m.y)+' verlängert: '+fmtM(m.w)+' pro Jahr'+(Object.keys(m.bo).length?' plus Prämien':'')+'.','board');return{ok:1,end:1,msg:'Einigung! Neuer Vertrag bis '+seasonLbl(m.y)+'.'}}
 
 // ---------- Wirtschaft der KI-Vereine ----------
@@ -3050,6 +3053,63 @@ function followTry(pid,oldId){const p=P(pid);const cl=UC(),o=C(oldId);if(!p||p.c
  const ch=clamp(.45+(cl.ts-o.ts)/40+((p.mo||60)-60)/150+(G.L[cl.lg].t<G.L[o.lg].t?.15:G.L[cl.lg].t>G.L[o.lg].t?-.15:0),.1,.92);
  if(R()>ch)return{ok:0,msg:'möchte lieber bleiben'};
  book('Transfers',-fee);o.money+=fee;moveP(p,G.uc,{t:'buy',fee});p.c=Math.max(p.c||0,G.y+2);p.mo=85;news(pname(p)+' folgt dir zu '+cl.name+' ('+fmtM(fee)+' Ablöse).','transfer');return{ok:1,msg:'kommt mit ('+fmtM(fee)+' Ablöse)'}}
+// ---------- Privat: Konto, Vermögen, Wohnen, Statussymbole, Urlaub, Geldanlage ----------
+const PV_C={GER:[1,.42],AUT:[1.05,.45],ESP:[.85,.45],ENG:[1.35,.45],NED:[1.1,.49],SUI:[1.7,.3],ITA:[.9,.43],FRA:[1.1,.45],BEL:[.95,.5],BRA:[.45,.27],USA:[1.25,.37],KSA:[1,0],ARG:[.4,.35]};
+const PV_RENT=[['r1','Kleine Mietwohnung',9000,0],['r2','Gehobene Mietwohnung',22000,1],['r3','Penthouse zur Miete',60000,3]];
+const PV_BUY=[['eh','Eigentumswohnung',380000,1,1],['hs','Haus mit Garten',750000,2,1],['vi','Villa',2400000,4,1],['fm','Ferienhaus am Meer',900000,2,0],['fb','Chalet in den Bergen',1200000,3,0]];
+const PV_ITEMS=[['kw','Kleinwagen','🚗',18000,0,.08,-.12],['mk','Mittelklassewagen','🚙',45000,0,.08,-.12],['lx','Luxuslimousine','🚘',120000,2,.07,-.12],['sw','Sportwagen','🏎️',190000,3,.08,-.1],['ot','Oldtimer','🚐',90000,1,.03,.04],['uh','Luxusuhr','⌚',25000,1,0,.02],['ya','Yacht','🛥️',1500000,4,.1,-.06]];
+const PV_VAC=[['ku','Kurzurlaub',3000,15],['st','Strandurlaub',9000,30],['lr','Luxusreise',35000,50]];
+const pvCo=()=>PV_C[UC().c]||[1,.4];
+function pvEnsure(){if(G.pv)return G.pv;const w=(G.mc&&G.mc.w)||60000;G.pv={cash:Math.round(Math.max(15000,w*.5)),sav:0,fund:{u:0,nav:100,in:0},home:{k:'rent',t:'r1',cid:G.uc},props:[],items:[],en:80,h:[],led:[],vac:null,nid:1};pvRec();return G.pv}
+function pvLog(t,v){const V=G.pv;V.led.unshift({y:G.y,w:G.step,t,v:Math.round(v)});if(V.led.length>40)V.led.length=40}
+function pvIn(gross,t){const V=pvEnsure();const tax=pvCo()[1];const net=Math.round(gross*(1-tax));V.cash+=net;pvLog(t+' (brutto '+fmtM(gross)+', '+Math.round(tax*100)+' % Steuern)',net);return net}
+function pvOut(v,t){const V=pvEnsure();V.cash-=Math.round(v);pvLog(t,-v)}
+const pvPropVal=()=>G.pv.props.reduce((s,p)=>s+p.val,0),pvItemVal=()=>G.pv.items.reduce((s,i)=>s+i.val,0),pvFundVal=()=>Math.round(G.pv.fund.u*G.pv.fund.nav);
+function pvWorth(){const V=pvEnsure();return V.cash+V.sav+pvFundVal()+pvPropVal()+pvItemVal()}
+function pvRec(){const V=G.pv;V.h.push([G.y,G.step,Math.round(pvWorth())]);if(V.h.length>400)V.h.splice(0,V.h.length-400)}
+const pvLux=()=>{const V=pvEnsure();let l=V.items.reduce((s,i)=>s+(PV_ITEMS.find(x=>x[0]===i.t)||[0,0,0,0,0])[4],0);if(V.home.k==='rent')l+=(PV_RENT.find(r=>r[0]===V.home.t)||[0,0,0,0])[3];else{const p=V.props.find(x=>x.id===V.home.id);if(p)l+=(PV_BUY.find(b=>b[0]===p.t)||[0,0,0,0])[3]}return l};
+// Wie passt ein Statussymbol zum Verein? -1 bodenständig, +1 glamourös, 0 neutral
+function pvClubStyle(){const c=UC(),L=UL();const wb=aiWB(c);if(L.t>=2||c.money<wb*.6)return -1;if(L.t===1&&c.money>wb*2&&c.ts>=74)return 1;return 0}
+function pvImage(lux,what){if(lux<2)return;const st=pvClubStyle();if(st<0){G.fan=clamp((G.fan||60)-lux,0,100);G.conf=clamp(G.conf-Math.ceil(lux/2),0,100);news('Die Fans rümpfen die Nase: '+what+' passt nicht zu unserem bodenständigen Verein.','board')}else if(st>0){G.fan=clamp((G.fan||60)+1,0,100);news(what+' – die Boulevardpresse feiert deinen Stil.','board')}}
+function pvJobStart(){const V=pvEnsure();if(pvLux()===0&&pvClubStyle()<0){G.conf=clamp(G.conf+2,0,100);news('Der Vorstand schätzt deinen bescheidenen Lebensstil.','board')}}
+// Woche: Gehalt, Kosten, Wertentwicklung, Energie
+function pvWeek(st,rep){const V=pvEnsure();const n=Math.max(40,G.sched.length||60);const co=pvCo();
+ if(G.step===0&&(V.inW||V.outW)){if(V.inW)pvLog('Gehalt und Mieteinnahmen '+seasonLbl(G.y-1)+' (netto)',V.inW);if(V.outW)pvLog('Lebenshaltung, Miete und Unterhalt '+seasonLbl(G.y-1),-V.outW);V.inW=0;V.outW=0}
+ if(G.mc&&G.mc.w){const net=Math.round(G.mc.w/n*(1-co[1]));V.cash+=net;V.inW=(V.inW||0)+net}
+ let cost=0;if(V.home.k==='rent'){const r=PV_RENT.find(x=>x[0]===V.home.t)||PV_RENT[0];cost+=r[2]*co[0]/n}
+ V.props.forEach(p=>{cost+=p.val*.01/n;if(p.use==='rent'){const inc=p.val*.04/n*(1-(PV_C[p.c]||[1,.4])[1]*.5);V.cash+=inc;V.inW=(V.inW||0)+inc}p.val=Math.max(1000,Math.round(p.val*(1+(.025+(R()+R()+R()-1.5)*.05)/n)))});
+ V.items.forEach(i=>{const d=PV_ITEMS.find(x=>x[0]===i.t);if(!d)return;cost+=d[3]*d[5]/n;i.val=Math.max(Math.round(d[3]*.1),Math.round(i.val*(1+d[6]/n)))});
+ cost+=24000*co[0]/n;V.cash-=cost;V.outW=(V.outW||0)+cost;
+ if(V.cash<0)V.cash-=Math.round(-V.cash*.09/n);if(V.cash<-20000&&!V.dispo){V.dispo=1;news('Privat: Dein Konto ist im Minus – Dispozinsen fressen dein Geld. Verkaufe etwas oder spare.','board')}if(V.cash>=0)V.dispo=0;
+ V.sav=Math.round(V.sav*(1+.015/n));V.fund.nav=Math.max(5,V.fund.nav*(1+.06/n+(R()+R()+R()-1.5)*2*.15/Math.sqrt(n)));
+ const lost=rep&&rep.res&&((rep.res.h===G.uc&&rep.res.gh<rep.res.ga)||(rep.res.a===G.uc&&rep.res.ga<rep.res.gh));
+ V.en=clamp(V.en+(st.k==='V'||st.k==='W'?1.2:st.k==='N'?.6:-(.7+(lost?.5:0))),0,100);
+ if(V.en<25&&!V.tired){V.tired=1;news('Du bist ausgelaugt (Energie '+Math.round(V.en)+'). Training und Ansprachen wirken schlechter – gönn dir in der nächsten Pause Urlaub.','board')}if(V.en>40)V.tired=0;
+ if(G.step%2===0)pvRec()}
+const pvEnF=()=>G.pv?.9+.15*G.pv.en/100:1;
+const pvBreak=()=>{const st=G.sched&&G.sched[G.step];return st&&(st.k==='V'||st.k==='W')?st.k:null};
+// Aktionen
+function pvRent(t){const V=pvEnsure();const r=PV_RENT.find(x=>x[0]===t);if(!r)return'Unbekannt.';if(V.home.k==='own'){const p=V.props.find(x=>x.id===V.home.id);if(p)p.use='empty'}V.home={k:'rent',t,cid:G.uc};pvLog('Umzug: '+r[1],0);pvImage(r[3],'Dein neues '+r[1]);pvRec();return'Du wohnst jetzt in: '+r[1]+'.'}
+function pvBuy(t){const V=pvEnsure();const b=PV_BUY.find(x=>x[0]===t);if(!b)return'Unbekannt.';const price=niceRound(b[2]*pvCo()[0]);if(V.cash<price)return'Dafür reicht dein Geld nicht ('+fmtM(price)+').';
+ const p={id:V.nid++,t,c:UC().c,city:UC().name,buy:price,val:price,use:'empty',y:G.y};V.props.push(p);pvOut(price,'Kauf: '+b[1]);if(b[4]){if(V.home.k==='own'){const q=V.props.find(x=>x.id===V.home.id);if(q)q.use='empty'}V.home={k:'own',id:p.id};p.use='self'}
+ pvImage(b[3],(b[4]?'Deine neue ':'Dein ')+b[1]);pvRec();return b[1]+' gekauft'+(b[4]?' – du wohnst jetzt dort.':'.')}
+function pvProp(id,act){const V=pvEnsure();const p=V.props.find(x=>x.id===id);if(!p)return'Unbekannt.';const b=PV_BUY.find(x=>x[0]===p.t);
+ if(act==='sell'){if(V.home.k==='own'&&V.home.id===id)V.home={k:'rent',t:'r1',cid:G.uc};const v=Math.round(p.val*.95);V.cash+=v;pvLog('Verkauf: '+b[1]+' (5 % Gebühren)',v);V.props=V.props.filter(x=>x!==p);pvRec();return b[1]+' für '+fmtM(v)+' verkauft.'}
+ if(act==='self'){if(!b[4])return'Ein Ferienhaus ist kein Hauptwohnsitz.';if(p.c!==UC().c||p.city!==UC().name)return'Zu weit weg vom Verein – wohnen kannst du nur in der Nähe.';if(V.home.k==='own'){const q=V.props.find(x=>x.id===V.home.id);if(q)q.use='empty'}V.home={k:'own',id};p.use='self';return'Du wohnst jetzt in deiner '+b[1]+'.'}
+ if(act==='rent'){if(V.home.k==='own'&&V.home.id===id)V.home={k:'rent',t:'r1',cid:G.uc};p.use='rent';return b[1]+' wird jetzt vermietet.'}
+ if(act==='empty'){if(V.home.k==='own'&&V.home.id===id)return'Du wohnst dort – zieh erst um.';p.use='empty';return b[1]+' steht jetzt leer.'}return''}
+function pvItemBuy(t){const V=pvEnsure();const d=PV_ITEMS.find(x=>x[0]===t);if(!d)return'Unbekannt.';if(V.cash<d[3])return'Dafür reicht dein Geld nicht.';V.items.push({id:V.nid++,t,val:d[3],y:G.y});pvOut(d[3],'Kauf: '+d[1]);pvImage(d[4],'Dein neuer '+d[1]);pvRec();return d[1]+' gekauft.'}
+function pvItemSell(id){const V=pvEnsure();const i=V.items.find(x=>x.id===id);if(!i)return'';const d=PV_ITEMS.find(x=>x[0]===i.t);V.cash+=i.val;pvLog('Verkauf: '+d[1],i.val);V.items=V.items.filter(x=>x!==i);pvRec();return d[1]+' für '+fmtM(i.val)+' verkauft.'}
+function pvMoney(k,amt){const V=pvEnsure();amt=Math.round(amt||0);if(amt<=0)return'Gib einen Betrag ein.';
+ if(k==='sIn'){if(V.cash<amt)return'So viel Bargeld hast du nicht.';V.cash-=amt;V.sav+=amt;return fmtM(amt)+' aufs Sparkonto gelegt.'}
+ if(k==='sOut'){amt=Math.min(amt,V.sav);V.sav-=amt;V.cash+=amt;return fmtM(amt)+' vom Sparkonto abgehoben.'}
+ if(k==='fIn'){if(V.cash<amt)return'So viel Bargeld hast du nicht.';V.cash-=amt;V.fund.u+=amt/V.fund.nav;V.fund.in+=amt;return'Fondsanteile für '+fmtM(amt)+' gekauft.'}
+ if(k==='fOut'){const val=pvFundVal();amt=Math.min(amt,val);const u=amt/V.fund.nav;V.fund.in=Math.max(0,V.fund.in*(1-u/Math.max(1e-9,V.fund.u)));V.fund.u-=u;V.cash+=amt;return'Fondsanteile für '+fmtM(amt)+' verkauft.'}return''}
+function pvVacation(t){const V=pvEnsure();const k=pvBreak();if(!k)return'Urlaub geht nur in der Sommer- oder Winterpause.';const tag=G.y+':'+k;if(V.vac===tag)return'In dieser Pause warst du schon im Urlaub.';
+ const v=PV_VAC.find(x=>x[0]===t);if(!v)return'';const own=V.props.some(p=>!(PV_BUY.find(b=>b[0]===p.t)||[])[4]);const cost=Math.round(v[2]*(own?.4:1));if(V.cash<cost)return'Dafür reicht dein Geld nicht.';
+ pvOut(cost,v[1]+(own?' im eigenen Ferienhaus':''));V.en=clamp(V.en+v[3]+(own?10:0),0,100);V.vac=tag;return v[1]+' gebucht – Energie jetzt '+Math.round(V.en)+'.'}
+// Umzug bei Vereinswechsel: gemietet → automatisch; eigene Wohnung → Entscheidung
+function pvMoveNeed(){const V=pvEnsure();if(V.home.k==='rent'){const r=PV_RENT.find(x=>x[0]===V.home.t)||PV_RENT[0];V.home.cid=G.uc;news('Umzug: Du mietest wieder eine '+r[1]+' in der Nähe von '+UC().name+'.','board');return null}const p=V.props.find(x=>x.id===V.home.id);if(!p||(p.c===UC().c&&p.city===UC().name))return null;return p}
 
 // ===== OBERFLÄCHE =====
 {
@@ -3077,7 +3137,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='628d9c6dd1ad';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='321c2a88321f';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3144,7 +3204,7 @@ function renderStart(){
 }
 
 // ---------- Hauptlayout ----------
-const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['karriere','Karriere'],['duell','Duell ⚔️'],['optionen','Optionen']];
+const NAV=[['buero','News'],['kader','Kader'],['aufst','Aufstellung'],['training','Training'],['kalender','Kalender'],['transfer','Transfermarkt'],['nachwuchs','Nachwuchs'],['staff','Mitarbeiter'],['finanzen','Finanzen'],['sponsoren','Sponsoren'],['gelaende','Vereinsgelände'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['karriere','Karriere'],['privat','Privat'],['duell','Duell ⚔️'],['optionen','Optionen']];
 function renderAll(){
  if(UI.duel)return;
  if(!G||G.uc==null){renderStart();return}
@@ -4966,17 +5026,18 @@ function careerGo(){const T=UI.car.cur;const w=Math.round(num('#jn_w')),yrs=clam
  if(pk<=mx*1.2){T.pat--;if(T.pat<=0)return careerFail();return careerNegModal('„So weit können wir nicht gehen. Als Gesamtpaket sind höchstens etwa '+fmtM(niceRound(mx))+' pro Jahr drin.“')}
  T.pat-=2;if(T.pat<=0)return careerFail();careerNegModal('„Das ist weit von unserer Vorstellung entfernt.“')}
 function careerFail(){const K=UI.car;if(K.mode==='start')G.uc=null;const id=K.cur.id;K.offers=K.offers.filter(x=>x!==id);K.gone.push(id);K.cur=null;careerOffersModal(C(id).name+' hat die Gespräche abgebrochen und sich für einen anderen Trainer entschieden.')}
-function careerSign(ct){const K=UI.car,T=K.cur;const id=T.id;const mc={y:G.y+ct.yrs-1,w:ct.w,off:null,ask:0,bo:sbClean(ct.bo||{})};if(mc.bo.hg)delete mc.bo.hg;
+function careerSign(ct){const K=UI.car,T=K.cur;const id=T.id;const mc={y:G.y+ct.yrs-1,w:ct.w,off:null,ask:0,bo:sbClean(ct.bo||{})};const hg=mc.bo.hg||0;if(mc.bo.hg)delete mc.bo.hg;
  if(K.mode==='start'){G.uc=id;initClubState();ntInit();G.conf=clamp(Math.round(60+4*T.s),45,75);G.fan=60;G.mrep=30;G.mc=mc;G.yl=1;G.tp=TR_PRESET.std[1].map(d=>d.slice());G.trainInt=1;G.loan=0;
   G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));startSeason();calInit();G.startD=G.cal.dates[0];
-  news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+' – Vertrag bis '+seasonLbl(mc.y)+', '+fmtM(mc.w)+' pro Jahr.','board');G.car=[{cid:id,club:UC().name,y:G.y,how:'Start'}];
+  news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+' – Vertrag bis '+seasonLbl(mc.y)+', '+fmtM(mc.w)+' pro Jahr.','board');G.car=[{cid:id,club:UC().name,y:G.y,how:'Start'}];G.pv=null;pvEnsure();G.pv.cash=15000;G.pv.h=[];pvRec();if(hg){book('Trainerprämien',-hg);pvIn(hg,'Handgeld')}pvJobStart();
   UI.car=null;ensureXI();UI.scr='sponsoren';save();closeModal();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.');return}
  // Vereinswechsel während der Karriere
  const old=G.uc,oldName=UC().name,fired=K.fired;if(!G.car)G.car=[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
  if(fired&&UI.firedWhy!=='vertrag'){G.fireBan=G.fireBan||{};G.fireBan[old]=G.y}
  takeJob(id);G.mc=mc;G.conf=clamp(Math.round(60+4*T.s),45,75);G.car.push({cid:id,club:UC().name,y:G.y,how:fired?(UI.firedWhy==='vertrag'?'Vertragsende':'nach Entlassung'):'Wechsel',from:oldName});
  if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');
- ensureXI();UI.firedWhy=null;save();UI.car={mode:'follow',old,sel:[]};followModal()}
+ if(hg){book('Trainerprämien',-hg);pvIn(hg,'Handgeld')}pvJobStart();const mv=pvMoveNeed();
+ ensureXI();UI.firedWhy=null;save();UI.car={mode:'follow',old,sel:[]};if(mv)pvMoveModal(mv);else followModal()}
 function followModal(res){const K=UI.car;const o=C(K.old);const sq=o.sq.map(P).filter(p=>p&&!p.ln).sort((a,b)=>b.s-a.s).slice(0,18);
  if(res)return modal(`<h2>Wunschspieler</h2>${res.map(r=>`<div class="card" style="margin-bottom:6px"><b>${esc(r.n)}</b> ${r.ok?'<span class="tag g">kommt mit</span>':'<span class="tag r">bleibt</span>'} <span class="small mu">${esc(r.msg)}</span></div>`).join('')}<div class="row" style="margin-top:12px"><button class="btn red" data-a="carDone">Weiter</button></div>`);
  modal(`<h2>Wunschspieler mitnehmen</h2><p class="mu" style="margin:0 0 10px">Bis zu 2 Spieler von ${esc(o.name)} kannst du fragen, ob sie dir folgen. Der Verein bekommt 70 % des Marktwerts. Ob ein Spieler mitkommt, hängt von seiner Laune und vom neuen Verein ab.</p>
@@ -5002,6 +5063,41 @@ SCR.karriere=()=>{const h=G.hist||[];const car=G.car&&G.car.length?G.car:[{cid:G
   <p class="small mu" style="margin:12px 0 0">Der Ruf steigt mit Erfolgen und erfüllten Zielen. Je besser er ist, desto größere Vereine melden sich.</p></div>
   <div class="card"><h3>Stationen</h3>${car.slice().reverse().map((s,i)=>{const c=C(s.cid);return `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px">${c?badge(c,30):''}<div><b>${esc(s.club)}</b><div class="small mu">ab ${seasonLbl(s.y)} · ${esc(s.how)}${s.from?' (vorher '+esc(s.from)+')':''}</div></div>${i===0?'<span class="tag g" style="margin-left:auto">aktuell</span>':''}</div>`}).join('')}</div></div>
   <div class="card scroll" style="margin-top:14px"><h3>Saison für Saison</h3>${h.length?`<table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th><th>Titel</th></tr></thead><tbody>${h.map(x=>{const t=[x.champs&&x.champs[x.lg]===x.uc?'🏆 Meister':'',x.cup===x.uc?'🥇 Pokal':'',...Object.keys(x.eu||{}).filter(k=>x.eu[k]===x.uc).map(k=>'⭐ '+EU_NAMES[k])].filter(Boolean).join(' · ');return `<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td><td class="small">${t}</td></tr>`}).join('')}</tbody></table>`:'<p class="mu">Erscheint nach deiner ersten Saison.</p>'}</div>`};
+
+// ---------- Privat-Bildschirm ----------
+function pvCurve(){const h=G.pv.h;if(h.length<2)return '<p class="small mu">Die Kurve wächst mit jeder Spielwoche.</p>';const W=640,H=170,vs=h.map(x=>x[2]);const mn=Math.min(0,...vs),mx=Math.max(...vs,1);const X=i=>8+i*(W-16)/(h.length-1),Y=v=>H-18-(v-mn)/(mx-mn||1)*(H-34);
+ const pts=h.map((x,i)=>X(i).toFixed(1)+','+Y(x[2]).toFixed(1)).join(' ');const yrs=[];h.forEach((x,i)=>{if(i&&x[0]!==h[i-1][0])yrs.push([i,x[0]])});
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><line x1="8" x2="${W-8}" y1="${Y(0)}" y2="${Y(0)}" stroke="#cbd5e1" stroke-dasharray="3 3"/>${yrs.map(([i,y])=>`<line x1="${X(i)}" x2="${X(i)}" y1="8" y2="${H-18}" stroke="#e2e8f0"/><text x="${X(i)+3}" y="${H-4}" font-size="11" fill="#64748b">${seasonLbl(y)}</text>`).join('')}<polyline points="${pts}" fill="none" stroke="#16a34a" stroke-width="2.5"/><text x="${W-8}" y="16" text-anchor="end" font-size="12" fill="#0f172a" font-weight="700">${fmtM(vs[vs.length-1])}</text></svg>`}
+function pvEnBar(){const e=Math.round(G.pv.en);return `<div class="row" style="justify-content:space-between"><span>Energie</span><b>${e}</b></div><div class="enbar"><i style="width:${e}%;background:${e<25?'#dc2626':e<50?'#f59e0b':'#16a34a'}"></i></div><div class="small mu">Training wirkt ${Math.round((pvEnF()-1)*100)>=0?'+':''}${Math.round((pvEnF()-1)*100)} %</div>`}
+SCR.privat=()=>{const V=pvEnsure();const co=pvCo();const t=UI.pvt||'ov';const n=Math.max(40,G.sched.length||60);
+ const nav=subnav([['ov','Übersicht'],['wohnen','Wohnen'],['garage','Garage'],['anlagen','Geldanlage'],['urlaub','Urlaub']],t,'pvTab');
+ const home=V.home.k==='rent'?(PV_RENT.find(r=>r[0]===V.home.t)||PV_RENT[0])[1]+' (Miete)':(()=>{const p=V.props.find(x=>x.id===V.home.id);return p?(PV_BUY.find(b=>b[0]===p.t)||['',''])[1]+' (Eigentum)':'–'})();
+ const inc=Math.round(((G.mc&&G.mc.w)||0)*(1-co[1]));
+ let body='';
+ if(t==='ov'){body=`<div class="pvg4" style="margin-bottom:12px">${[['Vermögen',fmtM(pvWorth())],['Bargeld',fmtM(V.cash)],['Immobilien',fmtM(pvPropVal())],['Anlagen',fmtM(V.sav+pvFundVal())]].map(([a,b])=>`<div class="card pvst"><div class="small mu">${a}</div><div class="big">${b}</div></div>`).join('')}</div>
+  <div class="grid g2"><div class="card"><h3>Vermögen</h3>${pvCurve()}</div><div class="card"><h3>Du</h3><p style="margin:0 0 6px">Wohnung: <b>${esc(home)}</b></p><p style="margin:0 0 10px" class="small">Gehalt netto: <b>${fmtM(inc)}</b> pro Jahr (${Math.round(co[1]*100)} % Steuern in ${esc(COUNTRIES.find(c=>c.c===UC().c)?.n||'')})</p>${pvEnBar()}<p class="small mu" style="margin:8px 0 0">Garage: ${V.items.length?V.items.map(i=>(PV_ITEMS.find(x=>x[0]===i.t)||[])[2]).join(' '):'leer'} · Lebensstil ${pvLux()} von 10</p></div></div>
+  <div class="card" style="margin-top:12px"><h3>Letzte Buchungen</h3>${V.led.length?`<table><tbody>${V.led.slice(0,12).map(l=>`<tr><td class="small mu">${seasonLbl(l.y)}</td><td>${esc(l.t)}</td><td class="num ${l.v<0?'pvn':'pvp'}">${l.v?(l.v>0?'+':'')+fmtM(l.v):''}</td></tr>`).join('')}</tbody></table>`:'<p class="small mu">Noch keine. Gehalt und Lebenshaltung laufen jede Woche automatisch.</p>'}</div>`}
+ if(t==='wohnen'){const st=pvClubStyle();body=`<div class="grid g2"><div class="card"><h3>Mieten</h3><p class="small mu">In der Nähe von ${esc(UC().name)} · Preise pro Jahr</p>${PV_RENT.map(r=>{const cur=V.home.k==='rent'&&V.home.t===r[0];return `<div class="pvrow"><span><b>${r[1]}</b><span class="small mu"> · ${fmtM(niceRound(r[2]*co[0]))}/Jahr${r[3]?' · Lebensstil +'+r[3]:''}</span></span>${cur?'<span class="tag g">deine Wohnung</span>':`<button class="btn sm" data-a="pvRent" data-v="${r[0]}">Einziehen</button>`}</div>`}).join('')}</div>
+  <div class="card"><h3>Kaufen</h3><p class="small mu">Preise in ${esc(COUNTRIES.find(c=>c.c===UC().c)?.n||'')} · Bargeld: ${fmtM(V.cash)}</p>${PV_BUY.map(b=>`<div class="pvrow"><span><b>${b[1]}</b><span class="small mu"> · ${fmtM(niceRound(b[2]*co[0]))}${b[4]?'':' · Ferienhaus: Urlaub günstiger'}${b[3]>=2&&st<0?' · <span style="color:#b45309">Fans könnten das protzig finden</span>':''}</span></span><button class="btn sm" data-a="pvBuy" data-v="${b[0]}" ${V.cash<niceRound(b[2]*co[0])?'disabled':''}>Kaufen</button></div>`).join('')}</div></div>
+  <div class="card" style="margin-top:12px"><h3>Deine Immobilien</h3>${V.props.length?V.props.map(p=>{const b=PV_BUY.find(x=>x[0]===p.t);const u={self:'du wohnst hier',rent:'vermietet (+4 %/Jahr)',empty:'steht leer'}[p.use];const d=p.val-p.buy;return `<div class="pvrow"><span><b>${b[1]}</b> <span class="small mu">bei ${esc(p.city)} · Wert ${fmtM(p.val)} (<span class="${d<0?'pvn':'pvp'}">${d>=0?'+':''}${fmtM(d)}</span>) · ${u}</span></span><span class="row" style="gap:4px">${p.use!=='self'&&b[4]?`<button class="btn sm" data-a="pvProp" data-v="${p.id}:self">Einziehen</button>`:''}${p.use!=='rent'?`<button class="btn sm" data-a="pvProp" data-v="${p.id}:rent">Vermieten</button>`:''}${p.use==='rent'?`<button class="btn sm" data-a="pvProp" data-v="${p.id}:empty">Leer stehen</button>`:''}<button class="btn sm" data-a="pvProp" data-v="${p.id}:sell">Verkaufen</button></span></div>`}).join(''):'<p class="small mu">Noch keine. Eine eigene Wohnung spart die Miete und kann an Wert gewinnen. Kosten: 1 % des Werts pro Jahr.</p>'}</div>`}
+ if(t==='garage'){const st=pvClubStyle();body=`<div class="card" style="margin-bottom:12px"><p class="small" style="margin:0">${st<0?'Dein Verein ist <b>bodenständig</b>: Protzige Anschaffungen (Lebensstil ab +2) kosten Sympathie bei Fans und Vorstand.':st>0?'Dein Verein ist <b>glamourös</b>: Luxus kommt bei Fans und Presse gut an.':'Bei deinem Verein fällt ein bisschen Luxus nicht weiter auf.'}</p></div>
+  <div class="grid g2"><div class="card"><h3>Deine Garage</h3>${V.items.length?V.items.map(i=>{const d=PV_ITEMS.find(x=>x[0]===i.t);return `<div class="pvrow"><span>${d[2]} <b>${d[1]}</b> <span class="small mu">Wert ${fmtM(i.val)} · Unterhalt ${fmtM(Math.round(d[3]*d[5]))}/Jahr</span></span><button class="btn sm" data-a="pvSellI" data-v="${i.id}">Verkaufen</button></div>`}).join(''):'<p class="small mu">Noch leer.</p>'}</div>
+  <div class="card"><h3>Händler</h3>${PV_ITEMS.map(d=>`<div class="pvrow"><span>${d[2]} <b>${d[1]}</b> <span class="small mu">${fmtM(d[3])}${d[4]?' · Lebensstil +'+d[4]:''}${d[6]>0?' · gewinnt an Wert':''}</span></span><button class="btn sm" data-a="pvBuyI" data-v="${d[0]}" ${V.cash<d[3]?'disabled':''}>Kaufen</button></div>`).join('')}</div></div>`}
+ if(t==='anlagen'){const fv=pvFundVal();const perf=V.fund.in?Math.round((fv/V.fund.in-1)*100):0;body=`<div class="grid g2"><div class="card"><h3>Sparkonto</h3><div class="big">${fmtM(V.sav)}</div><p class="small mu">1,5 % Zinsen pro Jahr, kein Risiko.</p><div class="row" style="gap:6px">${mIn('pv_s',10000,120,5000)}<button class="btn sm" data-a="pvMoney" data-v="sIn">Einzahlen</button><button class="btn sm" data-a="pvMoney" data-v="sOut">Abheben</button></div></div>
+  <div class="card"><h3>Aktienfonds</h3><div class="big">${fmtM(fv)}</div><p class="small mu">Langfristig etwa 6 % pro Jahr – kann aber deutlich schwanken. Kurs: ${V.fund.nav.toFixed(1)}${V.fund.in?` · Ergebnis: <span class="${perf<0?'pvn':'pvp'}">${perf>=0?'+':''}${perf} %</span>`:''}</p><div class="row" style="gap:6px">${mIn('pv_f',10000,120,5000)}<button class="btn sm" data-a="pvMoney" data-v="fIn">Kaufen</button><button class="btn sm" data-a="pvMoney" data-v="fOut">Verkaufen</button></div></div></div><p class="small mu">Bargeld: ${fmtM(V.cash)}</p>`}
+ if(t==='urlaub'){const k=pvBreak();const done=V.vac===G.y+':'+k;const own=V.props.some(p=>!(PV_BUY.find(b=>b[0]===p.t)||[])[4]);
+  body=`<div class="grid g2"><div class="card"><h3>Deine Energie</h3>${pvEnBar()}<p class="small mu" style="margin:8px 0 0">Während der Saison sinkt die Energie jede Woche, nach Niederlagen etwas mehr. In den Pausen erholst du dich ein wenig – richtig auftanken kannst du im Urlaub.</p></div>
+  <div class="card"><h3>Urlaub buchen</h3>${!k?'<p class="mu">Urlaub geht nur in der Sommervorbereitung oder in der Winterpause.</p>':done?'<p class="mu">In dieser Pause warst du schon im Urlaub.</p>':PV_VAC.map(v=>{const c=Math.round(v[2]*(own?.4:1));return `<div class="pvrow"><span><b>${v[1]}</b> <span class="small mu">${fmtM(c)} · Energie +${v[3]+(own?10:0)}</span></span><button class="btn sm" data-a="pvVac" data-v="${v[0]}" ${V.cash<c?'disabled':''}>Buchen</button></div>`}).join('')+(own?'<p class="small mu">Mit eigenem Ferienhaus günstiger und erholsamer.</p>':'')}</div></div>`}
+ return `<h2>Privat</h2>${nav}${body}`};
+function pvMoveModal(p){const b=PV_BUY.find(x=>x[0]===p.t);modal(`<h2>Umzug</h2><p>Du wechselst zu <b>${esc(UC().name)}</b>. Was passiert mit deiner ${esc(b[1])} bei ${esc(p.city)} (Wert ${fmtM(p.val)})?</p>
+ <div class="grid" style="gap:8px"><button class="btn" data-a="pvMv" data-v="sell">Verkaufen – ${fmtM(Math.round(p.val*.95))} nach Gebühren</button><button class="btn" data-a="pvMv" data-v="rent">Vermieten – etwa ${fmtM(Math.round(p.val*.04))} pro Jahr</button><button class="btn" data-a="pvMv" data-v="empty">Behalten und leer stehen lassen</button></div><p class="small mu" style="margin:8px 0 0">Am neuen Ort mietest du zunächst eine kleine Wohnung.</p>`)}
+Object.assign(ACT,{pvTab:v=>{UI.pvt=v;renderAll()},
+ pvRent:v=>{toast(pvRent(v));save();renderAll()},pvBuy:v=>{toast(pvBuy(v));save();renderAll()},
+ pvProp:v=>{const[id,a]=v.split(':');toast(pvProp(+id,a));save();renderAll()},
+ pvBuyI:v=>{toast(pvItemBuy(v));save();renderAll()},pvSellI:v=>{toast(pvItemSell(+v));save();renderAll()},
+ pvMoney:v=>{toast(pvMoney(v,num(v[0]==='s'?'#pv_s':'#pv_f')));save();renderAll()},
+ pvVac:v=>{toast(pvVacation(v));save();renderAll()},
+ pvMv:v=>{const V=G.pv;const p=V.props.find(x=>x.id===V.home.id);V.home={k:'rent',t:'r1',cid:G.uc};if(p){p.use='empty';if(v==='sell')toast(pvProp(p.id,'sell'));else if(v==='rent')toast(pvProp(p.id,'rent'))}news('Umzug: Du mietest eine kleine Wohnung in der Nähe von '+UC().name+'.','board');save();followModal()}});
 
 G=null;renderStart();srvInit().then(async()=>{if(SRV.on&&!UI.start.name)UI.start.name=SRV.user.display||'';const v=await readSave();const m=await slotsRead();UI.hasSave=!!v||!!UI.srvAuto;UI.svAny=m.some(Boolean);if(!G)renderStart()});
 }
