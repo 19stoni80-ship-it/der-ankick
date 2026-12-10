@@ -302,10 +302,10 @@ SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">${prefCardHTML()}
 
 // ---------- Spielerkarte ----------
 function boForm(p,pre){const b=p.bo||{};const ex=bonusExp(p);const B=Object.fromEntries(BONI.map(x=>[x[0],x]));const def=['TW','IV','AV'].includes(p.p);
- const grp=[['Einmalzahlungen',['hg','nat']],['Leistungsprämien',['se','pkt','tor','vor','zn']],['Erfolgsprämien',['meist','pok','int']]];
- const st=k=>k==='hg'?stepFor(p.w*.3):['meist','pok','int','nat'].includes(k)?stepFor(p.w*.15):stepFor(p.w/60);
+ const grp=[['Einmalzahlungen',['hg','nat']],['Leistungsprämien',['se','pkt','tor','vor','zn']],['Erfolgsprämien',['kl','meist','pok','int']]];
+ const st=k=>k==='hg'?stepFor(p.w*.3):['kl','meist','pok','int','nat'].includes(k)?stepFor(p.w*.15):stepFor(p.w/60);
  const row=k=>{if(!B[k]||(k==='zn'&&!def))return '';const[,n,d]=B[k];const v=k==='hg'?0:(b[k]||0);
-  return `<tr><td><b>${n}</b><div class="small mu">${d}</div></td><td class="num small">${k==='hg'?'einmalig':k==='nat'&&p.natp?'schon Nationalspieler':['nat','meist','pok','int'].includes(k)?Math.round((ex[k]||0)*100)+' % Chance':(ex[k]||0)<.05?'kaum':((ex[k]>=10?Math.round(ex[k]):ex[k].toLocaleString('de-DE',{maximumFractionDigits:1}))+'× /Saison')}</td><td style="white-space:nowrap">${mIn(pre+'_'+k,v,110,st(k))}</td><td class="num small" id="${pre}_e_${k}">–</td></tr>`};
+  return `<tr><td><b>${n}</b><div class="small mu">${d}</div></td><td class="num small">${k==='hg'?'einmalig':k==='nat'&&p.natp?'schon Nationalspieler':['nat','kl','meist','pok','int'].includes(k)?Math.round((ex[k]||0)*100)+' % Chance':(ex[k]||0)<.05?'kaum':((ex[k]>=10?Math.round(ex[k]):ex[k].toLocaleString('de-DE',{maximumFractionDigits:1}))+'× /Saison')}</td><td style="white-space:nowrap">${mIn(pre+'_'+k,v,110,st(k))}</td><td class="num small" id="${pre}_e_${k}">–</td></tr>`};
  return `<div class="card boni2"><h3 style="margin:0 0 4px">Prämien <span class="small mu" style="font-family:inherit;text-transform:none;font-weight:400">– zählen mit dem erwarteten Wert zur Gehaltsforderung</span></h3><table class="botab"><thead><tr><th>Prämie</th><th class="num">erwartet</th><th>Betrag (€)</th><th class="num">≈ pro Saison</th></tr></thead><tbody>${grp.map(([g,ks])=>{const r=ks.map(row).join('');return r?`<tr class="bogrp"><td colspan="4">${g}</td></tr>${r}`:''}).join('')}</tbody></table></div>`}
 // Gesamtpaket live berechnen (Gehalt + bewertete Prämien gegen Forderung)
 function cpBox(pre,p,mode){return `<div class="cpsum" data-pre="${pre}" data-pid="${p.id}" data-mode="${mode}"><h3 style="margin:0 0 8px">Gesamtpaket</h3><div id="${pre}_sum"></div></div>`}

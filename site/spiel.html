@@ -1407,7 +1407,7 @@ function endSeason(){
    up.forEach(([id,X])=>{X.ids=X.ids.filter(x=>x!==id)});dn.forEach(([id,X])=>{X.ids=X.ids.filter(x=>x!==id)});
    up.forEach(([id])=>{const T=dnG.slice().sort((a,b)=>a.ids.length-b.ids.length)[0];T.ids.push(id);C(id).lg=T.id;out.moves.push([id,1])});
    dn.forEach(([id])=>{const T=upG.slice().sort((a,b)=>a.ids.length-b.ids.length)[0];T.ids.push(id);C(id).lg=T.id;out.moves.push([id,-1])});}});
- const umN=()=>{const um=out.moves.find(m=>m[0]===G.uc);if(um)news(um[1]>0?'AUFSTIEG! Nächste Saison spielen wir eine Klasse höher!':'Abstieg … Der bittere Gang in die tiefere Liga.','board')};umN();if(G.mp)mpEach(i=>{outs[i].moves=out.moves;umN()});
+ const umN=()=>{const um=out.moves.find(m=>m[0]===G.uc);if(!(um&&um[1]<0)){bonusSeason('kl');stBonusPay('kl')}if(um)news(um[1]>0?'AUFSTIEG! Nächste Saison spielen wir eine Klasse höher!':'Abstieg … Der bittere Gang in die tiefere Liga.','board')};umN();if(G.mp)mpEach(i=>{outs[i].moves=out.moves;umN()});
  // Spieler: Alter, Verträge, Karriereende
  promSeasonCheck();if(G.mp)mpEach(()=>promSeasonCheck());
  G.eco={ret:0,nw:0};const LV={};const leave=(p,t)=>(LV[p.cl]=LV[p.cl]||[]).push(pname(p)+' ('+t+')');
@@ -2010,15 +2010,15 @@ function stdWeek(homeKind){const st=std(),cl=UC();const nm=k=>STD_CAT.find(x=>x[
    if(!st.warn||st.warn!==G.y){st.warn=G.y;news('Unser Flutlicht erfüllt die Auflagen nicht ('+nfE(FL_LVL[st.fl].lux)+' statt '+nfE(FL_LVL[need].lux)+' Lux). Bei jedem Heimspiel wird eine Strafe fällig.','board')}}}}
 
 // ---------- Vertragsboni ----------
-const BONI=[['hg','Handgeld','einmalig bei Unterschrift'],['se','Startelfprämie','je Spiel in der Startelf'],['pkt','Punkteprämie','je Punkt, wenn im Spieltagskader'],['tor','Torbonus','je Tor'],['vor','Vorlagenbonus','je Vorlage'],['zn','Zu-null-Bonus','je Spiel ohne Gegentor (Torwart und Abwehr)'],['meist','Meisterschaftsprämie','bei Meistertitel'],['pok','Pokalprämie','bei Pokalsieg'],['int','Prämie internationale Plätze','bei Qualifikation für den Europapokal'],['nat','Nationalspieler-Prämie','einmalig bei der ersten Einberufung']];
+const BONI=[['hg','Handgeld','einmalig bei Unterschrift'],['se','Startelfprämie','je Spiel in der Startelf'],['pkt','Punkteprämie','je Punkt, wenn im Spieltagskader'],['tor','Torbonus','je Tor'],['vor','Vorlagenbonus','je Vorlage'],['zn','Zu-null-Bonus','je Spiel ohne Gegentor (Torwart und Abwehr)'],['kl','Nichtabstiegsprämie','wenn der Verein nicht absteigt'],['meist','Meisterschaftsprämie','bei Meistertitel'],['pok','Pokalprämie','bei Pokalsieg'],['int','Prämie internationale Plätze','bei Qualifikation für den Europapokal'],['nat','Nationalspieler-Prämie','einmalig bei der ersten Einberufung']];
 const BON_G={ST:[.38,.14],FL:[.2,.2],OM:[.2,.24],ZM:[.08,.12],DM:[.04,.07],AV:[.03,.09],IV:[.04,.02],TW:[0,0]};
 // Erwartete Werte pro Saison für einen Spieler (für die Bewertung durch den Berater)
 function bonusExp(p){const n=Math.max(20,(UL().fx||[]).length||34)+4;const cl=UC();const xi=p.s>=cl.ts-3?.8:p.s>=cl.ts-8?.5:.2;const g=BON_G[p.p]||[0,0];
  const o=spOdds();const nt=NTN(p.n);const natP=p.natp?0:nt&&p.s>=nt.rt-6?.4:nt&&p.s>=nt.rt-12?.1:.01;
- return{se:n*xi,pkt:n*(xi+(1-xi)*.6)*1.4,tor:n*xi*g[0],vor:n*xi*g[1],zn:['TW','IV','AV'].includes(p.p)?n*xi*.3:0,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl,nat:natP}}
+ return{se:n*xi,pkt:n*(xi+(1-xi)*.6)*1.4,tor:n*xi*g[0],vor:n*xi*g[1],zn:['TW','IV','AV'].includes(p.p)?n*xi*.3:0,kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl,nat:natP}}
 function bonusVal(p,bo,yrs){if(!bo)return 0;const ex=bonusExp(p);let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
 function cleanBo(bo,p){const o={};if(!bo)return o;for(const[k]of BONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v&&!(k==='zn'&&!['TW','IV','AV'].includes(p.p)))o[k]=v}return o}
-function bonusSeason(kind){let tot=0;for(const id of UC().sq){const p=P(id);if(!p||!p.bo||!p.bo[kind])continue;tot+=p.bo[kind];p.bp=(p.bp||0)+p.bo[kind]}if(tot){book('Spielerprämien',-tot);news({meist:'Meisterschaftsprämien',pok:'Pokalprämien',int:'Prämien für den Europapokal'}[kind]+' an die Spieler ausgezahlt: '+fmtM(tot)+'.','board')}}
+function bonusSeason(kind){let tot=0;for(const id of UC().sq){const p=P(id);if(!p||!p.bo||!p.bo[kind])continue;tot+=p.bo[kind];p.bp=(p.bp||0)+p.bo[kind]}if(tot){book('Spielerprämien',-tot);news({kl:'Nichtabstiegsprämien',meist:'Meisterschaftsprämien',pok:'Pokalprämien',int:'Prämien für den Europapokal'}[kind]+' an die Spieler ausgezahlt: '+fmtM(tot)+'.','board')}}
 function signBonus(p,bo){p.bo=cleanBo(bo,p);delete p.bo.hg;if(bo&&bo.hg>0){book('Handgelder',-Math.round(bo.hg))}}
 // Auszahlung nach einem Pflichtspiel des eigenen Vereins
 function payBonuses(res,isLeague){if(!res||!res.det)return 0;const i=res.h===G.uc?0:1;const d=res.det[i];const gf=i?res.ga:res.gh,ga=i?res.gh:res.ga;
@@ -2301,7 +2301,9 @@ function spOdds(){const L=UL(),cl=UC();const n=L.ids.length;const ep=(G.goal&&G.
  const q=!eu?{cl:0,el:0,ecl:0}:ep<=2?{cl:.65,el:.2,ecl:.08}:ep<=5?{cl:.12,el:.3,ecl:.3}:ep<=8?{cl:.02,el:.08,ecl:.2}:{cl:0,el:.02,ecl:.05};
  const lvl=clamp((cl.ts-70)/20,0,1);const w={cl:q.cl*.05*lvl,el:(q.el+q.cl*.3)*.12*(.4+lvl),ecl:(q.ecl+q.el*.3)*.2*(.5+lvl)};
  const u20=cl.sq.map(P).filter(p=>p.a<20).length*10+3;
- return{wins:games*pw+2,me:top?(ep===1?.45:ep<=3?.12:.02):0,po:ep===1?.25:ep<=3?.1:.03,q,w,u20}}
+ const ti=G.L.filter(X=>X.ci===L.ci&&X.t===L.t).length||1;const kdn=G.L.some(X=>X.ci===L.ci&&X.t===L.t+1)?(COUNTRIES[L.ci].sw[L.t-1]||0)/ti:0;
+ const kl=kdn?clamp(1-1/(1+Math.exp(-(ep-(n-kdn+.5))/(n*.12))),.02,.99):1;
+ return{kl,wins:games*pw+2,me:top?(ep===1?.45:ep<=3?.12:.02):0,po:ep===1?.25:ep<=3?.1:.03,q,w,u20}}
 function spValM(o){const d=spOdds(),c=.75;let v=(o.fix||0)+(o.win||0)*d.wins;
  if(o.eq)for(const k of SP_EU)v+=(o.eq[k]||0)*d.q[k]*c;if(o.et)for(const k of SP_EU)v+=(o.et[k]||0)*d.w[k]*c;
  v+=(o.u20||0)*d.u20*c+(o.me||0)*d.me*c+(o.po||0)*d.po*c;return v}
@@ -2842,13 +2844,13 @@ function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC(
  const R={y:G.y,kind,rows,st,hl,tips:tips.slice(0,3)};G.devH=G.devH||[];G.devH=G.devH.filter(x=>!(x.y===R.y&&x.kind===R.kind));G.devH.unshift(R);if(G.devH.length>10)G.devH.length=10;return R}
 
 // ---------- Prämien für Mitarbeiter und Trainer ----------
-const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
-function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
+const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['kl','Nichtabstiegsprämie','wenn der Verein nicht absteigt'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
+function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
 function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
 function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
 function stBonusPay(kind){let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
- if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
- const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);news('Deine '+{ziel:'Saisonziel',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
+ if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
+ const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
 // Verhandlung des eigenen Vertrags mit dem Vorstand
 function mcMax(){const m=G.mc;return Math.round(m.off.w*(1.06+(G.conf-50)/220)+sbVal(m.off.bo||{},m.off.yrs))}
 function mcNeg(w,yrs,bo){const m=G.mc;if(!m||!m.off)return{end:1,msg:'Es liegt kein Angebot vor.'};if(m.pat==null)m.pat=3;bo=sbClean(bo);yrs=clamp(+yrs||2,1,5);w=Math.round(w);
@@ -3075,7 +3077,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='ba8da2b26a87';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='628d9c6dd1ad';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3353,10 +3355,10 @@ SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">${prefCardHTML()}
 
 // ---------- Spielerkarte ----------
 function boForm(p,pre){const b=p.bo||{};const ex=bonusExp(p);const B=Object.fromEntries(BONI.map(x=>[x[0],x]));const def=['TW','IV','AV'].includes(p.p);
- const grp=[['Einmalzahlungen',['hg','nat']],['Leistungsprämien',['se','pkt','tor','vor','zn']],['Erfolgsprämien',['meist','pok','int']]];
- const st=k=>k==='hg'?stepFor(p.w*.3):['meist','pok','int','nat'].includes(k)?stepFor(p.w*.15):stepFor(p.w/60);
+ const grp=[['Einmalzahlungen',['hg','nat']],['Leistungsprämien',['se','pkt','tor','vor','zn']],['Erfolgsprämien',['kl','meist','pok','int']]];
+ const st=k=>k==='hg'?stepFor(p.w*.3):['kl','meist','pok','int','nat'].includes(k)?stepFor(p.w*.15):stepFor(p.w/60);
  const row=k=>{if(!B[k]||(k==='zn'&&!def))return '';const[,n,d]=B[k];const v=k==='hg'?0:(b[k]||0);
-  return `<tr><td><b>${n}</b><div class="small mu">${d}</div></td><td class="num small">${k==='hg'?'einmalig':k==='nat'&&p.natp?'schon Nationalspieler':['nat','meist','pok','int'].includes(k)?Math.round((ex[k]||0)*100)+' % Chance':(ex[k]||0)<.05?'kaum':((ex[k]>=10?Math.round(ex[k]):ex[k].toLocaleString('de-DE',{maximumFractionDigits:1}))+'× /Saison')}</td><td style="white-space:nowrap">${mIn(pre+'_'+k,v,110,st(k))}</td><td class="num small" id="${pre}_e_${k}">–</td></tr>`};
+  return `<tr><td><b>${n}</b><div class="small mu">${d}</div></td><td class="num small">${k==='hg'?'einmalig':k==='nat'&&p.natp?'schon Nationalspieler':['nat','kl','meist','pok','int'].includes(k)?Math.round((ex[k]||0)*100)+' % Chance':(ex[k]||0)<.05?'kaum':((ex[k]>=10?Math.round(ex[k]):ex[k].toLocaleString('de-DE',{maximumFractionDigits:1}))+'× /Saison')}</td><td style="white-space:nowrap">${mIn(pre+'_'+k,v,110,st(k))}</td><td class="num small" id="${pre}_e_${k}">–</td></tr>`};
  return `<div class="card boni2"><h3 style="margin:0 0 4px">Prämien <span class="small mu" style="font-family:inherit;text-transform:none;font-weight:400">– zählen mit dem erwarteten Wert zur Gehaltsforderung</span></h3><table class="botab"><thead><tr><th>Prämie</th><th class="num">erwartet</th><th>Betrag (€)</th><th class="num">≈ pro Saison</th></tr></thead><tbody>${grp.map(([g,ks])=>{const r=ks.map(row).join('');return r?`<tr class="bogrp"><td colspan="4">${g}</td></tr>${r}`:''}).join('')}</tbody></table></div>`}
 // Gesamtpaket live berechnen (Gehalt + bewertete Prämien gegen Forderung)
 function cpBox(pre,p,mode){return `<div class="cpsum" data-pre="${pre}" data-pid="${p.id}" data-mode="${mode}"><h3 style="margin:0 0 8px">Gesamtpaket</h3><div id="${pre}_sum"></div></div>`}
