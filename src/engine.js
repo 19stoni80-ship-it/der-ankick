@@ -292,8 +292,8 @@ class Match{
   let want=S.plan.filter(x=>x<=m).length;
   const tired=S.xi.some((id,k)=>k>0&&id!=null&&(P(id).fi<60||(S.yc&&S.yc[id]&&m>=60)));if(!fr&&tired&&m>=52&&R()<.02+q*.06)want=Math.max(want,S.subs+1);
   if(S.subs>=want)return;
-  const trail=d<0&&m>=60,att=['ST','FL','OM'];let worst=-1,wv=1e9;
-  S.xi.forEach((id,k)=>{if(id==null||k===0)return;const p=P(id);let v=peff(p,S.slots[k])-(p.fi<75?8:0)-(p.fi<62?6:0)-(S.yc&&S.yc[id]?3+q*6:0)+R()*(8-q*5);if(trail&&!att.includes(S.slots[k])&&S.slots[k]!=='IV')v-=4*q;if(v<wv){wv=v;worst=k}});if(worst<0)return;
+  const trail=d<0&&m>=60,att=['ST','FL','OM'];let worst=-1,wv=1e9;const cameOn=new Set((S.sw||[]).map(x=>x.n));
+  S.xi.forEach((id,k)=>{if(id==null||k===0||cameOn.has(id))return;const p=P(id);let v=peff(p,S.slots[k])-(p.fi<75?8:0)-(p.fi<62?6:0)-(S.yc&&S.yc[id]?3+q*6:0)+R()*(8-q*5);if(trail&&!att.includes(S.slots[k])&&S.slots[k]!=='IV')v-=4*q;if(v<wv){wv=v;worst=k}});if(worst<0)return;
   const pos=S.slots[worst];let best=null,bv=-1;for(const b of out){if(!S.bench.includes(b))continue;let v=peff(P(b),pos);if(trail&&att.includes(P(b).p))v+=6*q;if(v>bv){bv=v;best=b}}
   if(best!=null&&(fr||bv>wv-14))this.sub(i,worst,best);else S.plan.pop()}
  shootout(){const ord=i=>{const S=this.s[i];const on=S.xi.filter(x=>x!=null);const l=((S.tk&&S.tk.pso)||[]).filter(id=>on.includes(id));return l.concat(on.filter(id=>!l.includes(id)).sort((a,b)=>(P(a).p==='TW')-(P(b).p==='TW')||skv(P(b))[2]-skv(P(a))[2]))};

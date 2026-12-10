@@ -522,19 +522,29 @@ function tacPanel(){
 function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn red" data-a="report" style="margin-bottom:10px">Spielbericht ▸</button>`}
 function reportModal(){
  const m=UI.m;const res=m.finalize();const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
- const sc=res.sc.map(([mi,pid,i,k])=>`<div class="small">${mi}' ${esc(pname(P(pid)))}${k?' (Elfm.)':''} <span class="mu">${esc(C(m.s[i].cid).name)}</span></div>`).join('')||'<div class="small mu">Keine Tore.</div>';
- const sw=S.sw||[];const sin=S.sin||new Set();const starters=[...S.played].filter(id=>!sin.has(id)).map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]);const done=new Set();const order=[];
- const add=(id,sub)=>{if(done.has(id))return;done.add(id);order.push([id,sub]);sw.filter(w=>w.o===id).forEach(w=>add(w.n,1))};starters.forEach(p=>add(p.id,0));[...S.played].forEach(id=>add(id,1));
+ const sc=res.sc.map(([mi,pid,i,k])=>`<div class="rgl"><b>${mi}'</b> ${esc(pname(P(pid)))}${k?' <span class="mu">(Elfm.)</span>':''} <span class="mu">${esc(C(m.s[i].cid).name)}</span></div>`).join('')||'<div class="small mu">Keine Tore.</div>';
+ const sw=S.sw||[];const sin=S.sin||new Set();const starters=[...S.played].filter(id=>!sin.has(id)).map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]);
  const injSet=new Set(S.inj||[]);
- const rows=order.map(([id,sub])=>{const p=P(id);const g=res.gr[id];const wi=sw.find(w=>w.n===id),wo=sw.find(w=>w.o===id);const red=S.red.find(r=>r[0]===id);
-  const tag=(wi?`<span class="swin" title="eingewechselt">▲ ${wi.m}'</span>`:'')+(wo?`<span class="swout" title="${wo.inj?'verletzt ausgewechselt':'ausgewechselt'}">${wo.inj?'✚ ':''}▼ ${wo.m}'</span>`:injSet.has(id)?'<span class="swout" title="verletzt">✚</span>':'')+(red?`<span class="swout" title="${red[1]===1?'Gelb-Rot':'Rot'}">${red[1]===1?'Gelb-Rot':'Rot'}</span>`:'');
-  const ev='⚽'.repeat(S.gl[id]||0)+'👟'.repeat(S.as[id]||0)+(S.yc[id]&&!red?'<span class="ycard" title="Gelb"></span>':'')+(red?`<span class="${red[1]===1?'yrcard':'rcard'}" title="${red[1]===1?'Gelb-Rot':'Rot'}"></span>`:'');
-  return `<tr class="${sub?'subrow':''}"><td>${posTag(p.p)}</td><td>${sub?'<span class="mu">↳</span> ':''}${plink(p)} ${tag}</td><td class="rev">${ev}</td><td class="num"><b style="color:${g<=2.5?'var(--ok)':g>=4.5?'var(--acc2)':'inherit'}">${g!=null?g.toFixed(1):'–'}</b></td></tr>`}).join('')+`<tr><td colspan="4" class="small mu" style="padding-top:8px">▲ eingewechselt · ▼ ausgewechselt · ✚ verletzt · ⚽ Tor · 👟 Vorlage · <span class="ycard"></span> Gelb · <span class="rcard"></span> Rot</td></tr>`;
+ const gr=id=>{const g=res.gr[id];return `<b style="color:${g<=2.5?'var(--ok)':g>=4.5?'var(--acc2)':'inherit'}">${g!=null?g.toFixed(1):'–'}</b>`};
+ const red=id=>S.red.find(r=>r[0]===id);
+ const ev=id=>{const rd=red(id);return '⚽'.repeat(S.gl[id]||0)+'👟'.repeat(S.as[id]||0)+(S.yc[id]&&!rd?'<span class="ycard" title="Gelb"></span>':'')+(rd?`<span class="${rd[1]===1?'yrcard':'rcard'}" title="${rd[1]===1?'Gelb-Rot':'Rot'}"></span>`:'')};
+ const out=id=>{const wo=sw.find(w=>w.o===id);return wo?`<span class="swout" title="${wo.inj?'verletzt ausgewechselt':'ausgewechselt'}">${wo.inj?'✚':''}▼${wo.m}'</span>`:injSet.has(id)?'<span class="swout" title="verletzt">✚</span>':''};
+ const shown=new Set();
+ // Wechsel in derselben Zeile: Startspieler ▼ → Eingewechselter ▲ (mit eigener Note)
+ const chain=id=>{const parts=[];let cur=id;let g=0;while(g++<6){const wo=sw.find(w=>w.o===cur);if(!wo)break;const n=P(wo.n);shown.add(wo.n);parts.push(`<span class="rsub">→ <span class="swin">▲</span>${plink(n)} ${ev(wo.n)}${out(wo.n)} ${gr(wo.n)}</span>`);cur=wo.n}return parts.join('')};
+ const rows=starters.map(p=>{shown.add(p.id);const rd=red(p.id);return `<tr><td>${posTag(p.p)}</td><td>${plink(p)} ${ev(p.id)}${out(p.id)}${rd?`<span class="swout">${rd[1]===1?'Gelb-Rot':'Rot'}</span>`:''}${chain(p.id)}</td><td class="num">${gr(p.id)}</td></tr>`}).join('')
+  +[...S.played].filter(id=>!shown.has(id)).map(id=>{const p=P(id);return `<tr><td>${posTag(p.p)}</td><td><span class="swin">▲</span>${plink(p)} ${ev(id)}${out(id)}</td><td class="num">${gr(id)}</td></tr>`}).join('');
+ // Statistik aus der Spielanalyse
+ let stat='';if(m.vz){const shots=[0,1].map(i=>m.vz.sh.filter(x=>x.t===i));const on=[0,1].map(i=>shots[i].filter(x=>x.r==='goal'||x.r==='saved').length);const pm=m.vz.pm;const bp=pm.length?Math.round(pm.filter(x=>x===0).length/pm.length*100):50;
+  const row=(l,x,y)=>`<tr><td class="num">${x}</td><td style="text-align:center" class="mu">${l}</td><td>${y}</td></tr>`;
+  stat=`<table class="rstat"><tbody>${row('Torschüsse',shots[0].length+' ('+on[0]+')',shots[1].length+' ('+on[1]+')')}${row('Ballbesitz',bp+' %',(100-bp)+' %')}${row('Erwartete Tore (xG)',m.vz.xg[0].toFixed(2).replace('.',','),m.vz.xg[1].toFixed(2).replace('.',','))}</tbody></table>`}
+ const at=UI.fx&&UI.fx.att;const attL=at?`<div class="ratt">👥 <b>${fmtN(at.n)}</b> Zuschauer${at.where!=='neutral'&&at.cap?` · ${Math.round(at.n/at.cap*100)} % Auslastung`:''}</div>`:'';
  clearTimeout(UI.timer);
- modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${UI.fx&&UI.fx.att?attBox(UI.fx.att,1):''}
- ${res.pens?`<p style="text-align:center">Elfmeterschießen ${res.pens[0]}:${res.pens[1]}</p>`:''}<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Tore</h3>${sc}</div><div class="card scroll"><h3>Noten</h3><table><tbody>${rows}</tbody></table></div></div>
- ${m.vz?`<div class="card" style="margin-top:12px"><h3>Analyse <span class="small mu">xG ${m.vz.xg[0].toFixed(2).replace('.',',')} : ${m.vz.xg[1].toFixed(2).replace('.',',')}</span></h3><div class="row" style="gap:6px;margin-bottom:8px">${[['shots','Torschüsse'],['heat','Heatmap'],['flow','Verlauf']].map(([k,t])=>`<button class="btn sm ${(UI.rv||'shots')===k?'on':''}" data-a="rvv" data-v="${k}">${t}</button>`).join('')}<select data-ch="rvp" id="rvp" style="margin-left:auto;${(UI.rv||'shots')==='heat'?'':'display:none'}"><option value="">Ganze Mannschaft</option>${[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<option value="${p.id}">${p.p} ${esc(pname(p))}</option>`).join('')}</select></div><div id="rvz">${rvHTML(m)}</div></div>`:''}
- <div class="row" style="margin-top:12px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
+ modal(`<div class="board"><div class="tm">${badge(h,36)}<span>${esc(h.name)}</span></div><div class="score">${res.gh}:${res.ga}</div><div class="tm r"><span>${esc(a.name)}</span>${badge(a,36)}</div></div>${attL}
+ ${res.pens?`<p style="text-align:center;margin:4px 0">Elfmeterschießen ${res.pens[0]}:${res.pens[1]}</p>`:''}<div class="rgrid"><div class="card"><h3>Tore</h3>${sc}${stat?`<h3 style="margin-top:10px">Statistik</h3>${stat}`:''}
+ ${m.vz?`<div class="row" style="gap:6px;margin:10px 0 6px;flex-wrap:wrap">${[['shots','Torschüsse'],['heat','Heatmap'],['flow','Verlauf']].map(([k,t])=>`<button class="btn sm ${(UI.rv||'shots')===k?'on':''}" data-a="rvv" data-v="${k}">${t}</button>`).join('')}<select data-ch="rvp" id="rvp" style="margin-left:auto;${(UI.rv||'shots')==='heat'?'':'display:none'}"><option value="">Ganze Mannschaft</option>${[...S.played].map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]).map(p=>`<option value="${p.id}">${p.p} ${esc(pname(p))}</option>`).join('')}</select></div><div id="rvz" class="rvz">${rvHTML(m)}</div>`:''}</div>
+ <div class="card"><h3>Noten</h3><table class="rtab"><tbody>${rows}</tbody></table><div class="small mu" style="margin-top:6px">▲ eingewechselt · ▼ ausgewechselt · ✚ verletzt · ⚽ Tor · 👟 Vorlage · <span class="ycard"></span> Gelb · <span class="rcard"></span> Rot</div></div></div>
+ <div class="row" style="margin-top:10px"><button class="btn red" data-a="afterMatch" autofocus>Weiter ▸</button></div>`,true);
 }
 function doFinish(res){if(G.mp)return mpTurnEnd(res);
  const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();weekReport(st,rep);
