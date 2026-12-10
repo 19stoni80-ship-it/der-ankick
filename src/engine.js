@@ -2119,7 +2119,7 @@ function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC(
  const R={y:G.y,kind,rows,st,hl,tips:tips.slice(0,3)};G.devH=G.devH||[];G.devH=G.devH.filter(x=>!(x.y===R.y&&x.kind===R.kind));G.devH.unshift(R);if(G.devH.length>10)G.devH.length=10;return R}
 
 // ---------- Prämien für Mitarbeiter und Trainer ----------
-const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['kl','Nichtabstiegsprämie','wenn der Verein nicht absteigt'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
+const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
 function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
 function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
 function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
