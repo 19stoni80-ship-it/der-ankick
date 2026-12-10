@@ -1443,11 +1443,11 @@ function calCanCamp(t,days){const e=calDayCheck(t);if(e)return e;t=day0(t);if(!i
  if(G.cal.ev.some(x=>x.t==='camp'&&isPrepDay(x.d)&&G.sched[stepOfDay(x.d)].k===blk))return 'In dieser Vorbereitung ist schon ein Trainingslager gebucht.';return ''}
 function campCost(loc,n,weeks){const L=CAMP_L.find(x=>x[0]===loc)||CAMP_L[0];return Math.round(L[2]*n*weeks*(1+Math.max(0,UC().ts-60)/60)*(1-.15*stf('tm')))}
 const calAdd=o=>{o.id=++G.cal.n;G.cal.ev.push(o);G.cal.ev.sort((a,b)=>a.d-b.d);return o};
-function calBookCamp(t,type,loc,days,ids,yids){calInit();t=day0(t);const e=calCanCamp(t,days);if(e)return e;
- const n=ids.length+yids.length;if(!n)return 'Wähle mindestens einen Spieler aus.';if(n>CAL_MAX)return 'Höchstens '+CAL_MAX+' Spieler dürfen mit.';
+function calBookCamp(t,type,loc,days,ids,yids,rids){rids=rids||[];calInit();t=day0(t);const e=calCanCamp(t,days);if(e)return e;
+ const n=ids.length+yids.length+rids.length;if(!n)return 'Wähle mindestens einen Spieler aus.';if(n>CAL_MAX)return 'Höchstens '+CAL_MAX+' Spieler dürfen mit.';
  if(yids.some(id=>!G.Y[id]||G.Y[id].a<16))return 'Aus der Jugend dürfen nur Spieler ab 16 Jahren mit.';
  const cost=campCost(loc,n,days/7);if(UC().money<cost)return 'Dafür reicht das Geld nicht ('+fmtM(cost)+').';
- book('Trainingslager',-cost);calAdd({t:'camp',d:t,days,type,loc,ids:ids.slice(),yids:yids.slice(),cost});
+ book('Trainingslager',-cost);calAdd({t:'camp',d:t,days,type,loc,ids:ids.slice(),yids:yids.slice(),rids:rids.slice(),cost});
  news('Trainingslager gebucht: '+CAMP_T[type][0]+' in '+CAMP_L.find(x=>x[0]===loc)[1]+', '+fmtDay(t)+' bis '+fmtDay(addD(t,days-1))+', '+n+' Spieler.','info');return ''}
 const fmtDay=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 function friendlyTerms(opp,home=true){const cl=UC(),o=C(opp);const att=clamp(.6+(o.ts-cl.ts)/30,.4,2.2);const g=(a,b)=>a.ts>b.ts+8?niceRound((a.ts-b.ts-8)*25000*Math.pow(1.1,Math.max(0,a.ts-70)/3)):0;
@@ -1467,7 +1467,7 @@ function calFreeDay(i,kind){calInit();const a=G.cal.dates[i],b=stepEnd(i);const 
  days.sort((x,y)=>pref.indexOf(wday(x))-pref.indexOf(wday(y)));for(const t of days)if(!(kind==='fr'?calCanFr(t):calCanAct(t,'')))return t;return null}
 // alte, wochenweise Buchungen übernehmen
 function calMigrate(){const D=G.cal.dates;for(const[k,b]of Object.entries(G.cal.b)){const i=+k;if(!D[i])continue;
-  if(b.camp&&b.camp.wk===0)G.cal.ev.push({id:++G.cal.n,t:'camp',d:D[i],days:b.camp.weeks*7,type:b.camp.type,loc:b.camp.loc,ids:b.camp.ids,yids:b.camp.yids,cost:b.camp.cost});
+  if(b.camp&&b.camp.wk===0)G.cal.ev.push({id:++G.cal.n,t:'camp',d:D[i],days:b.camp.weeks*7,type:b.camp.type,loc:b.camp.loc,ids:b.camp.ids,yids:b.camp.yids,rids:b.camp.rids||[],cost:b.camp.cost});
   if(b.fr)G.cal.ev.push({id:++G.cal.n,t:'fr',d:addD(D[i],Math.min(5,dDiff(stepEnd(i),D[i])-1)),...b.fr});
   if(b.act)G.cal.ev.push({id:++G.cal.n,t:'act',d:addD(D[i],Math.min(2,dDiff(stepEnd(i),D[i])-1)),k:b.act})}
  G.cal.b={};G.cal.ev.sort((a,b)=>a.d-b.d)}
@@ -1480,7 +1480,7 @@ function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.date
   out.push(ac[1]);news('Termin am '+fmtDay(e.d)+': '+ac[1]+'.','info')}
  for(const c of G.cal.ev.filter(e=>e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)){const s0=Math.max(c.d,a),s1=Math.min(addD(c.d,c.days),z);const ov=dDiff(s1,s0);if(ov<=0)continue;
   const L=CAMP_L.find(x=>x[0]===c.loc);const m=G.sched[stepOfDay(c.d)].k==='W'?L[4]:L[3];const gm={kond:1,tech:2,fit:.8,takt:.8,erh:.3}[c.type]*m*ov/7;const first=c.d>=a;const last=addD(c.d,c.days)<=z;
-  const ids=new Set(c.ids);for(const p of sq){if(!ids.has(p.id)){if(first)p.mo=clamp(p.mo-3,0,100);continue}
+  const ids=new Set(c.ids);const u23=(c.rids||[]).map(P).filter(p=>p&&p.cl===G.uc);for(const p of sq.concat(u23)){if(!ids.has(p.id)&&!u23.includes(p)){if(first)p.mo=clamp(p.mo-3,0,100);continue}
    if(p.a<=26&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.012*gm*(.6+R()*.8));
    if(c.type==='kond'||c.type==='fit'||c.type==='erh')p.fi=100;if(c.type==='fit'||c.type==='erh')p.inj=Math.max(0,p.inj-1);
    if(c.type==='fit')p.fo=clamp(p.fo+2,-10,10);if(c.type==='kond')p.fo=clamp(p.fo+1,-10,10);p.mo=clamp(p.mo+(c.type==='erh'?12:4)*ov/7,0,100)}

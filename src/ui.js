@@ -898,18 +898,20 @@ SCR.kalender=()=>{calInit();if((UI.calv||'m')==='m')return `<h2>Kalender <span c
 const CAMP_DAYS=[3,5,7,10,14];
 function calCampModal(t,msg){calInit();UI.ccT=t;const cl=UC();const blk=G.sched[stepOfDay(t)].k;const okD=CAMP_DAYS.filter(n=>!calCanCamp(t,n));
  const d=UI.cc||{type:'kond',loc:'alp',days:okD.includes(7)?7:okD[okD.length-1]||3,sel:null,ysel:null};UI.cc=d;if(!okD.includes(d.days))d.days=okD[okD.length-1]||3;
- if(!d.sel)d.sel=cl.sq.slice(0,CAL_MAX);if(!d.ysel)d.ysel=[];
+ if(!d.sel)d.sel=cl.sq.slice(0,CAL_MAX);if(!d.ysel)d.ysel=[];if(!d.rsel)d.rsel=[];
  const ps=cl.sq.map(P).sort((a,b)=>POSORD[a.p]-POSORD[b.p]||b.s-a.s);const ys=Object.values(G.Y).filter(p=>p.a>=16).sort((a,b)=>b.pt-a.pt);
- const n=d.sel.length+d.ysel.length;const cost=campCost(d.loc,n,d.days/7);
- const row=(p,y)=>{const on=(y?d.ysel:d.sel).includes(p.id);return `<label class="row ccp" style="gap:6px;flex-wrap:nowrap;padding:3px 0"><input type="checkbox" data-ch="${y?'ccY':'ccP'}" data-k="${p.id}" ${on?'checked':''}>${posTag(p.p)}<span>${esc(pname(p))}</span><span class="small mu">${p.a} J. · ${Math.round(p.s)}${y?' · Talent '+stars(p).toLocaleString('de-DE'):''}</span></label>`};
+ const rs=((G.res&&G.res.sq)||[]).map(P).filter(p=>p&&p.cl===G.uc).sort((a,b)=>POSORD[a.p]-POSORD[b.p]||b.s-a.s);
+ const n=d.sel.length+d.ysel.length+d.rsel.length;const cost=campCost(d.loc,n,d.days/7);
+ const row=(p,y)=>{const on=(y===2?d.rsel:y?d.ysel:d.sel).includes(p.id);return `<label class="row ccp" style="gap:6px;flex-wrap:nowrap;padding:3px 0"><input type="checkbox" data-ch="${y===2?'ccR':y?'ccY':'ccP'}" data-k="${p.id}" ${on?'checked':''}>${posTag(p.p)}<span>${esc(pname(p))}</span><span class="small mu">${p.a} J. · ${Math.round(p.s)}${y===1?' · Talent '+stars(p).toLocaleString('de-DE'):''}</span></label>`};
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Trainingslager buchen</h2><button class="btn sm" data-a="close">✕</button></div>
  <p class="mu" style="margin:4px 0 10px">${blk==='V'?'Sommervorbereitung':'Wintervorbereitung'} · Abreise ${fmtWD(t)} · Rückreise ${fmtWD(addD(t,d.days-1))}</p>${msg?`<div class="card" style="border-color:var(--led);margin-bottom:10px">${esc(msg)}</div>`:''}
  <div class="grid g2" style="gap:10px"><div><h3>Schwerpunkt</h3>${Object.entries(CAMP_T).map(([k,[nm,dsc]])=>`<label class="row" style="gap:6px;flex-wrap:nowrap;padding:3px 0"><input type="radio" name="cct" data-ch="ccT" value="${k}" ${d.type===k?'checked':''}><b>${nm}</b> <span class="small mu">${dsc}</span></label>`).join('')}</div>
  <div><h3>Ort</h3><select data-ch="ccL" style="width:100%">${CAMP_L.map(l=>`<option value="${l[0]}" ${d.loc===l[0]?'selected':''}>${l[1]} · ${fmtM(campCost(l[0],1,1))} pro Spieler/Woche · Wirkung ${Math.round((blk==='W'?l[4]:l[3])*100)} %</option>`).join('')}</select>
   <h3 style="margin-top:10px">Dauer</h3><div class="chips">${CAMP_DAYS.map(w=>`<button class="btn sm ${d.days===w?'on':''}" data-a="ccW" data-v="${w}" ${okD.includes(w)?'':'disabled'}>${w} Tage</button>`).join('')}</div>
   <p style="margin:10px 0 0"><b>${n}/${CAL_MAX} Spieler</b> · Kosten <b>${fmtM(cost)}</b></p></div></div>
- <div class="grid g2" style="gap:10px;margin-top:10px"><div class="card scroll" style="max-height:300px"><h3>Profis <span class="small"><button class="btn sm" data-a="ccAll">alle</button> <button class="btn sm" data-a="ccNone">keine</button></span></h3>${ps.map(p=>row(p,0)).join('')}</div>
- <div class="card scroll" style="max-height:300px"><h3>Nachwuchs ab 16</h3><p class="small mu" style="margin:0 0 6px">Jugendspieler entwickeln sich im Trainingslager deutlich schneller.</p>${ys.map(p=>row(p,1)).join('')||'<p class="mu small">Keine Jugendspieler ab 16.</p>'}</div></div>
+ <div class="grid g3" style="gap:10px;margin-top:10px"><div class="card scroll" style="max-height:300px"><h3>Profis <span class="small"><button class="btn sm" data-a="ccAll">alle</button> <button class="btn sm" data-a="ccNone">keine</button></span></h3>${ps.map(p=>row(p,0)).join('')}</div>
+ <div class="card scroll" style="max-height:300px"><h3>Nachwuchs ab 16</h3><p class="small mu" style="margin:0 0 6px">Jugendspieler entwickeln sich im Trainingslager deutlich schneller.</p>${ys.map(p=>row(p,1)).join('')||'<p class="mu small">Keine Jugendspieler ab 16.</p>'}</div>
+ <div class="card scroll" style="max-height:300px"><h3>U23</h3><p class="small mu" style="margin:0 0 6px">Spieler der zweiten Mannschaft lernen die Kampfmannschaft kennen und entwickeln sich mit.</p>${rs.map(p=>row(p,2)).join('')||'<p class="mu small">Keine U23-Spieler.</p>'}</div></div>
  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-a="calDay" data-v="${t}">Zurück</button><button class="btn red" data-a="ccBook" data-v="${t}">Verbindlich buchen</button></div>`,true)}
 function calFrModal(t,msg){calInit();if(!UI.frs||UI.frs.t!==t)UI.frs={t,ids:friendlySuggest(),home:true};const s=UI.frs;
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Freundschaftsspiel vereinbaren</h2><button class="btn sm" data-a="close">✕</button></div><p class="mu" style="margin:4px 0 10px">${fmtWD(t)}</p>${msg?`<div class="card" style="border-color:var(--led);margin-bottom:10px">${esc(msg)}</div>`:''}
@@ -927,13 +929,14 @@ Object.assign(ACT,{
  calPast:()=>{UI.calp=!UI.calp;renderAll()},
  calCamp:v=>{UI.cc=null;calCampModal(+v)},calFr:v=>calFrModal(+v),calAct:v=>calActModal(+v),
  calDel:v=>{const r=calCancel(+v);save();toast(r||'Storniert.');renderAll();if(UI.cdT!=null)calDayModal(UI.cdT)},
- ccW:v=>{UI.cc.days=+v;calCampModal(UI.ccT)},ccAll:()=>{UI.cc.sel=UC().sq.slice(0,CAL_MAX-UI.cc.ysel.length);calCampModal(UI.ccT)},ccNone:()=>{UI.cc.sel=[];calCampModal(UI.ccT)},
- ccBook:v=>{const d=UI.cc;const r=calBookCamp(+v,d.type,d.loc,d.days,d.sel,d.ysel);if(r)return calCampModal(+v,r);save();UI.cc=null;closeModal();toast('Trainingslager gebucht!')},
+ ccW:v=>{UI.cc.days=+v;calCampModal(UI.ccT)},ccAll:()=>{UI.cc.sel=UC().sq.slice(0,CAL_MAX-UI.cc.ysel.length-(UI.cc.rsel||[]).length);calCampModal(UI.ccT)},ccNone:()=>{UI.cc.sel=[];calCampModal(UI.ccT)},
+ ccBook:v=>{const d=UI.cc;const r=calBookCamp(+v,d.type,d.loc,d.days,d.sel,d.ysel,d.rsel||[]);if(r)return calCampModal(+v,r);save();UI.cc=null;closeModal();toast('Trainingslager gebucht!')},
  frHome:v=>{UI.frs.home=v==='1';calFrModal(UI.frs.t)},frNew:v=>{UI.frs=null;calFrModal(+v)},frBook:v=>{const[t,c]=v.split(':').map(Number);const r=calBookFriendly(t,c,UI.frs?UI.frs.home:true);UI.frs=null;if(r)return calFrModal(t,r);save();closeModal();toast('Testspiel am '+fmtDay(t)+' vereinbart!')},
  actBook:v=>{const[t,k]=v.split(':');const r=calBookAct(+t,k);if(r)return toast(r);save();closeModal();toast('Termin am '+fmtDay(+t)+' eingetragen.')}});
 Object.assign(CH,{calAuto:(v,el)=>{G.cal.auto=el.checked;save()},ccT:v=>{UI.cc.type=v;calCampModal(UI.ccT)},ccL:v=>{UI.cc.loc=v;calCampModal(UI.ccT)},
- ccP:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.sel=d.sel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.sel.push(id)}calCampModal(UI.ccT)},
- ccY:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.ysel=d.ysel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.ysel.push(id)}calCampModal(UI.ccT)}});
+ ccP:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.sel=d.sel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length+(d.rsel||[]).length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.sel.push(id)}calCampModal(UI.ccT)},
+ ccR:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.rsel=d.rsel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length+d.rsel.length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.rsel.push(id)}calCampModal(UI.ccT)},
+ ccY:(v,el)=>{const id=+el.dataset.k;const d=UI.cc;d.ysel=d.ysel.filter(x=>x!==id);if(el.checked){if(d.sel.length+d.ysel.length+(d.rsel||[]).length>=CAL_MAX){toast('Höchstens '+CAL_MAX+' Spieler.')}else d.ysel.push(id)}calCampModal(UI.ccT)}});
 // ---------- Sponsorverhandlung im eigenen Fenster ----------
 function spNegModal(k,i,msg){const o=spList(k)[i];if(!o)return closeModal();UI.spn={k,i};const d=spOdds();
  const inp=(id,v)=>`${mIn('sn_'+id,v,130)}<div class="small mu" id="snh_${id}">= ${fmtM(v)}</div>`;
