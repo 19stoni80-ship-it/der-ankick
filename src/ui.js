@@ -119,7 +119,7 @@ SCR.buero=()=>{
  const off=G.offers.map((o,i)=>{const p=P(o.pid);return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--ln)"><span>${badge(C(o.cid),18)} <b>${esc(C(o.cid).name)}</b> ${o.loan?`will ${plink(p)} <b>ausleihen</b>: ${fmtM(o.fee)} Leihgebühr, übernimmt ${Math.round(o.ws*100)} % Gehalt`:`bietet <b>${fmtM(o.fee)}</b>${sclTxt(o.cl)?' <span class="small">+ '+esc(sclTxt(o.cl))+'</span>':''} für ${plink(p)} <span class="mu">(${posTag(p.p)} ${p.a} J. · Stärke ${Math.round(p.s)} · Wert ${fmtM(pval(p))})</span>`}</span><span class="row">${o.loan?`<input type="text" inputmode="numeric" class="money" id="oc${i}" value="${fmtN(niceRound(o.fee*1.2))}" style="width:110px" aria-label="Gegenforderung"><button class="btn sm" data-a="offerCnt" data-v="${i}">Nachverhandeln</button>`:`<button class="btn sm" data-a="sellNeg" data-v="${i}">Verhandeln</button>`}<button class="btn sm on" data-a="offerYes" data-v="${i}">Annehmen</button><button class="btn sm" data-a="offerNo" data-v="${i}">Ablehnen</button></span></div>`}).join('');
  const spon=G.sp.main?`${esc(G.sp.main.n)} · ${fmtM(G.sp.main.fix)} + ${fmtM(G.sp.main.win)} pro Sieg`:`<button class="btn sm red" data-a="nav" data-v="sponsoren">Hauptsponsor verhandeln!</button>`;
  return `<h2>News</h2>${sqWarnHTML()}<div class="grid g2">
- <div class="card"><h3>Nächstes Spiel</h3>${next}</div>
+ <div class="card"><h3>Nächstes Spiel${f&&rivalType(G.uc,f.h===G.uc?f.a:f.h)?` <span class="tag r">🔥 ${rivalType(G.uc,f.h===G.uc?f.a:f.h)}</span>`:''}</h3>${next}${rivalsOf(G.uc).length?`<p class="small mu" style="margin:10px 0 0">Rivalen: ${rivalsOf(G.uc).map(([id,t])=>esc(C(id).name)+' ('+t+')').join(', ')}${G.drb?' · Bilanz in Derbys '+G.drb.w+'-'+G.drb.d+'-'+G.drb.l:''}</p>`:''}</div>
  <div class="card"><h3>Lage im Verein <span class="small mu">Manager ${esc(G.mgr)}</span></h3>
   <div class="grid" style="gap:8px">${meter('Vorstand',G.conf)}${meter('Fans',G.fan)}${meter('Ruf',G.mrep)}</div>
   ${(()=>{if(!G.mc)mcNew(2);const m=G.mc;const last=m.y===G.y;return `<div class="small" style="margin:10px 0 0;padding:8px;border-radius:8px;background:${last?'#fff4e0':'#f3f5f8'}"><b>Dein Vertrag:</b> bis ${seasonLbl(m.y)} · ${fmtM(m.w)} pro Jahr${last?' · <b>läuft zum Saisonende aus!</b>':''}
@@ -420,7 +420,7 @@ function playerModal(id,msg){
  modal(`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap">${posTag(p.p)}${faceSVG(p)}<h2 style="margin:0">${esc(pname(p))}</h2></div><button class="btn sm" data-a="close" aria-label="Schließen">✕</button></div>
  <p class="mu" style="margin:4px 0 12px">${POSN[p.p]} · ${p.a} Jahre · Nation ${p.n} · ${cl?esc(cl.name):'vereinslos'} ${statusTxt(p)}</p>
  ${msg?`<div class="card" style="border-color:var(--led);margin-bottom:12px">${esc(msg)}</div>`:''}
- <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Standards · Kopfball · Elfmeter',skHTML(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c+(p.ak?`<div class="small mu">Ausstiegsklausel ${fmtM(p.ak)}</div>`:''))}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${trCard(p)}${thHTML(p)}${typeof scc==='string'?scc:''}${act}${ed}`);cpUpdate('bb');
+ <div class="grid g3" style="gap:12px">${kv('Stärke',sbar(p.s))}${kv('Talent',talent(p))}${kv('Standards · Kopfball · Elfmeter',skHTML(p))}${kv('Marktwert',fmtM(pval(p)))}${kv('Form',(p.fo>0?'+':'')+p.fo.toFixed(1))}${kv('Fitness',Math.round(p.fi)+' %')}${kv('Moral',Math.round(p.mo)+(p.vs&&p.cl===G.uc?`<div class="small" style="color:#b07800">Versprochen: ${p.vs.k==='zeit'?'mehr Einsatzzeit':p.vs.k==='geld'?'besserer Vertrag bis Saisonende':'Wechsel im nächsten Transferfenster'}</div>`:''))}${kv('Gehalt',fmtM(p.w)+'/Jahr')}${kv('Vertrag bis',p.c+(p.ak?`<div class="small mu">Ausstiegsklausel ${fmtM(p.ak)}</div>`:''))}${kv('Saison',`${p.st[0]} Sp · ${p.st[1]} Tore · ${p.st[2]} Vorl. · Note ${p.st[6]?(p.st[5]/p.st[6]).toFixed(2):'–'}`)}${kv('Karriere',`${p.ct[0]} Spiele · ${p.ct[1]} Tore`)}</div>${trCard(p)}${thHTML(p)}${typeof scc==='string'?scc:''}${act}${ed}`);cpUpdate('bb');
 }
 
 // ---------- Woche / Spiel ----------
@@ -576,6 +576,7 @@ function doFinish(res){if(G.mp)return mpTurnEnd(res);
  const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();if(res)srvAutosave(true);weekReport(st,rep);
  if(rep.dev&&!G.devOff)queue(()=>devModal(rep.dev));
  if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
+ if(!G.fired&&!rep.seasonEnd&&G.talk)queue(talkModal);
  if(!G.fired&&!rep.seasonEnd&&G.jlq&&G.jlq.length)queue(appModal);
 }
 function weekReport(st,rep){
@@ -614,6 +615,8 @@ function ntGroupBox(T,k,gi,nt){const L='ABCDEFGHIJKL';const g=T.groups[gi];retur
 function ntTournSide(T,k,nt){const gi=Math.max(0,T.groups.findIndex(g=>nt&&g.ids.includes(nt.id)));
  if(T.ko&&T.ko.length)return `<h3>${esc(T.t)} – Turnierbaum</h3>${ntBracket(T)}<details style="margin-top:8px"><summary class="small">Gruppentabellen</summary><div id="wsgbox" style="margin-top:6px">${ntGroupBox(T,k,gi,nt)}</div></details>`;
  return `<h3>${esc(T.t)} – Gruppenphase</h3><div id="wsgbox">${ntGroupBox(T,k,gi,nt)}</div>`}
+function talkModal(){const t=G.talk;if(!t)return renderAll();const p=P(t.pid);if(!p||p.cl!==G.uc){G.talk=null;return renderAll()}UI.tko=talkOpts(t);
+ modal(`<div class="row" style="gap:12px;flex-wrap:nowrap;align-items:center">${typeof face==='function'?'':''}<h2 style="margin:0">Spielergespräch</h2><span class="tag y">${t.k==='zeit'?'Einsatzzeit':t.k==='geld'?'Gehalt':'Wechselwunsch'}</span></div><p style="font-size:17px">${esc(talkText(t))}</p><p class="small mu">${plink(p)} · ${p.p} · Stärke ${Math.round(p.s)} · Moral ${Math.round(p.mo)} · ${p.st[0]} Einsätze in dieser Saison${(G.brk||0)>0?' · <span style="color:var(--acc2)">Gebrochene Versprechen haben deinem Wort geschadet</span>':''}</p><div class="grid" style="gap:8px">${UI.tko.map((c,i)=>`<button class="btn" data-a="tkc" data-v="${i}" style="text-align:left">${esc(c[0])}</button>`).join('')}</div>`)}
 function eventModal(){
  if(!G.ev)return renderAll();const e=evalEvent(G.ev);UI.evo=e;
  if(e.auto){const r=e.auto();G.ev=null;return modal(`<h2>Neuigkeiten</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)}
@@ -726,6 +729,7 @@ const ACT={
  afterMatch:()=>{if(UI.duel)return duelEnd();const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
   if(m.fr){const e=m.fr;e.played=1;e.res=[res.gh,res.ga];book('Testspiele',e.inc-e.gage);news('Testspiel: '+C(res.h).name+' '+res.gh+':'+res.ga+' '+C(res.a).name+'.','info');save()}else{UI.mainRes=res;UI.mainResStep=G.step}
   if(UI.frq&&UI.frq.length)return nextFriendly();doFinish(UI.mainRes)},
+ tkc:v=>{const t=G.talk;if(!t||!UI.tko)return closeModal();const p=P(t.pid);const r=UI.tko[+v][1]();G.talk=null;save();modal(`<h2>Spielergespräch</h2><p>${esc(talkText(t))}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  evc:v=>{const e=UI.evo;const r=e.ch[+v][1]();G.ev=null;save();modal(`<h2>Entscheidung gefragt</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  job:v=>{const fired=UI.jobFired;takeJob(+v);if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');ensureXI();save();closeModal()}
 };

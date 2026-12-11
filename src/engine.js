@@ -434,7 +434,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(userRes){
   const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
   const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
-  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,st.k==='P'?1.1:st.k==='E'?1.3:1,st.k==='P'||st.k==='E'?st.k:'L');rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,(st.k==='P'?1.1:st.k==='E'?1.3:1)*(rivalType(G.uc,opp)?1.25:1),st.k==='P'||st.k==='E'?st.k:'L');rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
   else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
   payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
@@ -445,6 +445,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
   const pts=gf>ga?3:gf===ga?1:0;
   if(st.k==='L'){const e=expPts(G.uc,opp,home);G.conf=clamp(G.conf+(pts-e)*2.6-(ga-gf>=4?3:0),0,100);G.fan=clamp(G.fan+(pts-e)*2,0,100)}
   else if(st.k==='P'){G.conf=clamp(G.conf+(won?2:-3),0,100);G.fan=clamp(G.fan+(won?3:-2),0,100)}
+  {const dr=derbyAfter(st,opp,gf,ga,won);if(dr)rep.derby=dr}
  }
  // Laufende Einnahmen/Ausgaben
  book('Gehälter',-Math.round(wageBill()/ns));if(G.staff)book('Mitarbeiter',-Math.round(staffBill()/ns));G.fan=clamp(G.fan+stf('fb')*.15+stf('pr')*.08,0,100);G.conf=clamp(G.conf+stf('pr')*.06,0,100);
@@ -495,11 +496,12 @@ function finishStep(userRes){
  // Ereignis
  if(!G.ev&&!G.jl&&R()<.33)G.ev=makeEvent();
  if(G.jl){G.ev=null;G.offers=[];G.conf=60;G.fired=false}
+ talkWeek();
  if(!G.mp&&st.k==='L')coachWeek();
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
- if(!G.devS)devSnap();G.step++;CUR_COMP=null;{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
+ if(!G.devS)devSnap();G.step++;CUR_COMP=null;if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
  if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
  if(G.mp)mpEach(()=>{if(G.step<G.sched.length)execPending();tasksAfter()});
@@ -698,6 +700,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeasonUser(champs,euw){
+ G.brk=Math.max(0,(G.brk||0)-1);
  if(G.jl){const L=UL();const out={tables:{},moves:[],champ:champs,eu:euw,jl:1,lg:L.id,pos:table(L).indexOf(G.uc)+1,goal:{t:'–',pos:99},ok:false};resFinish();tvSeasonEnd();G.hist.unshift({jl:1,eu:euw,y:G.y,lg:L.id,pos:0,goal:'',ok:false,cup:G.cup.win,champs,uc:-1,club:'ohne Verein'});G.mrep=clamp((G.mrep||30)-3,0,100);return out}
  const out={tables:{},moves:[],champ:champs,eu:euw};try{out.dev=devMake('S')}catch(e){}const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
  const n=L.ids.length;book('Prämien',niceRound(Math.max(L.tv*1e6*.3,L.t===1?3.5e6:L.t===2?1e6:3e5)*(n-pos)/(n-1)));
@@ -1699,7 +1702,7 @@ function applyProm(p,k){if(!k||!PROMS[k])return;p.prom={k,y:G.y};
  if(k==='kap'){if(G.capt&&G.capt!==p.id&&P(G.capt)&&P(G.capt).cl===G.uc){const o=P(G.capt);o.mo=clamp(o.mo-15,0,100);news(pname(o)+' ist enttäuscht, dass er die Kapitänsbinde abgeben muss.','board')}G.capt=p.id}}
 function promSeasonCheck(){const L=UL();const n=Math.max(1,(L.fx||[]).length);
  for(const id of UC().sq){const p=P(id);if(!p||!p.prom||p.prom.k!=='stamm'||p.prom.y>=G.y)continue;
-  if(p.st[0]<n*.5){p.mo=clamp(p.mo-30,0,100);p.tl=1;news(pname(p)+' fühlt sich betrogen: Ihm wurde ein Stammplatz versprochen ('+p.st[0]+' Einsätze). Er will den Verein verlassen.','board')}}}
+  if(p.st[0]<n*.5){p.mo=clamp(p.mo-30,0,100);teamMo(-4);G.brk=(G.brk||0)+1;p.tl=1;news(pname(p)+' fühlt sich betrogen: Ihm wurde ein Stammplatz versprochen ('+p.st[0]+' Einsätze). Er will den Verein verlassen.','board')}}}
 function promRetire(p){if(!p.prom||p.prom.k!=='karr')return;const role=!G.staff.jt?'jt':!G.staff.co?'co':'jt';const s=mkStaff(role,clamp(p.s*.75+gauss()*6,35,85));s.n=pname(p);s.a=p.a;
  G.staff[role]=Object.assign(s,{c:G.y+2,cl:G.uc});news(pname(p)+' beendet seine Karriere und wird wie versprochen '+STAFF.find(x=>x[0]===role)[1]+'.','board')}
 function promSprung(){for(const id of UC().sq){const p=P(id);if(!p||!p.ak||p.ln||p.pend)continue;const r=p.ak/Math.max(1,pval(p));if(R()>clamp(.09-.03*(r-1),.005,.09))continue;
@@ -2367,6 +2370,70 @@ function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L
 function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
  return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
+// ---------- Spielergespräche: unzufriedene Spieler melden sich ----------
+function teamLg(){const L=UL();const x=L&&L.tbl&&L.tbl[G.uc];return x?x[0]:0}
+function talkOn(){return !G.jl&&!G.mp&&G.uc!=null}
+function talkWeek(){if(!talkOn())return;talkPromCheck();if(G.ev||G.talk||G.step<3)return;
+ const cl=UC();const tg=teamLg();const sq=cl.sq.map(P).filter(p=>p&&!p.ln&&p.inj<=0);const byS=sq.slice().sort((a,b)=>b.s-a.s);
+ const avgW=sq.reduce((s,p)=>s+p.w,0)/Math.max(1,sq.length);const cand=[];
+ for(const p of sq){if(p.vs||p.pend||p.tl)continue;if(p.tk!=null&&p.tk<=G.step&&G.step-p.tk<10&&p.tky===G.y)continue;const rk=byS.indexOf(p);
+  if(tg>=6&&p.a>=20&&(rk<15||p.w>avgW*1.2)&&p.st[0]<tg*.35)cand.push([p,'zeit',.12+(.35-p.st[0]/tg)*.6]);
+  if(p.c>G.y&&p.w<wageFor(p)*.8&&p.mo<80)cand.push([p,'geld',.08]);
+  if(p.a<=29&&rk<11&&(p.s>=cl.ts+7||p.mo<25))cand.push([p,'weg',.05])}
+ for(const[p,k,pr]of shuffle(cand)){if(R()<pr){p.tk=G.step;p.tky=G.y;G.talk={pid:p.id,k,tg,ap:p.st[0]};return}}}
+function talkText(t){const p=P(t.pid);
+ if(t.k==='zeit')return pname(p)+' klopft an deine Tür: „Trainer, ich habe in '+t.tg+' Ligaspielen nur '+t.ap+'-mal gespielt. So kann ich nicht weitermachen.“';
+ if(t.k==='geld')return pname(p)+' will mit dir reden: „Ich spiele längst auf einem anderen Niveau, verdiene aber nur '+fmtM(p.w)+' im Jahr. Ich will einen besseren Vertrag.“';
+ return pname(p)+' sucht das Gespräch: „Ich will den nächsten Schritt machen. Lass mich zu einem größeren Verein wechseln.“'}
+function talkBelieve(p){const b=G.brk||0;if(b>=1&&R()<.18*b){p.mo=clamp(p.mo-10,0,100);return false}return true}
+const TALK_NOBEL=' Er glaubt dir nicht mehr – in der Kabine hat sich herumgesprochen, dass du Versprechen nicht hältst.';
+function talkList(p){p.tl=1;p.tp=niceRound(pval(p))}
+function talkOpts(t){const p=P(t.pid),cl=UC();const nw=niceRound(Math.max(p.w*1.2,wageFor(p)*.9));
+ if(t.k==='zeit')return[
+  ['Mehr Einsatzzeit versprechen (in den nächsten 6 Ligaspielen mindestens jedes zweite)',()=>{if(!talkBelieve(p))return 'Er winkt ab.'+TALK_NOBEL;p.vs={k:'zeit',y:G.y,t0:teamLg(),a0:p.st[0]};p.mo=clamp(p.mo+12,0,100);return 'Er nickt zufrieden. Jetzt musst du ihn aber auch spielen lassen.'}],
+  ['Vertrösten: Er muss sich im Training aufdrängen',()=>{if(R()<.45+(p.a<=22?.2:0)){p.mo=clamp(p.mo-3,0,100);return 'Er schluckt und will es im Training zeigen.'}p.mo=clamp(p.mo-12,0,100);return 'Er ist enttäuscht und verlässt wortlos dein Büro.'}],
+  ['Zum Verkauf freigeben',()=>{talkList(p);p.mo=clamp(p.mo+5,0,100);return 'Er steht jetzt auf der Transferliste und ist erleichtert.'}]];
+ if(t.k==='geld')return[
+  ['Sofort mehr Gehalt: '+fmtM(nw)+' pro Jahr statt '+fmtM(p.w),()=>{p.w=nw;p.mo=clamp(p.mo+15,0,100);return 'Er strahlt und verspricht, sich zu zerreißen.'}],
+  ['Bis Saisonende einen besseren Vertrag versprechen',()=>{if(!talkBelieve(p))return 'Er winkt ab.'+TALK_NOBEL;p.vs={k:'geld',y:G.y,w0:p.w};p.mo=clamp(p.mo+8,0,100);return 'Er gibt sich vorerst zufrieden. Verlängere oder erhöhe sein Gehalt bis Saisonende um mindestens 10 %.'}],
+  ['Ablehnen',()=>{p.mo=clamp(p.mo-18,0,100);return 'Er ist sauer. Seine Moral sinkt deutlich.'}],
+  ['Zum Verkauf freigeben',()=>{talkList(p);p.mo=clamp(p.mo+3,0,100);return 'Er steht jetzt auf der Transferliste.'}]];
+ const ch=clamp(.25+(G.conf-50)/100+(cl.ts-p.s+7)*.04,.1,.75);
+ return[
+  ['Wechsel im nächsten Transferfenster zusagen',()=>{if(!talkBelieve(p))return 'Er winkt ab.'+TALK_NOBEL;p.vs={k:'weg',y:G.y};p.mo=clamp(p.mo+10,0,100);return 'Er bedankt sich. Im nächsten Transferfenster kommt er auf die Transferliste – nimm ihn dann nicht herunter.'}],
+  ['Überzeugen, dass er hier besser aufgehoben ist (Chance ca. '+Math.round(ch*100)+' %)',()=>{if(R()<ch){p.mo=clamp(p.mo+12,0,100);return 'Du hast ihn überzeugt. Er will mit dem Verein etwas erreichen.'}p.mo=clamp(p.mo-15,0,100);return 'Er glaubt dir kein Wort. Seine Moral sinkt.'}],
+  ['Sofort auf die Transferliste',()=>{talkList(p);p.mo=clamp(p.mo+8,0,100);return 'Er steht jetzt auf der Transferliste.'}],
+  ['Ablehnen: Er hat einen Vertrag',()=>{p.mo=clamp(p.mo-20,0,100);return 'Er knallt die Tür zu.'}]]}
+function talkKept(p,why){delete p.vs;p.mo=clamp(p.mo+10,0,100);teamMo(1);news('Versprechen gehalten: '+why+' – '+pname(p)+' ist zufrieden.','board')}
+function talkBroken(p,why){delete p.vs;p.mo=clamp(p.mo-30,0,100);teamMo(-6);G.brk=(G.brk||0)+1;news('Versprechen gebrochen: '+why+'. '+pname(p)+' ist wütend, und die ganze Kabine ist verärgert.','board')}
+function talkPromCheck(){const tg=teamLg();const last=G.step>=G.sched.length-1;
+ for(const id of UC().sq.slice()){const p=P(id);if(!p||!p.vs)continue;const v=p.vs;
+  if(v.k==='weg'){if(!v.on){if(windowOpen()){v.on=1;if(!p.tl)talkList(p);news(pname(p)+' steht wie zugesagt auf der Transferliste.','transfer')}continue}
+   if(!p.tl){talkBroken(p,'Ihm wurde ein Wechsel zugesagt, doch du hast ihn von der Transferliste genommen');continue}
+   if(!windowOpen()){talkKept(p,'Er stand das ganze Transferfenster wie zugesagt auf der Transferliste');continue}continue}
+  if(v.y!==G.y){delete p.vs;continue}
+  if(v.k==='zeit'){const n=tg-v.t0;if(n>=6||(last&&n>0)){const got=p.st[0]-v.a0;if(got>=n*.5)talkKept(p,'Er bekam die versprochene Einsatzzeit ('+got+' Spiele)');else talkBroken(p,'Ihm wurde mehr Einsatzzeit versprochen – er spielte nur '+got+'-mal in '+n+' Ligaspielen')}}
+  else if(v.k==='geld'){if(p.w>=v.w0*1.1)talkKept(p,'Sein Gehalt wurde wie versprochen erhöht');else if(last)talkBroken(p,'Ihm wurde bis Saisonende ein besserer Vertrag versprochen')}}}
+// ---------- Rivalitäten und Derbys ----------
+const RIV_STOP=new Set('club sport sporting racing real athletic atletico united union borussia dynamo dinamo olympique stade inter calcio football futebol futbol clube deportivo deportiva sociedad royal spor kulubu verein sportverein rot weiss weib blau schwarz young boys red star city town county rovers wanderers albion hotspur villa wednesday rangers academica associazione societa sportiva olympic olimpia lokomotiv spartak torpedo hapoel maccabi beitar fortuna eintracht alemannia preussen viktoria germania arminia tennis kickers stuttgarter munchner west east north south nord wacker admira austria juniors independiente estudiantes martin defensores belgrano'.split(' '));
+function rivNorm(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss')}
+function rivInit(){if(G.riv)return G.riv;const R0={};const add=(a,b,t)=>{(R0[a]=R0[a]||{})[b]=t;(R0[b]=R0[b]||{})[a]=t};
+ const byC={};for(const c of G.C){if(c.lg==null||c.guest||isReserve(c))continue;(byC[c.c]=byC[c.c]||[]).push(c)}
+ for(const co in byC){const cs=byC[co];const tok=new Map();
+  for(const c of cs){const ws=new Set(rivNorm(c.rn||c.name).split(/[^a-z]+/).filter(w=>w.length>=4&&!RIV_STOP.has(w)));c._tk=ws;for(const w of ws)tok.set(w,(tok.get(w)||0)+1)}
+  for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){for(const w of cs[i]._tk){const f=tok.get(w);if(f>=2&&f<=3&&cs[j]._tk.has(w)){add(cs[i].id,cs[j].id,'Derby');break}}}
+  for(const c of cs)delete c._tk;
+  const L=G.L.filter(l=>G.C[l.ids[0]]&&G.C[l.ids[0]].c===co).sort((a,b)=>(a.t||9)-(b.t||9))[0];
+  if(L){const top=L.ids.map(C).filter(c=>!isReserve(c)).sort((a,b)=>(b.str||b.ts)-(a.str||a.ts));if(top.length>=2&&!(R0[top[0].id]&&R0[top[0].id][top[1].id]))add(top[0].id,top[1].id,'Klassiker')}}
+ G.riv=R0;return R0}
+function rivalType(a,b){const r=rivInit();return r[a]&&r[a][b]||''}
+function rivalsOf(id){const r=rivInit()[id]||{};return Object.keys(r).map(k=>[+k,r[k]])}
+function derbyAfter(st,opp,gf,ga,won){const rv=rivalType(G.uc,opp);if(!rv||!(st.k==='L'||st.k==='P'||st.k==='E'))return '';
+ const d=G.drb=G.drb||{w:0,d:0,l:0};const o=C(opp).name;
+ if(won){d.w++;G.fan=clamp(G.fan+6,0,100);G.conf=clamp(G.conf+4,0,100);teamMo(4);news((rv==='Derby'?'Derbysieg':'Sieg im Klassiker')+' gegen '+o+'! Die Fans feiern bis in die Nacht.','board');return 'win'}
+ if(gf===ga&&st.k!=='P'){d.d++;return 'draw'}
+ d.l++;G.fan=clamp(G.fan-6,0,100);G.conf=clamp(G.conf-4,0,100);teamMo(-3);news((rv==='Derby'?'Derbyniederlage':'Niederlage im Klassiker')+' gegen '+o+'. Die Fans sind bitter enttäuscht, der Vorstand verlangt eine Reaktion.','board');return 'loss'}
+function derbyPre(){const f=typeof userFixture==='function'?userFixture():null;if(!f)return;const opp=f.h===G.uc?f.a:f.h;const rv=rivalType(G.uc,opp);if(rv&&G.drbN!==G.step){G.drbN=G.step;news((rv==='Derby'?'Derbyfieber':'Klassiker')+': Diese Woche geht es gegen '+C(opp).name+'. '+(rv==='Derby'?'Die Stadt spricht von nichts anderem':'Das ganze Land schaut hin')+' – mehr Zuschauer, mehr Druck.','board')}}
 // ---------- Ohne Verein, Trainerentlassungen, Anfragen von Vereinen ----------
 function clubPos(id){const c=C(id);const L=G.L[c.lg];return L?table(L).indexOf(id)+1:0}
 function repWin(ref){const r=G.mrep||30;return[ref-14,ref+3+Math.max(0,(r-35)/5)]}
@@ -2396,7 +2463,7 @@ function coachWeek(){const out=[];for(const L of G.L){if(L.r<5||L.r>L.fx.length-
  if(pickId!==undefined&&pickId!=null){G.jlq.push(pickId);G.jlLast=G.step;news(C(pickId).name+' meldet sich bei dir: Der Verein sucht einen neuen Trainer.',G.jl?'jl':'board')}}
 // ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
 // Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
-const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$/.test(c.rn||c.name);
+const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$| Next Gen$| Fortuna$/.test(c.rn||c.name);
 function careerPool(){const out=[];COUNTRIES.forEach((co,ci)=>{const Ls=G.L.filter(X=>X.ci===ci);if(!Ls.length)return;const maxT=Math.max(...Ls.map(X=>X.t));if(maxT<2)return;
  for(const X of Ls){if(X.t===maxT)X.ids.filter(id=>!isReserve(C(id))).forEach(id=>out.push({id,low:1}));else if(X.t===maxT-1){const s=X.ids.filter(id=>!isReserve(C(id))).sort((a,b)=>C(a).ts-C(b).ts);s.slice(0,Math.ceil(s.length/3)).forEach(id=>out.push({id,low:0}))}}});return out}
 function careerOffers(n,excl){n=n||3;excl=excl||[];const pool=careerPool().filter(x=>!excl.includes(x.id));const byC={};pool.forEach(x=>{const c=C(x.id).c;(byC[c]=byC[c]||[]).push(x)});const cs=Object.keys(byC);const res=[];let g=0;
