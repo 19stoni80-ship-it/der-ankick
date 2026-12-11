@@ -457,7 +457,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
  if(st.k==='W'&&st.w===0){winterReview();trbSet('W')}squadCheck();G.conf=clamp(G.conf+(55-G.conf)*.006,0,100);
- tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();bclWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
+ tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();bclWeek();loanOptWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
  return rep}
 // Woche der anderen Manager (gemeinsame Karriere): ihr Spiel, Finanzen, Mitarbeiter, Training, Angebote, Ereignisse
 function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();const res=f&&G.mp.wk&&G.mp.wk.r?G.mp.wk.r[f.h+'-'+f.a]||null:null;const rep={res,ev:[]};
@@ -675,7 +675,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
    if(cl.sq.length>=32){news('Geplatzt: '+pname(p)+' kann nicht kommen – der Kader ist voll (max. 32).','transfer');continue}
    if(o.t==='buy'){const need=o.fee+((o.bo&&o.bo.hg)||0);if(cl.money<need){news('Geplatzt: Für den Wechsel von '+pname(p)+' fehlt das Geld ('+fmtM(need)+').','transfer');continue}
     book('Transfers',-o.fee);C(o.from).money+=o.fee;moveP(p,G.uc,{t:'buy',fee:o.fee});bclAttach(p,o.from,o.cls);p.w=o.wage;p.c=G.y+o.yrs;p.mo=80;p.tl=0;signBonus(p,o.bo||{});news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+') kommt wie vereinbart für '+fmtM(o.fee)+'.','transfer')}
-   else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc,{t:'loan',fee:o.fee});p.ln={f:o.from,ws:o.ws,y:G.y};p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
+   else{if(cl.money<o.fee){news('Geplatzt: Für die Leihe von '+pname(p)+' fehlt das Geld.','transfer');continue}const owner=C(o.from);book('Leihgebühren',-o.fee);owner.money+=o.fee;moveP(p,G.uc,{t:'loan',fee:o.fee});p.ln={f:o.from,ws:o.ws,y:G.y};if(o.opt)p.ln.opt=o.opt;p.mo=75;news('Leihe: '+pname(p)+' kommt wie vereinbart bis Saisonende von '+owner.name+'.','transfer')}}
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeasonUser(champs,euw){
@@ -827,7 +827,8 @@ const youthIntake=()=>2+Math.floor((facL('yc','int')+facL('yc','class'))/2)+((G.
 const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf('cs')*3+((G.nlzr==null?30:G.nlzr)-30)/8;
 
 // ---- Leihgeschäfte ----
-function tryLoan(pid,fee,ws){
+function loanOptMin(p){const o=C(p.cl);const rank=o?o.sq.map(P).sort((a,b)=>b.s-a.s).indexOf(p):20;return niceRound(pval(p)*(p.a<=21?1.35:p.a<=24?1.2:1.05)*(rank<11?1.15:1))}
+function tryLoan(pid,fee,ws,opt){opt=Math.max(0,Math.round(opt||0));
  const p=P(pid),cl=UC();
  if(p.cl<0)return{ok:0,msg:'Vereinslose Spieler kannst du direkt verpflichten.'};
  if(p.ln)return{ok:0,msg:pname(p)+' ist bereits verliehen.'};
@@ -835,18 +836,29 @@ function tryLoan(pid,fee,ws){
  if(cl.money<fee)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};
  if(fee>trbLeft())return{ok:0,msg:'Die Leihgebühr übersteigt das freie Transferbudget ('+fmtM(trbLeft())+').'};
  const owner=C(p.cl);const rank=owner.sq.map(P).sort((a,b)=>b.s-a.s).indexOf(p);
- if(rank<11&&p.a>22)return{ok:0,msg:owner.name+': „'+pname(p)+' ist Stammspieler – den verleihen wir nicht.“'};
+ if(opt){const om=loanOptMin(p);if(opt<om*(.95+R()*.1))return{ok:0,msg:owner.name+': „Mit Kaufoption gerne – aber nicht unter '+fmtM(om)+'.“'}}
+ if(rank<11&&p.a>22&&!opt)return{ok:0,msg:owner.name+': „'+pname(p)+' ist Stammspieler – den verleihen wir nicht. Höchstens mit einer Kaufoption.“'};
  const min=niceRound(Math.max(10000,pval(p)*(rank<11?.12:.05)));
  if(fee<min*(.9+R()*.2))return{ok:0,msg:owner.name+' verlangt mindestens '+fmtM(min)+' Leihgebühr.'};
  if(ws<.5&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens die Hälfte des Gehalts übernehmt.'};
  if(p.s>cl.ts+12)return{ok:0,msg:pname(p)+' sieht bei euch keine sportliche Perspektive.'};
- if(!windowOpen()){pendAdd({t:'loan',pid,from:p.cl,fee,ws});news('Vereinbart: '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler von '+owner.name+'.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler. Die Leihgebühr wird erst dann fällig.'}}
- book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc,{t:'loan',fee});p.ln={f:from,ws,y:G.y};p.mo=75;
- news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+'.','transfer');
- return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'};
+ if(!windowOpen()){pendAdd({t:'loan',pid,from:p.cl,fee,ws,opt});news('Vereinbart: '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler von '+owner.name+'.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler. Die Leihgebühr wird erst dann fällig.'}}
+ book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc,{t:'loan',fee});p.ln={f:from,ws,y:G.y};if(opt)p.ln.opt=opt;p.mo=75;
+ news('Leihe: '+pname(p)+' kommt bis Saisonende von '+owner.name+(opt?' – mit Kaufoption über '+fmtM(opt):'')+'.','transfer');
+ return{ok:1,msg:pname(p)+' ist bis Saisonende ausgeliehen. Ihr zahlt '+Math.round(ws*100)+' % seines Gehalts.'+(opt?' Die Kaufoption über '+fmtM(opt)+' kannst du bis Saisonende im Spielerfenster ziehen.':'')};
 }
 function loanOut(o){const p=P(o.pid);moveP(p,o.cid,{t:'loan',fee:o.fee});p.ln={f:G.uc,ws:o.ws,y:G.y,g0:[p.st[0],p.st[1],p.st[2],p.st[5],p.st[6]]};p.lo=0;C(o.cid).money-=o.fee;book('Leihgebühren',o.fee);news(pname(p)+' wird bis Saisonende an '+C(o.cid).name+' verliehen.','transfer')}
-function returnLoans(){for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f,{t:'loanret'});if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
+function loanOptP(p){return p&&p.ln&&p.ln.opt&&p.cl===G.uc&&p.ln.f!==G.uc}
+function loanOptDo(p){const o=p.ln,owner=C(o.f);if(UC().money<o.opt){delete o.ex;news('Geplatzt: Für die Kaufoption von '+pname(p)+' fehlt das Geld.','transfer');return false}
+ book('Transfers',-o.opt);owner.money+=o.opt;thAdd(p,o.f,G.uc,{t:'buy',fee:o.opt});const amt=o.opt;delete p.ln;news('Kaufoption gezogen: '+pname(p)+' gehört jetzt fest uns ('+fmtM(amt)+' an '+owner.name+'). Sein Vertrag läuft bis '+p.c+'.','transfer');return true}
+function loanOptBuy(pid){const p=P(pid);if(!loanOptP(p))return{ok:0,msg:'Keine Kaufoption vorhanden.'};const o=p.ln;if(o.ex)return{ok:0,msg:'Die Kaufoption ist schon gezogen.'};
+ if(UC().money<o.opt)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};if(o.opt>trbLeft())return{ok:0,msg:'Die Kaufoption übersteigt das freie Transferbudget ('+fmtM(trbLeft())+'). Bitte den Vorstand um mehr Geld.'};
+ if(windowOpen()){loanOptDo(p);return{ok:1,msg:pname(p)+' gehört jetzt fest zu deinem Verein.'}}
+ o.ex=1;news('Kaufoption gezogen: '+pname(p)+' wird '+nextWindowLbl()+' fest übernommen.','transfer');return{ok:1,msg:'Kaufoption gezogen. Der Transfer wird '+nextWindowLbl()+' fällig; bis dahin bleibt er Leihspieler.'}}
+function loanOptWeek(){const left=G.sched.length-G.step;for(const id of UC().sq){const p=P(id);if(!loanOptP(p))continue;const o=p.ln;
+  if(o.ex&&windowOpen()){loanOptDo(p);continue}
+  if(!o.ex&&!o.rem&&left<=4){o.rem=1;news('Erinnerung: Die Kaufoption für '+pname(p)+' ('+fmtM(o.opt)+') verfällt am Saisonende.','transfer')}}}
+function returnLoans(){for(const id in G.P){const q=G.P[id];if(q.ln&&q.ln.ex&&q.cl===G.uc&&q.ln.f!==G.uc)loanOptDo(q)}for(const id in G.P){const p=G.P[id];if(!p.ln)continue;const f=p.ln.f;delete p.ln;if(C(f)){moveP(p,f,{t:'loanret'});if(f===G.uc)news(pname(p)+' kehrt von der Leihe zurück.','transfer')}}}
 
 // ---- Vereinsgelände: Bau ----
 const facScale=()=>clamp(UL().tv/10,.3,6);
