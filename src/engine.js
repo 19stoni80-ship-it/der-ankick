@@ -1058,6 +1058,15 @@ function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.c
  for(const st of comp.ko)for(const t of st.ties)if(t.h===G.uc||t.a===G.uc){if(t.w==null)return true;if(t.w!==G.uc)return false}
  return tb.indexOf(G.uc)<8||comp.ko.some(st=>st.ties.some(t=>t.w===G.uc));
 }
+// Stand eines beliebigen Vereins in Liga, Pokal und Europapokal (für Jobangebote während der Saison)
+function euAliveOf(id){if(!G.eu)return null;const k=Object.keys(G.eu.comps).find(k=>G.eu.comps[k].ids.includes(id));if(!k)return null;const comp=G.eu.comps[k];
+ if(comp.win===id)return[k,'win'];if(comp.win!=null||G.eu.ev>=EU_EV)return[k,'out'];if(G.eu.ev<8)return[k,'in'];
+ for(const st of comp.ko)for(const t of st.ties)if(t.h===id||t.a===id){if(t.w==null)return[k,'in'];if(t.w!==id)return[k,'out']}
+ const tb=comp.final||euTable(comp);if(!comp.ko.length)return[k,tb.indexOf(id)<24?'in':'out'];return[k,tb.indexOf(id)<8||comp.ko.some(st=>st.ties.some(t=>t.w===id))?'in':'out']}
+function clubNow(id){const c=C(id);const L=G.L[c.lg];if(!L||!G.sched||G.uc==null||G.ended||G.step>=G.sched.length)return null;const x=L.tbl[id]||[0,0,0,0,0,0,0];if(!x[0])return null;
+ const o={pos:table(L).indexOf(id)+1,n:L.ids.length,sp:x[0],pts:x[6],gd:x[4]-x[5]};
+ if(G.cup&&G.cup.c===c.c)o.cup=G.cup.win===id?'win':G.cup.alive.includes(id)?'in':'out';
+ try{const e=euAliveOf(id);if(e)o.eu=e}catch(err){}return o}
 function euDropSteps(){G.eu.bg=true;for(let s=G.sched.length-1;s>=G.step;s--)if(G.sched[s].k==='E')G.sched.splice(s,1)}
 function euBackground(frac){if(!G.eu||!G.eu.bg)return;while(G.eu.ev<EU_EV&&EU_POS[G.eu.ev]<=frac+1e-9)euEvent(G.eu.ev,null)}
 function euFinish(){while(G.eu&&G.eu.ev<EU_EV)euEvent(G.eu.ev,null)}

@@ -1789,6 +1789,15 @@ function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.c
  for(const st of comp.ko)for(const t of st.ties)if(t.h===G.uc||t.a===G.uc){if(t.w==null)return true;if(t.w!==G.uc)return false}
  return tb.indexOf(G.uc)<8||comp.ko.some(st=>st.ties.some(t=>t.w===G.uc));
 }
+// Stand eines beliebigen Vereins in Liga, Pokal und Europapokal (für Jobangebote während der Saison)
+function euAliveOf(id){if(!G.eu)return null;const k=Object.keys(G.eu.comps).find(k=>G.eu.comps[k].ids.includes(id));if(!k)return null;const comp=G.eu.comps[k];
+ if(comp.win===id)return[k,'win'];if(comp.win!=null||G.eu.ev>=EU_EV)return[k,'out'];if(G.eu.ev<8)return[k,'in'];
+ for(const st of comp.ko)for(const t of st.ties)if(t.h===id||t.a===id){if(t.w==null)return[k,'in'];if(t.w!==id)return[k,'out']}
+ const tb=comp.final||euTable(comp);if(!comp.ko.length)return[k,tb.indexOf(id)<24?'in':'out'];return[k,tb.indexOf(id)<8||comp.ko.some(st=>st.ties.some(t=>t.w===id))?'in':'out']}
+function clubNow(id){const c=C(id);const L=G.L[c.lg];if(!L||!G.sched||G.uc==null||G.ended||G.step>=G.sched.length)return null;const x=L.tbl[id]||[0,0,0,0,0,0,0];if(!x[0])return null;
+ const o={pos:table(L).indexOf(id)+1,n:L.ids.length,sp:x[0],pts:x[6],gd:x[4]-x[5]};
+ if(G.cup&&G.cup.c===c.c)o.cup=G.cup.win===id?'win':G.cup.alive.includes(id)?'in':'out';
+ try{const e=euAliveOf(id);if(e)o.eu=e}catch(err){}return o}
 function euDropSteps(){G.eu.bg=true;for(let s=G.sched.length-1;s>=G.step;s--)if(G.sched[s].k==='E')G.sched.splice(s,1)}
 function euBackground(frac){if(!G.eu||!G.eu.bg)return;while(G.eu.ev<EU_EV&&EU_POS[G.eu.ev]<=frac+1e-9)euEvent(G.eu.ev,null)}
 function euFinish(){while(G.eu&&G.eu.ev<EU_EV)euEvent(G.eu.ev,null)}
@@ -3211,7 +3220,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='e48e4d353394';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='a5e8c7322aca';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -5116,6 +5125,8 @@ function careerOffersModal(msg){const K=UI.car;if(!K.offers.length)return carEmp
   return `<div class="ofc"><div class="row" style="gap:10px;align-items:center">${badge(c,44)}<div><b style="font-size:18px">${esc(c.name)}</b><div class="small mu">${esc(co.n)} · ${esc(I.L.n)}</div></div></div>
   <div class="ofg"><span>Stärke</span><b>${Math.round(c.ts)}</b><span>Prognose</span><b>Platz ${I.rk} von ${I.n}</b><span>Ziel des Vorstands</span><b>${esc(I.goal.t)}</b><span>Kontostand</span><b>${fmtM(c.money)}</b><span>Stadion</span><b>${fmtN(c.cap||0)} Plätze</b><span>Dein Vertrag</span><b>${I.yrs} Jahre · ${fmtM(I.wage)}/Jahr</b></div>
   ${I.tr.length?`<p class="small" style="margin:8px 0 0">${I.tr.map(t=>esc(t[0].toUpperCase()+t.slice(1))).join(' · ')}</p>`:''}
+  ${(()=>{const N=clubNow(id);if(!N)return '';const co=COUNTRIES[I.L.ci];const st=v=>v==='win'?'<span class="tag g">Sieger</span>':v==='in'?'<span class="tag g">noch dabei</span>':'<span class="tag r">ausgeschieden</span>';
+   return `<div class="ofg" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--ln)"><span>Aktuell</span><b>Platz ${N.pos} von ${N.n}</b><span>Bilanz</span><b>${N.pts} Pkt. aus ${N.sp} Sp. · ${N.gd>0?'+':''}${N.gd} Tore</b>${N.cup?`<span>${esc(co.cup)}</span><b>${st(N.cup)}</b>`:''}<span>Europapokal</span><b>${N.eu?esc(EU_NAMES[N.eu[0]])+' '+st(N.eu[1]):'nicht qualifiziert'}</b></div>`})()}
   <div class="row" style="margin-top:10px;gap:8px;flex-wrap:nowrap"><button class="btn red" data-a="carTalk" data-v="${id}" style="flex:1">Zum Vorstellungsgespräch</button><button class="btn" data-a="carDecl" data-v="${id}" title="Diesem Verein absagen">Absagen</button></div></div>`}).join('');
  const must=['start','fired','jls'].includes(K.mode);const hint=must?(K.nl>0?`Sagst du ab oder scheitert ein Gespräch, melden sich höchstens noch ${K.nl} ${K.nl>1?'weitere Vereine':'weiterer Verein'}.`:'Es melden sich keine weiteren Vereine mehr. Sagst du allen ab, '+(K.mode==='jls'?'bleibst du auch in der neuen Saison ohne Verein.':'beginnst du ohne Job.')):'';
  modal(`<h2>${K.mode==='start'?'Deine ersten Jobangebote':'Jobangebote'}</h2><p class="mu" style="margin:0 0 10px">${K.mode==='start'?`Willkommen, ${esc(G.mgr)}! Noch hast du keinen Verein. Diese drei Klubs wollen mit dir sprechen:`:esc(K.intro||'Diese Vereine wollen dich als Trainer:')}</p>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<div class="ofgrid" ${K.offers.length===1?'style="max-width:440px"':''}>${cards}</div>${hint?`<p class="small mu" style="margin:10px 0 0">${hint}</p>`:''}${K.mode==='job'&&!K.fired||K.mode==='app'&&!G.jl?'<div class="row" style="margin-top:12px"><button class="btn" data-a="carStay">Alle ablehnen – ich bleibe</button></div>':''}`,true)}
