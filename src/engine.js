@@ -2285,10 +2285,12 @@ function winterReview(){if(!G.goal||G.wrev===G.y)return;G.wrev=G.y;const L=UL();
  G.conf=clamp(G.conf+d,0,100);G.wlast={y:G.y,pos,z,d};news(t,'board')}
 
 // ---------- Kaderplanung ----------
-const KMIN={TW:2,IV:3,AV:3,ZM:2,ST:2};const KPN={TW:'Torhüter',AV:'Außenverteidiger',IV:'Innenverteidiger',DM:'Defensives Mittelfeld',ZM:'Zentrales Mittelfeld',OM:'Offensives Mittelfeld',FL:'Flügel',ST:'Stürmer'};
+const KMIN={TW:2,IV:3,AV:3,ZM:2,ST:2};const KGRP={TW:'TW',IV:'IV',AV:'AV',DM:'MF',ZM:'MF',OM:'MF',FL:'AN',ST:'AN'};const KGN={TW:'Torhüter',IV:'Innenverteidiger',AV:'Außenverteidiger',MF:'Mittelfeldspieler',AN:'Angreifer (Flügel und Sturm)'};const KPN={TW:'Torhüter',AV:'Außenverteidiger',IV:'Innenverteidiger',DM:'Defensives Mittelfeld',ZM:'Zentrales Mittelfeld',OM:'Offensives Mittelfeld',FL:'Flügel',ST:'Stürmer'};
 function squadIssues(){const sq=UC().sq.map(P).filter(p=>p&&!p.ln);const out=[];if(sq.length<18)out.push('Nur '+sq.length+' Spieler im Kader (mindestens 18 empfohlen).');
- const n=k=>sq.filter(p=>p.p===k||(k==='ZM'&&(p.p==='DM'||p.p==='OM'))||(k==='ST'&&p.p==='FL')).length;
- for(const k in KMIN){const c=n(k);if(c<KMIN[k])out.push((c?'Nur '+c:'Kein')+' '+KPN[k]+(c===1?'':'')+' im Kader'+(c?'':'')+' (mindestens '+KMIN[k]+').')}return out}
+ // Bedarf richtet sich nach dem eigenen System: je Mannschaftsteil die Plätze in der Aufstellung plus ein Ersatz (Torhüter: 2)
+ const cl=UC();const need={};for(const sl of formOf(cl)){const g=KGRP[sl[0]];need[g]=(need[g]||0)+1}const sys=cl.lay&&cl.lay.length===11&&!FORM[cl.form]?'deine Aufstellung':'dein '+(cl.form||'System');
+ for(const g of ['TW','IV','AV','MF','AN']){if(!need[g])continue;const min=g==='TW'?2:need[g]+1;const c=sq.filter(p=>KGRP[p.p]===g).length;
+  if(c<min)out.push((c?'Nur '+c:'Kein')+' '+KGN[g]+' im Kader – '+sys+' braucht '+(g==='TW'?'einen Torhüter':need[g])+' plus Ersatz (mindestens '+min+').')}return out}
 function squadCheck(){const is=squadIssues();const key=is.join('|');if(key&&key!==G.sqwarn)news('Kaderwarnung: '+is.join(' '),'board');G.sqwarn=key}
 // Sportdirektor kauft nach Wunschprofil
 function sdProf(){return G.sdp=G.sdp||{pos:'auto',age:29,min:0,share:50,max:2}}
