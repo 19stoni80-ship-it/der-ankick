@@ -2373,14 +2373,14 @@ function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;c
 // ---------- Spielergespräche: unzufriedene Spieler melden sich ----------
 function teamLg(){const L=UL();const x=L&&L.tbl&&L.tbl[G.uc];return x?x[0]:0}
 function talkOn(){return !G.jl&&!G.mp&&G.uc!=null}
-function talkWeek(){if(!talkOn())return;talkPromCheck();if(G.ev||G.talk||G.step<3)return;
+function talkWeek(){if(!talkOn())return;talkPromCheck();if(G.ev||G.talk||G.step<3)return;if(G.tkL&&G.tkL.y===G.y&&G.step-G.tkL.s<6)return;
  const cl=UC();const tg=teamLg();const sq=cl.sq.map(P).filter(p=>p&&!p.ln&&p.inj<=0);const byS=sq.slice().sort((a,b)=>b.s-a.s);
  const avgW=sq.reduce((s,p)=>s+p.w,0)/Math.max(1,sq.length);const cand=[];
  for(const p of sq){if(p.vs||p.pend||p.tl)continue;if(p.tk!=null&&p.tk<=G.step&&G.step-p.tk<10&&p.tky===G.y)continue;const rk=byS.indexOf(p);
-  if(tg>=6&&p.a>=20&&(rk<15||p.w>avgW*1.2)&&p.st[0]<tg*.35)cand.push([p,'zeit',.12+(.35-p.st[0]/tg)*.6]);
+  if(tg>=6&&p.a>=20&&(rk<15||p.w>avgW*1.2)&&p.st[0]<tg*.35)cand.push([p,'zeit',.06+(.35-p.st[0]/tg)*.4]);
   if(p.c>G.y&&p.w<wageFor(p)*.8&&p.mo<80)cand.push([p,'geld',.08]);
   if(p.a<=29&&rk<11&&(p.s>=cl.ts+7||p.mo<25))cand.push([p,'weg',.05])}
- for(const[p,k,pr]of shuffle(cand)){if(R()<pr){p.tk=G.step;p.tky=G.y;G.talk={pid:p.id,k,tg,ap:p.st[0]};return}}}
+ for(const[p,k,pr]of shuffle(cand)){if(R()<pr){p.tk=G.step;p.tky=G.y;G.tkL={y:G.y,s:G.step};G.talk={pid:p.id,k,tg,ap:p.st[0]};return}}}
 function talkText(t){const p=P(t.pid);
  if(t.k==='zeit')return pname(p)+' klopft an deine Tür: „Trainer, ich habe in '+t.tg+' Ligaspielen nur '+t.ap+'-mal gespielt. So kann ich nicht weitermachen.“';
  if(t.k==='geld')return pname(p)+' will mit dir reden: „Ich spiele längst auf einem anderen Niveau, verdiene aber nur '+fmtM(p.w)+' im Jahr. Ich will einen besseren Vertrag.“';
