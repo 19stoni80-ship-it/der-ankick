@@ -42,7 +42,7 @@ const C=id=>id>=1e5?G.NTA[id-1e5]:G.C[id],P=id=>G.P[id]||(G.NP&&G.NP[id]);
 const UC=()=>G.C[G.uc];
 // ---------- Gemeinsame Karriere: mehrere Manager in einem Spielstand ----------
 // Welt-Daten teilen sich alle; alles andere (Finanzen, Mitarbeiter, Sponsoren, News …) gehört dem jeweiligen Manager (Slice).
-const HU=id=>id===G.uc||!!(G.mp&&G.mp.mgr.some(m=>m.uc===id));
+const HU=id=>id===G.uc&&!G.jl||!!(G.mp&&G.mp.mgr.some(m=>m.uc===id));
 const MPW=new Set(['v','y','y0','P','C','L','step','NTA','NP','ntx','int','cup','eu','euQ','sched','smk','smn','startD','eco','presim','ended','mp','uc','sclP']);
 function mpSwitch(i){const M=G.mp;if(!M||M.cur===i)return;const a=M.mgr[M.cur];const sl={};for(const k of Object.keys(G))if(!MPW.has(k)){sl[k]=G[k];delete G[k]}a.sl=sl;const b=M.mgr[i];for(const k in b.sl)G[k]=b.sl[k];b.sl=null;G.uc=b.uc;M.cur=i;CUR_COMP=null}
 function mpEach(fn){if(!G.mp)return;const me=G.mp.cur;try{G.mp.mgr.forEach((m,i)=>{if(i===me)return;mpSwitch(i);fn(i,m)})}finally{mpSwitch(me)}}
@@ -403,7 +403,7 @@ function startSeason(){
  execPending();devSnap();
  if(G.mp)mpEach(()=>startSeasonUser2());
 }
-function news(t,k){G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
+function news(t,k){if(G.jl&&k!=='jl'&&!/^Privat/.test(String(t)))return;G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
 function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v;if(cat==='Transfers'||cat==='Leihgebühren')trbBook(v)}
 
 function playLeagueRoundsTo(L,target,userRes){
@@ -469,6 +469,7 @@ function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();c
   G.mpRep={y:G.y,step:G.step,st,att:rep.att||0,attCap:rep.attCap||0,tv:rep.tv||'',res,fr:rep.fr||null}})}
 function finishStep(userRes){
  const st=G.sched[G.step];const L=UL();const cl=UC();const ns=G.sched.length;const rep={res:userRes,ev:[]};
+ if(G.jl){const a=autoLineup(cl);cl.xi=a.xi;cl.bench=a.bench;userRes=null;rep.res=null}
  let tvLive=false,euFx=null;if(st.k==='L'){tvLeagueLive(L,false);tvLive=tvIsLive(L,st.r)}if(st.k==='E')euFx=euUserFixture(st.e);
  if(st.k==='L'){
   const frac=(st.r+1)/L.fx.length;
@@ -492,7 +493,9 @@ function finishStep(userRes){
  G.tb=0;if(G.tw){G.tb=.02*G.tw.sh.takt*Math.min(1,G.tw.vol*1.3)+.015*G.tw.sh.schuss*Math.min(1,G.tw.vol*1.3)}
  G.C.forEach(c=>c.ts=teamStr(c));
  // Ereignis
- if(!G.ev&&R()<.33)G.ev=makeEvent();
+ if(!G.ev&&!G.jl&&R()<.33)G.ev=makeEvent();
+ if(G.jl){G.ev=null;G.offers=[];G.conf=60;G.fired=false}
+ if(!G.mp&&st.k==='L')coachWeek();
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
@@ -676,6 +679,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeasonUser(champs,euw){
+ if(G.jl){const L=UL();const out={tables:{},moves:[],champ:champs,eu:euw,jl:1,lg:L.id,pos:table(L).indexOf(G.uc)+1,goal:{t:'–',pos:99},ok:false};resFinish();tvSeasonEnd();G.hist.unshift({jl:1,eu:euw,y:G.y,lg:L.id,pos:0,goal:'',ok:false,cup:G.cup.win,champs,uc:-1,club:'ohne Verein'});G.mrep=clamp((G.mrep||30)-3,0,100);return out}
  const out={tables:{},moves:[],champ:champs,eu:euw};try{out.dev=devMake('S')}catch(e){}const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
  const n=L.ids.length;book('Prämien',niceRound(Math.max(L.tv*1e6*.3,L.t===1?3.5e6:L.t===2?1e6:3e5)*(n-pos)/(n-1)));
  // Bewertung
@@ -1665,7 +1669,7 @@ function promSprung(){for(const id of UC().sq){const p=P(id);if(!p||!p.ak||p.ln)
 // ---------- Trainervertrag ----------
 const mcWage=()=>niceRound(staffLf()*250000*(1+((G.mrep||30)-30)/200));
 function mcNew(yrs){G.mc={y:G.y+(yrs||ri(2,3))-1,w:mcWage(),off:null,ask:0}}
-function mcWeek(){if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
+function mcWeek(){if(G.jl)return;if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
  if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}}
 function mcOffer(){G.mc.off={yrs:G.conf>=75?3:2,w:niceRound(G.mc.w*(1+(G.conf-50)/150))}}
 function mcAsk(){const m=G.mc;if(m.off)return 'Es liegt schon ein Angebot vor.';if(m.ask===G.y)return 'Du hast in dieser Saison schon nachgefragt.';m.ask=G.y;
@@ -2149,7 +2153,7 @@ const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-P
 function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
 function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
 function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
-function stBonusPay(kind){let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
+function stBonusPay(kind){if(G.jl)return;let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
  if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
  const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);pvIn(m.bo[kind],'Prämie ('+{ziel:'Saisonziel',kl:'Nichtabstieg',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+')');news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
 // Verhandlung des eigenen Vertrags mit dem Vorstand
@@ -2323,6 +2327,33 @@ function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L
 function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
  return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
+// ---------- Ohne Verein, Trainerentlassungen, Anfragen von Vereinen ----------
+function clubPos(id){const c=C(id);const L=G.L[c.lg];return L?table(L).indexOf(id)+1:0}
+function repWin(ref){const r=G.mrep||30;return[ref-14,ref+3+Math.max(0,(r-35)/5)]}
+// Passende Vereine für einen Trainer ohne Job (eigenes Land oder alle Länder)
+function jlPool(n,excl,sameC){excl=excl||[];const ban=G.fireBan||{};const ref=G.jl?G.jl.ts:UC().ts;const[lo,hi]=repWin(ref);const co=UC().c;
+ let c=G.C.filter(c=>c.lg!=null&&!c.guest&&!isReserve(c)&&!HU(c.id)&&!(ban[c.id]>=G.y-1)&&!excl.includes(c.id)&&c.ts>=lo&&c.ts<=hi&&(!sameC||c.c===co)&&c.id!==G.uc);
+ c=shuffle(c);if(!sameC){const mine=c.filter(x=>x.c===co);c=mine.slice(0,Math.ceil(n/2)).concat(c.filter(x=>x.c!==co))}
+ return c.slice(0,n).map(c=>c.id)}
+function jlBegin(why){G.jl={y:G.y,s:G.step,ts:UC().ts,why:why||'',from:G.uc};G.mc=null;G.fired=false;G.offers=[];G.ev=null;G.jlq=[];
+ if(why!=='start'&&G.car&&G.car.length)G.car.push({cid:-1,club:'ohne Verein',y:G.y,how:why==='vertrag'?'Vertrag ausgelaufen':'nach Entlassung'});
+ news(why==='start'?'Du startest ohne Verein in die Saison. Halte dich bereit – irgendwo muss in jeder Saison ein Trainer gehen.':'Du bist jetzt ohne Verein. Sobald irgendwo ein Trainer gehen muss, kann dein Telefon klingeln.','jl')}
+// Start ohne Job: ein Verein aus der Liga des ersten Angebots läuft unsichtbar im Hintergrund mit
+function jlShadow(cid){const c=C(cid);const L=G.L[c.lg];const cand=L.ids.filter(id=>!isReserve(C(id)));return cand.slice().sort((a,b)=>C(a).ts-C(b).ts)[Math.floor(cand.length/2)]}
+// KI-Vereine entlassen ihre Trainer
+function coachWeek(){const out=[];for(const L of G.L){if(L.r<5||L.r>L.fx.length-3)continue;const tb=table(L);const n=tb.length;const exp=L.ids.slice().sort((a,b)=>C(b).ts-C(a).ts);
+  for(const id of L.ids){const c=C(id);if(HU(id)||id===G.uc||isReserve(c)||c.guest||c.sk===G.y)continue;const pos=tb.indexOf(id)+1,ex=exp.indexOf(id)+1;const gap=pos-ex;
+   if(gap>=Math.max(3,Math.round(n*.3))&&pos>n*.5&&R()<.03+.01*(gap-3)){c.sk=G.y;out.push(id)}}}
+ if(!G.sackY||G.sackY.y!==G.y)G.sackY={y:G.y,l:[]};
+ const co=UC().c;for(const id of out){const c=C(id);G.sackY.l.unshift({id,w:G.step,pos:clubPos(id)});if(c.c===co)news(c.name+' trennt sich nach '+G.L[c.lg].r+' Spieltagen von seinem Trainer (Platz '+clubPos(id)+').',G.jl?'jl':'info')}
+ G.sackY.l=G.sackY.l.slice(0,40);
+ // Anfragen an dich
+ G.jlq=G.jlq||[];if(G.jlq.length||G.fired)return;if(G.jlLast!=null&&G.jlLast>G.step-3&&G.jlLast<=G.step)return;
+ const mine=out.filter(id=>C(id).c===co);let pickId=null;
+ if(G.jl){const[lo,hi]=repWin(G.jl.ts);pickId=mine.find(id=>{const t=C(id).ts;return t>=lo&&t<=hi&&R()<.75});
+  if(pickId==null&&UL().r>=5&&R()<.05){const o=jlPool(1,[],true);if(o.length)pickId=o[0]}}
+ else if(G.mc&&G.step>4){const me=UC();pickId=mine.find(id=>{const t=C(id).ts;return t>=me.ts+3&&t<=me.ts+6+Math.max(0,((G.mrep||30)-40)/6)&&R()<.35})}
+ if(pickId!==undefined&&pickId!=null){G.jlq.push(pickId);G.jlLast=G.step;news(C(pickId).name+' meldet sich bei dir: Der Verein sucht einen neuen Trainer.',G.jl?'jl':'board')}}
 // ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
 // Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
 const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$/.test(c.rn||c.name);

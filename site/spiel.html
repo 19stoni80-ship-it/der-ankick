@@ -773,7 +773,7 @@ const C=id=>id>=1e5?G.NTA[id-1e5]:G.C[id],P=id=>G.P[id]||(G.NP&&G.NP[id]);
 const UC=()=>G.C[G.uc];
 // ---------- Gemeinsame Karriere: mehrere Manager in einem Spielstand ----------
 // Welt-Daten teilen sich alle; alles andere (Finanzen, Mitarbeiter, Sponsoren, News …) gehört dem jeweiligen Manager (Slice).
-const HU=id=>id===G.uc||!!(G.mp&&G.mp.mgr.some(m=>m.uc===id));
+const HU=id=>id===G.uc&&!G.jl||!!(G.mp&&G.mp.mgr.some(m=>m.uc===id));
 const MPW=new Set(['v','y','y0','P','C','L','step','NTA','NP','ntx','int','cup','eu','euQ','sched','smk','smn','startD','eco','presim','ended','mp','uc','sclP']);
 function mpSwitch(i){const M=G.mp;if(!M||M.cur===i)return;const a=M.mgr[M.cur];const sl={};for(const k of Object.keys(G))if(!MPW.has(k)){sl[k]=G[k];delete G[k]}a.sl=sl;const b=M.mgr[i];for(const k in b.sl)G[k]=b.sl[k];b.sl=null;G.uc=b.uc;M.cur=i;CUR_COMP=null}
 function mpEach(fn){if(!G.mp)return;const me=G.mp.cur;try{G.mp.mgr.forEach((m,i)=>{if(i===me)return;mpSwitch(i);fn(i,m)})}finally{mpSwitch(me)}}
@@ -1134,7 +1134,7 @@ function startSeason(){
  execPending();devSnap();
  if(G.mp)mpEach(()=>startSeasonUser2());
 }
-function news(t,k){G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
+function news(t,k){if(G.jl&&k!=='jl'&&!/^Privat/.test(String(t)))return;G.news.unshift({y:G.y,w:G.step+1,t,k:k||'info'});if(G.news.length>80)G.news.length=80}
 function book(cat,v){G.fin[cat]=(G.fin[cat]||0)+v;UC().money+=v;if(cat==='Transfers'||cat==='Leihgebühren')trbBook(v)}
 
 function playLeagueRoundsTo(L,target,userRes){
@@ -1200,6 +1200,7 @@ function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();c
   G.mpRep={y:G.y,step:G.step,st,att:rep.att||0,attCap:rep.attCap||0,tv:rep.tv||'',res,fr:rep.fr||null}})}
 function finishStep(userRes){
  const st=G.sched[G.step];const L=UL();const cl=UC();const ns=G.sched.length;const rep={res:userRes,ev:[]};
+ if(G.jl){const a=autoLineup(cl);cl.xi=a.xi;cl.bench=a.bench;userRes=null;rep.res=null}
  let tvLive=false,euFx=null;if(st.k==='L'){tvLeagueLive(L,false);tvLive=tvIsLive(L,st.r)}if(st.k==='E')euFx=euUserFixture(st.e);
  if(st.k==='L'){
   const frac=(st.r+1)/L.fx.length;
@@ -1223,7 +1224,9 @@ function finishStep(userRes){
  G.tb=0;if(G.tw){G.tb=.02*G.tw.sh.takt*Math.min(1,G.tw.vol*1.3)+.015*G.tw.sh.schuss*Math.min(1,G.tw.vol*1.3)}
  G.C.forEach(c=>c.ts=teamStr(c));
  // Ereignis
- if(!G.ev&&R()<.33)G.ev=makeEvent();
+ if(!G.ev&&!G.jl&&R()<.33)G.ev=makeEvent();
+ if(G.jl){G.ev=null;G.offers=[];G.conf=60;G.fired=false}
+ if(!G.mp&&st.k==='L')coachWeek();
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
@@ -1407,6 +1410,7 @@ function execPending(){if(!G.pend||!G.pend.length||!windowOpen())return;const cl
   else if(o.t==='sell'||o.t==='lout'){if(p.cl!==G.uc){continue}const b=C(o.cid);if(o.t==='sell'){if(b.money<o.fee){news('Geplatzt: '+b.name+' kann die Ablöse für '+pname(p)+' nicht mehr bezahlen.','transfer');continue}sellTo(o.pid,o.cid,o.fee,o.cl)}else loanOut(o)}}}
 // ---- Saisonende ----
 function endSeasonUser(champs,euw){
+ if(G.jl){const L=UL();const out={tables:{},moves:[],champ:champs,eu:euw,jl:1,lg:L.id,pos:table(L).indexOf(G.uc)+1,goal:{t:'–',pos:99},ok:false};resFinish();tvSeasonEnd();G.hist.unshift({jl:1,eu:euw,y:G.y,lg:L.id,pos:0,goal:'',ok:false,cup:G.cup.win,champs,uc:-1,club:'ohne Verein'});G.mrep=clamp((G.mrep||30)-3,0,100);return out}
  const out={tables:{},moves:[],champ:champs,eu:euw};try{out.dev=devMake('S')}catch(e){}const L=UL();const tb=table(L);const pos=tb.indexOf(G.uc)+1;out.pos=pos;out.lg=L.id;
  const n=L.ids.length;book('Prämien',niceRound(Math.max(L.tv*1e6*.3,L.t===1?3.5e6:L.t===2?1e6:3e5)*(n-pos)/(n-1)));
  // Bewertung
@@ -2396,7 +2400,7 @@ function promSprung(){for(const id of UC().sq){const p=P(id);if(!p||!p.ak||p.ln)
 // ---------- Trainervertrag ----------
 const mcWage=()=>niceRound(staffLf()*250000*(1+((G.mrep||30)-30)/200));
 function mcNew(yrs){G.mc={y:G.y+(yrs||ri(2,3))-1,w:mcWage(),off:null,ask:0}}
-function mcWeek(){if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
+function mcWeek(){if(G.jl)return;if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
  if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}}
 function mcOffer(){G.mc.off={yrs:G.conf>=75?3:2,w:niceRound(G.mc.w*(1+(G.conf-50)/150))}}
 function mcAsk(){const m=G.mc;if(m.off)return 'Es liegt schon ein Angebot vor.';if(m.ask===G.y)return 'Du hast in dieser Saison schon nachgefragt.';m.ask=G.y;
@@ -2880,7 +2884,7 @@ const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-P
 function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
 function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
 function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
-function stBonusPay(kind){let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
+function stBonusPay(kind){if(G.jl)return;let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
  if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
  const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);pvIn(m.bo[kind],'Prämie ('+{ziel:'Saisonziel',kl:'Nichtabstieg',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+')');news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
 // Verhandlung des eigenen Vertrags mit dem Vorstand
@@ -3054,6 +3058,33 @@ function confFixtures(){const st=G.sched[G.step];if(!st)return null;if(st.k==='L
 function confEnsure(){const c=confFixtures();if(!c)return null;const tag=G.y+':'+G.step;if(!G.presim||G.presim._t!==tag){G.presim={_t:tag};for(const[h,a]of c.fx)G.presim[h+'-'+a]=simMatch(h,a,c.k==='P'?{cup:true}:undefined)}
  return c.fx.map(([h,a])=>({h,a,r:G.presim[h+'-'+a]}))}
 function preRes(h,a){const p=G.presim;if(!p||p._t!==G.y+':'+G.step)return null;const r=p[h+'-'+a];delete p[h+'-'+a];return r}
+// ---------- Ohne Verein, Trainerentlassungen, Anfragen von Vereinen ----------
+function clubPos(id){const c=C(id);const L=G.L[c.lg];return L?table(L).indexOf(id)+1:0}
+function repWin(ref){const r=G.mrep||30;return[ref-14,ref+3+Math.max(0,(r-35)/5)]}
+// Passende Vereine für einen Trainer ohne Job (eigenes Land oder alle Länder)
+function jlPool(n,excl,sameC){excl=excl||[];const ban=G.fireBan||{};const ref=G.jl?G.jl.ts:UC().ts;const[lo,hi]=repWin(ref);const co=UC().c;
+ let c=G.C.filter(c=>c.lg!=null&&!c.guest&&!isReserve(c)&&!HU(c.id)&&!(ban[c.id]>=G.y-1)&&!excl.includes(c.id)&&c.ts>=lo&&c.ts<=hi&&(!sameC||c.c===co)&&c.id!==G.uc);
+ c=shuffle(c);if(!sameC){const mine=c.filter(x=>x.c===co);c=mine.slice(0,Math.ceil(n/2)).concat(c.filter(x=>x.c!==co))}
+ return c.slice(0,n).map(c=>c.id)}
+function jlBegin(why){G.jl={y:G.y,s:G.step,ts:UC().ts,why:why||'',from:G.uc};G.mc=null;G.fired=false;G.offers=[];G.ev=null;G.jlq=[];
+ if(why!=='start'&&G.car&&G.car.length)G.car.push({cid:-1,club:'ohne Verein',y:G.y,how:why==='vertrag'?'Vertrag ausgelaufen':'nach Entlassung'});
+ news(why==='start'?'Du startest ohne Verein in die Saison. Halte dich bereit – irgendwo muss in jeder Saison ein Trainer gehen.':'Du bist jetzt ohne Verein. Sobald irgendwo ein Trainer gehen muss, kann dein Telefon klingeln.','jl')}
+// Start ohne Job: ein Verein aus der Liga des ersten Angebots läuft unsichtbar im Hintergrund mit
+function jlShadow(cid){const c=C(cid);const L=G.L[c.lg];const cand=L.ids.filter(id=>!isReserve(C(id)));return cand.slice().sort((a,b)=>C(a).ts-C(b).ts)[Math.floor(cand.length/2)]}
+// KI-Vereine entlassen ihre Trainer
+function coachWeek(){const out=[];for(const L of G.L){if(L.r<5||L.r>L.fx.length-3)continue;const tb=table(L);const n=tb.length;const exp=L.ids.slice().sort((a,b)=>C(b).ts-C(a).ts);
+  for(const id of L.ids){const c=C(id);if(HU(id)||id===G.uc||isReserve(c)||c.guest||c.sk===G.y)continue;const pos=tb.indexOf(id)+1,ex=exp.indexOf(id)+1;const gap=pos-ex;
+   if(gap>=Math.max(3,Math.round(n*.3))&&pos>n*.5&&R()<.03+.01*(gap-3)){c.sk=G.y;out.push(id)}}}
+ if(!G.sackY||G.sackY.y!==G.y)G.sackY={y:G.y,l:[]};
+ const co=UC().c;for(const id of out){const c=C(id);G.sackY.l.unshift({id,w:G.step,pos:clubPos(id)});if(c.c===co)news(c.name+' trennt sich nach '+G.L[c.lg].r+' Spieltagen von seinem Trainer (Platz '+clubPos(id)+').',G.jl?'jl':'info')}
+ G.sackY.l=G.sackY.l.slice(0,40);
+ // Anfragen an dich
+ G.jlq=G.jlq||[];if(G.jlq.length||G.fired)return;if(G.jlLast!=null&&G.jlLast>G.step-3&&G.jlLast<=G.step)return;
+ const mine=out.filter(id=>C(id).c===co);let pickId=null;
+ if(G.jl){const[lo,hi]=repWin(G.jl.ts);pickId=mine.find(id=>{const t=C(id).ts;return t>=lo&&t<=hi&&R()<.75});
+  if(pickId==null&&UL().r>=5&&R()<.05){const o=jlPool(1,[],true);if(o.length)pickId=o[0]}}
+ else if(G.mc&&G.step>4){const me=UC();pickId=mine.find(id=>{const t=C(id).ts;return t>=me.ts+3&&t<=me.ts+6+Math.max(0,((G.mrep||30)-40)/6)&&R()<.35})}
+ if(pickId!==undefined&&pickId!=null){G.jlq.push(pickId);G.jlLast=G.step;news(C(pickId).name+' meldet sich bei dir: Der Verein sucht einen neuen Trainer.',G.jl?'jl':'board')}}
 // ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
 // Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
 const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$/.test(c.rn||c.name);
@@ -3180,7 +3211,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='f3e02de0140d';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='e48e4d353394';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3252,6 +3283,7 @@ function renderAll(){
  if(UI.duel)return;
  if(!G||G.uc==null){renderStart();return}
  const cl=UC(),L=UL();const ended=G.step>=G.sched.length;
+ if(G.jl)return jlRender(ended);
  $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub">${badge(cl,32)}<div><div class="nm">${esc(cl.name)}</div><div class="sub">${esc(lgName(L))} · ${seasonLbl(G.y)} · ${esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span> ${windowOpen()?'<span class="tag g">Transferfenster offen</span>':''}${G.mp?` <span class="tag y">👥 ${esc(G.mp.name)}</span>`:''}</div></div></div>${expChips()}
  <div class="cash ${cl.money<0?'neg':''}" title="Kontostand">${fmtM(cl.money)}</div>${G.mp?`<button class="btn" data-a="mpPause" title="Speichern und später weitermachen">⏸ Pause</button>`:`<button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button>`}<button class="btn red" data-a="weiter" style="min-width:110px">${G.mp?'Zug beenden ▸':ended?'Saisonabschluss':'Weiter ▸'}</button></header>
  ${calStripHTML()}<div class="wrap"><nav class="side" aria-label="Menü">${NAV.map(([k,t])=>`<button data-a="nav" data-v="${k}" class="${UI.scr===k?'cur':''}">${t}</button>`).join('')}</nav><main id="main"></main></div>`;
@@ -3264,7 +3296,7 @@ addEventListener('scroll',()=>{const on=document.body.classList.contains('mini')
 function meter(lbl,v){return `<div class="meter"><span style="width:70px">${lbl}</span><div class="bar"><i style="width:${v}%;background:${scol(40+v*.5)}"></i></div><b class="num" style="width:34px">${Math.round(v)}</b></div>`}
 function miniTable(L,around){const tb=table(L);const i=tb.indexOf(G.uc);let a=0,b=tb.length;if(around){a=clamp(i-3,0,Math.max(0,tb.length-7));b=a+7}return tableHTML(L,tb.slice(a,b),a)}
 function zone(L,pos){const co=COUNTRIES[L.ci];const n=L.ids.length;const gs=t=>Math.max(1,G.L.filter(X=>X.ci===L.ci&&X.t===t).length);const up=L.t>1?Math.ceil(co.sw[L.t-2]/gs(L.t)):0,dn=co.sw[L.t-1]?Math.ceil(co.sw[L.t-1]/gs(L.t)):0;if(L.t===1&&pos===1)return 'up';if(pos<=up)return 'up';if(dn&&pos>n-dn)return 'dn';return ''}
-function tableHTML(L,ids,off){return `<div class="scroll"><table><thead><tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num hide-m">S</th><th class="num hide-m">U</th><th class="num hide-m">N</th><th class="num">Tore</th><th class="num">Diff</th><th class="num">Pkt</th></tr></thead><tbody>${ids.map((id,k)=>{const x=L.tbl[id]||[0,0,0,0,0,0,0];const pos=off+k+1;return (L.split&&(pos===1||pos===7)?`<tr><td colspan="9" class="small" style="background:#f3f5f8;font-weight:700">${pos===1?'Meistergruppe':'Qualifikationsgruppe'}</td></tr>`:'')+`<tr class="${id===G.uc?'me':''} ${zone(L,pos)}"><td class="num">${pos}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),18)}<span>${esc(C(id).name)}</span></div></td><td class="num">${x[0]}</td><td class="num hide-m">${x[1]}</td><td class="num hide-m">${x[2]}</td><td class="num hide-m">${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num">${x[4]-x[5]>0?'+':''}${x[4]-x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table></div>`}
+function tableHTML(L,ids,off){return `<div class="scroll"><table><thead><tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num hide-m">S</th><th class="num hide-m">U</th><th class="num hide-m">N</th><th class="num">Tore</th><th class="num">Diff</th><th class="num">Pkt</th></tr></thead><tbody>${ids.map((id,k)=>{const x=L.tbl[id]||[0,0,0,0,0,0,0];const pos=off+k+1;return (L.split&&(pos===1||pos===7)?`<tr><td colspan="9" class="small" style="background:#f3f5f8;font-weight:700">${pos===1?'Meistergruppe':'Qualifikationsgruppe'}</td></tr>`:'')+`<tr class="${id===G.uc&&!G.jl?'me':''} ${zone(L,pos)}"><td class="num">${pos}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),18)}<span>${esc(C(id).name)}</span></div></td><td class="num">${x[0]}</td><td class="num hide-m">${x[1]}</td><td class="num hide-m">${x[2]}</td><td class="num hide-m">${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num">${x[4]-x[5]>0?'+':''}${x[4]-x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table></div>`}
 
 const SCR={};
 SCR.buero=()=>{
@@ -3436,17 +3468,17 @@ SCR.liga=()=>{
  return `<h2>Ligen</h2><div class="card row" style="margin-bottom:14px">${lgSelect(L.id)}<span class="mu small">${L.r}/${L.fx.length} Spieltage gespielt</span></div>
  <div class="grid g2"><div class="card"><h3>Tabelle</h3>${tableHTML(L,table(L),0)}<p class="small mu" style="margin:8px 0 0">Grüner Rand: Aufstieg/Meister · Roter Rand: Abstieg</p>${isAutSplit(L)?`<p class="small" style="margin:8px 0 0"><b>Modus:</b> 22 Runden Grunddurchgang, danach Meistergruppe (Plätze 1–6) und Qualifikationsgruppe (7–12) mit je 10 Runden. Die Punkte werden seit 2026/27 nicht mehr halbiert. Meister ist der Erste der Meistergruppe, der Letzte der Qualifikationsgruppe steigt ab. Europacup-Play-off: Halbfinale Erster der Qualifikationsgruppe gegen Vierten der Meistergruppe (ein Spiel), Finale gegen den Dritten der Meistergruppe (Hin- und Rückspiel).</p>`:''}</div>
  <div class="grid" style="align-content:start"><div class="card"><h3>Ergebnisse <span class="row">${rd>0?`<button class="btn sm" data-a="rd" data-v="${rd-1}">◂</button>`:''}<span class="small">${rd>=0?rd+1+'. Spieltag':'noch nicht gespielt'}</span>${rd<L.res.length-1?`<button class="btn sm" data-a="rd" data-v="${rd+1}">▸</button>`:''}</span></h3>
-  ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:''}</div>
+  ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:''}</div>
   ${statsCard('L',L.ids.flatMap(id=>C(id).sq.map(P)))}</div></div>`;
 };
 SCR.pokal=()=>{
  const cup=G.cup;const co=COUNTRIES[UL().ci];const alive=cup.alive.includes(G.uc);
  return `<h2>${esc(co.cup)} ${seasonLbl(G.y)}</h2><div class="card" style="margin-bottom:14px">${cup.win!=null?`Pokalsieger: <b>${esc(C(cup.win).name)}</b>`:alive?'<span class="tag g">Wir sind noch dabei</span>':'<span class="tag r">Ausgeschieden</span>'} <span class="mu small">· ${cup.alive.length} Teams im Wettbewerb · ${cup.n} Runden</span></div>
- <div class="grid g2">${cup.rounds.map((r,k)=>`<div class="card"><h3>${cupRn(k)}</h3><table><tbody>${r.out.map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?`<div class="small mu">i.E. ${pn[0]}:${pn[1]}</div>`:''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>${r.bye.length?`<p class="small mu">Freilos: ${r.bye.length} Teams</p>`:''}</div>`).reverse().join('')||'<div class="card mu">Die erste Runde wurde noch nicht gespielt.</div>'}</div>`;
+ <div class="grid g2">${cup.rounds.map((r,k)=>`<div class="card"><h3>${cupRn(k)}</h3><table><tbody>${r.out.map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?`<div class="small mu">i.E. ${pn[0]}:${pn[1]}</div>`:''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>${r.bye.length?`<p class="small mu">Freilos: ${r.bye.length} Teams</p>`:''}</div>`).reverse().join('')||'<div class="card mu">Die erste Runde wurde noch nicht gespielt.</div>'}</div>`;
 };
 SCR.historie=()=>{
  const h=G.hist;const last=h[0];
- return `<h2>Historie</h2><div class="grid g2"><div class="card scroll"><h3>Deine Karriere</h3><table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th></tr></thead><tbody>${h.map(x=>`<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Noch keine Saison abgeschlossen.</td></tr>'}</tbody></table></div>
+ return `<h2>Historie</h2><div class="grid g2"><div class="card scroll"><h3>Deine Karriere</h3><table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th></tr></thead><tbody>${h.map(x=>x.jl?`<tr><td>${seasonLbl(x.y)}</td><td class="mu">ohne Verein</td><td>–</td><td class="num">–</td><td>–</td></tr>`:`<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Noch keine Saison abgeschlossen.</td></tr>'}</tbody></table></div>
  <div class="card scroll"><h3>Meister ${last?seasonLbl(last.y):''}</h3>${last&&last.eu?`<p>${['cl','el','ecl'].map(k=>last.eu[k]!=null?EU_NAMES[k]+': <b>'+esc(C(last.eu[k]).name)+'</b>':'').filter(Boolean).join('<br>')}</p>`:''}${last?`<table><tbody>${G.L.map(L=>`<tr><td>${esc(lgName(L))}</td><td><b>${esc(C(last.champs[L.id]).name)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu">Erscheint nach der ersten Saison.</p>'}</div></div>${(G.ythist||[]).length?`<div class="card scroll" style="margin-top:14px"><h3>Jugendturniere</h3><table><tbody>${G.ythist.slice(0,12).map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${YT_K[h.kind].ico} ${YT_K[h.kind].n} ${h.ag}</td><td>Sieger <b>${esc(h.win)}</b></td><td class="num">wir: ${h.us}.</td></tr>`).join('')}</tbody></table></div>`:''}${(G.stdhist||[]).length?`<div class="card scroll" style="margin-top:14px"><h3>Stadion</h3><table><tbody>${G.stdhist.slice(0,10).map(h=>`<tr><td>${seasonLbl(h.y)}</td><td>${esc(h.t)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
 };
 SCR.optionen=()=>`<h2>Optionen</h2><div class="grid g2">${prefCardHTML()}
@@ -3573,6 +3605,7 @@ function playerModal(id,msg){
 
 // ---------- Woche / Spiel ----------
 function weiter(){
+ if(G.jl)return jlWeiter();
  if(G.ended){startSeason();save();if(!G.sp.main){UI.scr='sponsoren'}return renderAll()}
  if(G.step>=G.sched.length)return seasonEndFlow();
  if(!G.sp.main){UI.scr='sponsoren';renderAll();return toast('Ohne Hauptsponsor geht es nicht weiter – verhandle zuerst einen Vertrag.')}
@@ -3723,13 +3756,14 @@ function doFinish(res){if(G.mp)return mpTurnEnd(res);
  const st=G.sched[G.step];const lgr=UL().r;const rep=finishStep(res);save();if(res)srvAutosave(true);weekReport(st,rep);
  if(rep.dev&&!G.devOff)queue(()=>devModal(rep.dev));
  if(G.fired)queue(firedModal);else if(rep.seasonEnd)queue(seasonEndFlow);else if(G.ev)queue(eventModal);
+ if(!G.fired&&!rep.seasonEnd&&G.jlq&&G.jlq.length)queue(appModal);
 }
 function weekReport(st,rep){
  const L=UL();let body='';
  if(st.k==='V'||st.k==='W'||st.k==='N')body=intWeekHTML(st,rep);
  else if(st.k==='E')body=euWeekHTML(st);
- else if(st.k==='L'){const r=L.res[st.r]||[];body=`<h3>${st.r+1}. Spieltag</h3><table><tbody>${r.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>${resRepHTML(rep)}`}
- else{const r=G.cup.rounds[G.cup.rounds.length-1];body=r?`<h3>${esc(COUNTRIES[L.ci].cup)} – ${cupRn(G.cup.rounds.length-1)}</h3><table><tbody>${r.out.filter(x=>x.includes(G.uc)).concat(r.out.filter(x=>!x.includes(G.uc)).slice(0,10)).map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?' i.E.':''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'<p>Pokalwoche – ohne uns.</p>'}
+ else if(st.k==='L'){const r=L.res[st.r]||[];body=`<h3>${st.r+1}. Spieltag</h3><table><tbody>${r.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>${resRepHTML(rep)}`}
+ else{const r=G.cup.rounds[G.cup.rounds.length-1];body=r?`<h3>${esc(COUNTRIES[L.ci].cup)} – ${cupRn(G.cup.rounds.length-1)}</h3><table><tbody>${r.out.filter(x=>x.includes(G.uc)).concat(r.out.filter(x=>!x.includes(G.uc)).slice(0,10)).map(([h,a,gh,ga,pn])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b>${pn?' i.E.':''}</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'<p>Pokalwoche – ohne uns.</p>'}
  modal(`<h2>Wochenbericht</h2>${rep.att?`<p class="mu">${fmtN(rep.att)} Zuschauer im Stadion${rep.attCap?' · '+Math.round(rep.att/rep.attCap*100)+' % Auslastung':''}.</p>`:''}${rep.tv?`<p class="mu" style="margin-top:-6px">${esc(rep.tv)}</p>`:''}<div class="grid g2"><div class="card scroll">${body}</div><div class="card scroll">${weekSide(st,rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>OK</button></div>`,true);
 }
 // Rechte Seite des Wochenberichts: Tabelle bzw. Auslosung zum gezeigten Ereignis
@@ -3738,10 +3772,10 @@ function weekSide(st,rep){const L=UL();const lg=()=>`<h3>${esc(L.n)}</h3>${miniT
  if(st.k==='L')return lg();
  if(st.k==='P'){const cup=G.cup;const co=COUNTRIES[L.ci];const alive=cup.alive||[];
   if(cup.win!=null)return `<h3>${esc(co.cup)}</h3><p><span class="tag g">Pokalsieger: ${esc(C(cup.win).name)}</span></p>`;
-  const nr=cup.rounds.length;const draw=cup.draw&&cup.draw.length?`<p class="small mu" style="margin:0 0 4px">Auslosung ${cupRn(nr)}:</p><table><tbody>${cup.draw.map(([h,a])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num">–</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'';
+  const nr=cup.rounds.length;const draw=cup.draw&&cup.draw.length?`<p class="small mu" style="margin:0 0 4px">Auslosung ${cupRn(nr)}:</p><table><tbody>${cup.draw.map(([h,a])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num">–</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'';
   return `<h3>${esc(co.cup)} – noch ${alive.length} Teams</h3>${draw||`<p class="small mu" style="margin:0 0 6px">Nächste Runde: ${cupRn(nr)} · Auslosung folgt.</p><div class="small">${alive.slice().sort(byTs).map(id=>`<span class="tag ${id===G.uc?'g':''}" style="margin:2px">${esc(C(id).name)}</span>`).join('')}</div>`}`}
  if(st.k==='E'){const k=euUserComp()||'cl';const comp=G.eu&&G.eu.comps[k];if(!comp)return lg();
-  if(!comp.ko.length){const tb=euTable(comp);const i=tb.indexOf(G.uc);const a=i<0?0:clamp(i-4,0,tb.length-10);return `<h3>${esc(comp.n)} – Ligaphase</h3><table><tbody>${tb.slice(a,a+10).map((id,j)=>`<tr class="${id===G.uc?'me':''}"><td class="num">${a+j+1}</td><td>${esc(C(id).name)}</td><td class="num">${comp.tbl[id][0]}</td><td class="num"><b>${comp.tbl[id][6]}</b></td></tr>`).join('')}</tbody></table>`}
+  if(!comp.ko.length){const tb=euTable(comp);const i=tb.indexOf(G.uc);const a=i<0?0:clamp(i-4,0,tb.length-10);return `<h3>${esc(comp.n)} – Ligaphase</h3><table><tbody>${tb.slice(a,a+10).map((id,j)=>`<tr class="${id===G.uc&&!G.jl?'me':''}"><td class="num">${a+j+1}</td><td>${esc(C(id).name)}</td><td class="num">${comp.tbl[id][0]}</td><td class="num"><b>${comp.tbl[id][6]}</b></td></tr>`).join('')}</tbody></table>`}
   return `<h3>${esc(comp.n)}</h3>${euKoHTML({...comp,ko:comp.ko.slice(-1)})}`}
  if(rep&&rep.nt){const code=UC().c;const nt=NTN(code);const c=G.int.comp;const lbl=rep.nt.lbl||'';let g=null,t='';
   if(nt){if(/Nations League/.test(lbl)&&c.nl){for(const k in c.nl.groups){const x=grpFind(c.nl.groups[k],nt.id);if(x){g=x;t=c.nl.t+' – Liga '+k}}
@@ -3774,17 +3808,18 @@ function seasonEndFlow(){
  const moves=out.moves.filter(([id])=>C(id).c===co.c);
  modal(`<h2>Saisonabschluss ${seasonLbl(G.y-1)}</h2><div class="grid g2"><div class="card"><div class="small mu">${esc(lgName(L))}</div><div class="big">Platz ${out.pos}</div><p>Ziel „${esc(out.goal.t)}“: ${out.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'}</p>
  <h3>Auf- und Abstieg ${esc(co.n)}</h3>${moves.map(([id,d])=>`<div>${d>0?'<span class="tag g">auf</span>':'<span class="tag r">ab</span>'} ${esc(C(id).name)}</div>`).join('')||'<p class="mu small">Kein Auf- und Abstieg in diesem Land.</p>'}</div>
- <div class="card scroll"><h3>Europapokalsieger</h3>${['cl','el','ecl'].map(k=>out.eu&&out.eu[k]!=null?`<div>${EU_NAMES[k]}: <b>${esc(C(out.eu[k]).name)}</b></div>`:'').join('')}${(()=>{const q=G.euQ;if(!q)return '';const k=['cl','el','ecl'].find(k=>q[k].includes(G.uc));return `<p>${k?'Nächste Saison spielen wir in der <b>'+EU_NAMES[k]+'</b>.':'Nächste Saison sind wir nicht im Europapokal.'}</p>`})()}<h3 style="margin-top:12px">Alle Meister</h3><table><tbody>${G.L.map(X=>`<tr class="${out.champ[X.id]===G.uc?'me':''}"><td class="small">${esc(lgName(X))}</td><td><b>${esc(C(out.champ[X.id]).name)}</b></td></tr>`).join('')}</tbody></table></div></div>
+ <div class="card scroll"><h3>Europapokalsieger</h3>${['cl','el','ecl'].map(k=>out.eu&&out.eu[k]!=null?`<div>${EU_NAMES[k]}: <b>${esc(C(out.eu[k]).name)}</b></div>`:'').join('')}${(()=>{const q=G.euQ;if(!q)return '';const k=['cl','el','ecl'].find(k=>q[k].includes(G.uc));return `<p>${k?'Nächste Saison spielen wir in der <b>'+EU_NAMES[k]+'</b>.':'Nächste Saison sind wir nicht im Europapokal.'}</p>`})()}<h3 style="margin-top:12px">Alle Meister</h3><table><tbody>${G.L.map(X=>`<tr class="${out.champ[X.id]===G.uc&&!G.jl?'me':''}"><td class="small">${esc(lgName(X))}</td><td><b>${esc(C(out.champ[X.id]).name)}</b></td></tr>`).join('')}</tbody></table></div></div>
  <div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>Weiter</button></div>`,true);
  if(out.dev&&!G.devOff)queue(()=>devModal(out.dev));
  if(G.mc&&G.mc.y<G.y){G.fired=true;UI.firedWhy='vertrag';news('Dein Vertrag ist ausgelaufen und wurde nicht verlängert.','board');queue(firedModal,newSeasonUI)}
  else if(G.conf<=10){G.fired=true;UI.firedWhy='';queue(firedModal,newSeasonUI)}
  else{if(out.ok&&R()<.6){const o=jobOffers(true);if(o.length)queue(()=>jobModal(o,false))}queue(newSeasonUI)}
 }
-function jobModal(ids,fired){UI.jobFired=fired;UI.car={mode:'job',offers:ids.slice(),gone:[],fired,intro:fired?(UI.firedWhy==='vertrag'?'Dein Vertrag ist ausgelaufen und wurde nicht verlängert. Andere Vereine haben angerufen:':'Der Vorstand hat dir das Vertrauen entzogen. Mit sofortiger Wirkung bist du freigestellt. Zum Glück haben andere Vereine angerufen:'):'Deine Arbeit hat sich herumgesprochen. Diese Vereine wollen dich als Trainer:'};careerOffersModal()}
+function jobModal(ids,fired){UI.jobFired=fired;UI.car={mode:fired&&!G.mp?'fired':'job',offers:ids.slice(),gone:[],fired,nl:fired&&!G.mp?3:0,intro:fired?(UI.firedWhy==='vertrag'?'Dein Vertrag ist ausgelaufen und wurde nicht verlängert. Andere Vereine haben angerufen:':'Der Vorstand hat dir das Vertrauen entzogen. Mit sofortiger Wirkung bist du freigestellt. Zum Glück haben andere Vereine angerufen:'):'Deine Arbeit hat sich herumgesprochen. Diese Vereine wollen dich als Trainer:'};careerOffersModal()}
 function firedModal(){
  const cur=UC();const ban=G.fireBan||{};const okc=c=>c.c===cur.c&&c.id!==G.uc&&c.lg!=null&&!c.guest&&!isReserve(c)&&!(ban[c.id]>=G.y-1);let o=G.C.filter(c=>okc(c)&&c.ts<cur.ts-1);o=shuffle(o).slice(0,3);
  if(!o.length)o=shuffle(G.C.filter(okc)).slice(0,3);
+ if(G.mp&&!o.length)return jobModal(shuffle(G.C.filter(c=>c.id!==G.uc&&c.lg!=null&&!c.guest&&!isReserve(c))).slice(0,3).map(c=>c.id),true);
  jobModal(o.map(c=>c.id),true);
 }
 function rebuildAfterJob(){
@@ -3887,7 +3922,7 @@ const CH={
  ltA:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.a=+v;m.rate()},ltE:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.e=+v;m.rate()},ltS:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.s=v;m.rate()}
 };
 // Kontostand in der Kopfzeile immer aktuell halten (auch wenn nur ein Fenster neu gezeichnet wird)
-function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
+function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=G.jl?pvEnsure().cash:UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();let r;try{r=f(b.dataset.v)}catch(err){console.error(err);toast('Fehler: '+err.message+' – bitte melden (Aktion „'+b.dataset.a+'“).');return}if(r&&r.then)r.then(cashSync);else setTimeout(cashSync,0)}});
 document.addEventListener('change',()=>setTimeout(cashSync,0));
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(!t)return;const f=CH[t.dataset.ch];if(f&&t.dataset.ch!=='tfq')f(t.value,t)});
@@ -3901,7 +3936,7 @@ function ycHTML(){const c=G.ycomp;if(!c||c.y!==G.y)return '<div class="card"><p 
  const tal=Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1&&p.yst&&p.yst[2]===G.y).sort((a,b)=>b.yst[1]-a.yst[1]||b.yst[0]-a.yst[0]);
  const hist=(G.ychist||[]).filter(h=>h.k===k).slice(0,8);
  return `<div class="row" style="margin-bottom:12px">${subnav(YC_GR.map(x=>[x[0],x[0]+'-Meisterschaft']),k,'yck')}<span class="small mu">${g.r}/${g.fx.length} Spieltage · Teamstärke unserer ${k}: <b>${Math.round(ycUserStr(k))}</b></span></div>
- <div class="grid g2"><div class="card scroll"><h3>Tabelle ${k} <span class="small mu">Jahrgänge ${a0===a1?a0:a0+'–'+a1} Jahre</span></h3><table><thead><tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num">S-U-N</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];return `<tr class="${id===G.uc?'me':''} ${i===0?'up':''}"><td class="num">${i+1}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)} ${k}</span></td><td class="num">${x[0]}</td><td class="num">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table></div>
+ <div class="grid g2"><div class="card scroll"><h3>Tabelle ${k} <span class="small mu">Jahrgänge ${a0===a1?a0:a0+'–'+a1} Jahre</span></h3><table><thead><tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num">S-U-N</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];return `<tr class="${id===G.uc&&!G.jl?'me':''} ${i===0?'up':''}"><td class="num">${i+1}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)} ${k}</span></td><td class="num">${x[0]}</td><td class="num">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table></div>
  <div class="grid" style="align-content:start"><div class="card"><h3>Unsere letzten Spiele</h3>${mine.length?`<table><tbody>${mine.map(([h,a,gh,ga])=>`<tr><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'<p class="mu small">Noch keine Spiele.</p>'}</div>
  <div class="card"><h3>Unsere Talente in der ${k}</h3>${tal.length?`<table><thead><tr><th>Pos</th><th>Name</th><th class="num">Spiele</th><th class="num">Tore</th></tr></thead><tbody>${tal.map(p=>`<tr><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num">${p.yst[0]}</td><td class="num"><b>${p.yst[1]}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu small">Noch keine Einsätze.</p>'}<p class="small mu" style="margin:8px 0 0">Die Talente bilden das Gerüst der Mannschaft, aufgefüllt mit weiteren Jugendspielern. Spielpraxis bringt einen kleinen Entwicklungsschub. Ein besserer Jugendcampus und ein guter Jugendtrainer machen die Teams stärker.</p></div>
  ${hist.length?`<div class="card"><h3>Frühere Spielzeiten</h3>${hist.map(h=>`<div class="small">${seasonLbl(h.y)}: Meister ${esc(C(h.ch).name)} · wir: Platz ${h.pos}</div>`).join('')}</div>`:''}</div></div>`}
@@ -3924,7 +3959,7 @@ SCR.gelaende=()=>{
   ${f[k]>=5?'<span class="tag g">Höchste Stufe erreicht</span>':`<button class="btn ${b?'':'red'}" data-a="fac" data-v="${k}" ${b?'disabled':''}>${f[k]===0?'Bauen':'Ausbauen auf Stufe '+(f[k]+1)} · ${fmtM(facCost(k))} · ${facWeeks(k)} Wochen</button>`}</div>`).join('')}</div>
  <p class="small mu">Jede Ausbaustufe erhöht auch die laufenden Unterhaltskosten. Es kann immer nur eine Baustelle gleichzeitig laufen.</p>`;
 };
-const newSeasonUI=()=>{startSeason();save();UI.scr=G.sp.main?'buero':'sponsoren';renderAll();if(!G.sp.main)toast('Neue Saison: Verhandle einen Hauptsponsor.')};
+const newSeasonUI=()=>{startSeason();save();if(G.jl){UI.scr='jl';return renderAll()}UI.scr=G.sp.main?'buero':'sponsoren';renderAll();if(!G.sp.main)toast('Neue Saison: Verhandle einen Hauptsponsor.')};
 function afterSp(r){if(r&&r.ok){save();toast('Vertrag unterschrieben!')}else if(r&&r.gone)toast(r.msg);
  const s=G.sp;if(!s.main&&!s.offers.length){s.offers=shuffle(SPONSORS.slice()).slice(0,2).map(n=>{const o=mkMain(n);o.fix=niceRound(o.fix*.8);o.win=niceRound(o.win*.8);o.max=niceRound(o.max*.8);return o});news('Neue Interessenten für den Hauptsponsor – allerdings zu schlechteren Konditionen.','board')}
  renderAll()}
@@ -3974,14 +4009,14 @@ function euTieTxt(t,final){if(final)return t.l1?`${t.l1[0]}:${t.l1[1]}${t.l1[2]?
 function euKoHTML(comp){
  if(!comp.ko.length)return '<p class="mu small">Die K.-o.-Phase beginnt nach dem 8. Spieltag der Ligaphase'+(comp.k==='ecl'?' (Conference League: nach dem 6. Spieltag)':'')+'.</p>';
  return comp.ko.map(st=>`<h3 style="margin-top:12px">${EU_STAGE[st.st]}</h3><table><tbody>${st.ties.map(t=>{const fin=st.st===4;const nm=id=>`<span style="${t.w===id?'font-weight:800':''}">${esc(C(id).name)}</span>`;
-  return `<tr class="${t.h===G.uc||t.a===G.uc?'me':''}"><td style="text-align:right">${nm(t.h)}</td><td class="num" style="text-align:center">${euTieTxt(t,fin)}</td><td>${nm(t.a)}</td></tr>`}).join('')}</tbody></table>`).reverse().join('');
+  return `<tr class="${t.h===G.uc||t.a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${nm(t.h)}</td><td class="num" style="text-align:center">${euTieTxt(t,fin)}</td><td>${nm(t.a)}</td></tr>`}).join('')}</tbody></table>`).reverse().join('');
 }
 SCR.euro=()=>{
  if(!G.eu)return '<h2>Europapokal</h2><p>Keine Daten.</p>';
  const k=UI.euk||euUserComp()||'cl';const comp=G.eu.comps[k];const tb=euTable(comp);const nR=comp.rounds.length;
  const rd=UI.eurd!=null&&UI.eurd<comp.res.length?UI.eurd:comp.res.length-1;const res=rd>=0?comp.res[rd]:null;
  const zone=i=>i<8?'up':i<24?'':'dn';
- const rows=tb.map((id,i)=>{const x=comp.tbl[id];const c=C(id);return `<tr class="${id===G.uc?'me':''} ${zone(i)}" style="${i>=8&&i<24?'box-shadow:inset 3px 0 0 #e0a100':''}"><td class="num">${i+1}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${badge(c,18)}<span>${esc(c.name)}</span> <span class="small mu">${c.c}</span></div></td><td class="num">${x[0]}</td><td class="num hide-m">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('');
+ const rows=tb.map((id,i)=>{const x=comp.tbl[id];const c=C(id);return `<tr class="${id===G.uc&&!G.jl?'me':''} ${zone(i)}" style="${i>=8&&i<24?'box-shadow:inset 3px 0 0 #e0a100':''}"><td class="num">${i+1}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${badge(c,18)}<span>${esc(c.name)}</span> <span class="small mu">${c.c}</span></div></td><td class="num">${x[0]}</td><td class="num hide-m">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('');
  return `<h2>Europapokal ${seasonLbl(G.y)}</h2>
  <div class="card row" style="margin-bottom:14px"><b>${EU_NAMES[k]}</b>
  ${comp.win!=null?`<span class="tag g">Sieger: ${esc(C(comp.win).name)}</span>`:''}${euUserComp()===k?'<span class="tag y">Wir sind dabei</span>':''}</div>
@@ -3989,12 +4024,12 @@ SCR.euro=()=>{
  <div class="grid g2"><div class="card scroll"><h3>Ligaphase <span class="small mu">${comp.r}/${nR} Spieltage</span></h3><table><thead><tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num hide-m">S-U-N</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${rows}</tbody></table>
   <p class="small mu" style="margin:8px 0 0">Grün: Achtelfinale · Gelb: K.-o.-Play-offs · Rot: ausgeschieden</p></div>
  <div class="grid" style="align-content:start"><div class="card"><h3>Ergebnisse <span class="row">${rd>0?`<button class="btn sm" data-a="eurd" data-v="${rd-1}">◂</button>`:''}<span class="small">${rd>=0?rd+1+'. Spieltag':'noch nicht gespielt'}</span>${rd<comp.res.length-1?`<button class="btn sm" data-a="eurd" data-v="${rd+1}">▸</button>`:''}</span></h3>
-  ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:(comp.r<nR?`<p class="small mu">Nächster Spieltag:</p><table><tbody>${comp.rounds[comp.r].map(([h,a])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center">–</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'')}</div>
+  ${res?`<table><tbody>${res.map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:(comp.r<nR?`<p class="small mu">Nächster Spieltag:</p><table><tbody>${comp.rounds[comp.r].map(([h,a])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center">–</td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`:'')}</div>
   <div class="card scroll"><h3>K.-o.-Phase</h3>${euKoHTML(comp)}</div></div></div>`;
 };
 Object.assign(ACT,{euk:v=>{UI.euk=v;UI.eurd=null;renderAll()},eurd:v=>{UI.eurd=+v;renderAll()}});
 function euWeekHTML(st){const k=euUserComp()||'cl';const comp=G.eu.comps[k];
- if(st.e<8){const r=comp.res[st.e];if(!r)return '<p>Europapokalwoche.</p>';return `<h3>${esc(comp.n)} – ${st.e+1}. Spieltag</h3><table><tbody>${r.filter(x=>x.includes(G.uc)).concat(r.filter(x=>!x.includes(G.uc)).slice(0,9)).map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`}
+ if(st.e<8){const r=comp.res[st.e];if(!r)return '<p>Europapokalwoche.</p>';return `<h3>${esc(comp.n)} – ${st.e+1}. Spieltag</h3><table><tbody>${r.filter(x=>x.includes(G.uc)).concat(r.filter(x=>!x.includes(G.uc)).slice(0,9)).map(([h,a,gh,ga])=>`<tr class="${h===G.uc||a===G.uc&&!G.jl?'me':''}"><td style="text-align:right">${esc(C(h).name)}</td><td class="num" style="text-align:center"><b>${gh}:${ga}</b></td><td>${esc(C(a).name)}</td></tr>`).join('')}</tbody></table>`}
  return `<h3>${esc(comp.n)} – ${euLbl(st.e)}</h3>${euKoHTML({...comp,ko:comp.ko.slice(-1)})}`}
 
 // ---------- Kalender ----------
@@ -4257,7 +4292,7 @@ function statsCard(key,pool){const t=UI.stt&&UI.stt[key]||'g';const ix={g:1,a:2}
  const v=p=>{const c=p.cs&&p.cs[key];if(!c)return 0;return t==='s'?c[1]+c[2]:c[ix]};
  const list=(pool||Object.values(G.P)).filter(p=>p&&p.cs&&p.cs[key]&&v(p)>0).sort((a,b)=>v(b)-v(a)||(b.cs[key][1]-a.cs[key][1])||(a.cs[key][0]-b.cs[key][0])).slice(0,20);
  return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Ranglisten</h3><span class="chips">${ST_T.map(([k,l])=>`<button class="btn sm ${t===k?'on':''}" data-a="stt" data-v="${key}:${k}">${l}</button>`).join('')}</span></div>
- <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Spieler</th><th>Verein</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Assists</th><th class="num">${t==='s'?'Scorer':''}</th></tr></thead><tbody>${list.map((p,i)=>{const c=p.cs[key];return `<tr class="click ${p.cl===G.uc?'me':''}" data-a="player" data-v="${p.id}"><td class="num">${i+1}</td><td>${posTag(p.p)} ${esc(pname(p))}</td><td class="small">${p.cl>=0&&C(p.cl)?`<span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(p.cl),16)}${esc(C(p.cl).name)}</span>`:'<span class="mu">vereinslos</span>'}</td><td class="num">${c[0]}</td><td class="num">${t==='g'?'<b>'+c[1]+'</b>':c[1]}</td><td class="num">${t==='a'?'<b>'+c[2]+'</b>':c[2]}</td><td class="num">${t==='s'?'<b>'+(c[1]+c[2])+'</b>':''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mu">Noch keine Einträge in diesem Bewerb.</td></tr>'}</tbody></table></div>`}
+ <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Spieler</th><th>Verein</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Assists</th><th class="num">${t==='s'?'Scorer':''}</th></tr></thead><tbody>${list.map((p,i)=>{const c=p.cs[key];return `<tr class="click ${p.cl===G.uc&&!G.jl?'me':''}" data-a="player" data-v="${p.id}"><td class="num">${i+1}</td><td>${posTag(p.p)} ${esc(pname(p))}</td><td class="small">${p.cl>=0&&C(p.cl)?`<span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(p.cl),16)}${esc(C(p.cl).name)}</span>`:'<span class="mu">vereinslos</span>'}</td><td class="num">${c[0]}</td><td class="num">${t==='g'?'<b>'+c[1]+'</b>':c[1]}</td><td class="num">${t==='a'?'<b>'+c[2]+'</b>':c[2]}</td><td class="num">${t==='s'?'<b>'+(c[1]+c[2])+'</b>':''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mu">Noch keine Einträge in diesem Bewerb.</td></tr>'}</tbody></table></div>`}
 Object.assign(ACT,{stt:v=>{const[k,t]=v.split(':');UI.stt=UI.stt||{};UI.stt[k]=t;renderAll()}});
 // ---------- Nationalteams ----------
 function ntRow(id,extra){const t=C(id);return `<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(t,16)}<span>${esc(t.name)}</span>${extra||''}</span>`}
@@ -4305,7 +4340,7 @@ function nlPreview(){return `<div class="grid g2" style="margin-top:14px">${Obje
 Object.assign(ACT,{nll:v=>{UI.nll=v;renderAll()}});
 function ntSquadModal(code){const t=NTN(code);const ps=t.sq.map(P).sort((a,b)=>POSORD[a.p]-POSORD[b.p]||b.s-a.s);
  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(t.name)}</h2><button class="btn sm" data-a="close">✕</button></div><p class="mu">${t.conf} · Teamstärke ${Math.round(t.ts)}</p>
- <div class="scroll"><table><tbody>${ps.map(p=>`<tr class="${p.cl===G.uc?'me':''}"><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num">${p.a}</td><td>${sbar(p.s)}</td><td class="small mu">${p.cl>=0?esc(C(p.cl).name):'ohne Verein im Spiel'}</td></tr>`).join('')}</tbody></table></div>`,true)}
+ <div class="scroll"><table><tbody>${ps.map(p=>`<tr class="${p.cl===G.uc&&!G.jl?'me':''}"><td>${posTag(p.p)}</td><td>${esc(pname(p))}</td><td class="num">${p.a}</td><td>${sbar(p.s)}</td><td class="small mu">${p.cl>=0?esc(C(p.cl).name):'ohne Verein im Spiel'}</td></tr>`).join('')}</tbody></table></div>`,true)}
 // ---------- Wochenbericht für Vorbereitung / Länderspiele ----------
 function intWeekHTML(st,rep){let h='';
  if(st.k==='V'||st.k==='W')h+=`<h3>${st.k==='V'?'Sommervorbereitung':'Wintervorbereitung'} – Woche ${st.w+1}/${st.k==='V'?6:8}</h3><p class="small mu" style="margin:0 0 8px">Intensives Training: Die Spieler entwickeln sich in der Vorbereitung schneller.</p>`+(rep.fr?(rep.frs||[rep.fr]).map(f=>`<p>Testspiel: <b>${esc(C(f[0]).name)} ${f[2]}:${f[3]} ${esc(C(f[1]).name)}</b></p>`).join(''):'<p class="small mu">Kein Testspiel diese Woche.</p>');
@@ -4437,8 +4472,8 @@ Object.assign(ACT,{ytPage:v=>{closeModal();UI.ytsel=+v;UI.ytab='turn';ACT.nav('n
 Object.assign(CH,{ytSp:v=>{ytKeep();UI.yto.sp=+v<0?null:+v;ytSumUpdate()}});
 function ytKeep(){const o=UI.yto;if(!o)return;const a=document.getElementById('yt_prize'),b=document.getElementById('yt_price');if(a)o.prize=num(a);if(b)o.price=num(b)}
 // Turnierseite
-function ytTbl(g,T){return `<table class="yttb"><thead><tr><th>Team</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${g.order.map((id,i)=>{const x=g.tbl[id];return `<tr class="${id===G.uc?'me':''} ${i<2?'up':''}"><td><span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)}</span></td><td class="num">${x[0]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table>`}
-const ytRes=m=>`<span class="ytm ${m.h===G.uc||m.a===G.uc?'me':''}">${esc(C(m.h).name)} <b>${m.gh}:${m.ga}</b>${m.pen?' <span class="small">('+m.pen[0]+':'+m.pen[1]+' i.E.)</span>':''} ${esc(C(m.a).name)}</span>`;
+function ytTbl(g,T){return `<table class="yttb"><thead><tr><th>Team</th><th class="num">Sp</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${g.order.map((id,i)=>{const x=g.tbl[id];return `<tr class="${id===G.uc&&!G.jl?'me':''} ${i<2?'up':''}"><td><span class="row" style="gap:5px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)}</span></td><td class="num">${x[0]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table>`}
+const ytRes=m=>`<span class="ytm ${m.h===G.uc||m.a===G.uc&&!G.jl?'me':''}">${esc(C(m.h).name)} <b>${m.gh}:${m.ga}</b>${m.pen?' <span class="small">('+m.pen[0]+':'+m.pen[1]+' i.E.)</span>':''} ${esc(C(m.a).name)}</span>`;
 function ytHTML(){const rs=G.ytr||[];const T=rs.find(x=>x.id===UI.ytsel)||rs[0];calInit();const r=nlzR();
  const slot=kind=>{const K=YT_K[kind];const ev=G.cal.ev.find(x=>x.t==='yt'&&ytKindOf(x.d)===kind);const tr=ytTrad(kind);
   let body;if(ev&&ev.played){const R0=rs.find(x=>x.id===ev.rid);body=`<p style="margin:0">Gespielt am ${fmtDay(ev.d)} · Sieger <b>${R0?esc(C(R0.win).name):''}</b></p>${R0?`<button class="btn sm" data-a="ytSel" data-v="${R0.id}" style="margin-top:6px">Ergebnisse ansehen</button>`:''}`}
@@ -4452,7 +4487,7 @@ function ytHTML(){const rs=G.ytr||[];const T=rs.find(x=>x.id===UI.ytsel)||rs[0];
   <div class="grid g4yt" style="gap:10px;margin-bottom:10px"><div class="spk"><div class="small mu">Unsere Platzierung</div><b>${ordn[T.place[G.uc]]||T.place[G.uc]+'.'} Platz</b></div>${[['🏅','Bester Spieler',T.mvp,''],['🧤','Bester Torhüter',T.gk,T.gk&&T.gk.gp?T.gk.ga+' Gegentore in '+T.gk.gp+' Spielen':''],['⚽','Torschützenkönig',T.top,T.top?T.top.g+' Tore':'']].map(([i,l,a,x])=>`<div class="spk ytaw ${a&&a.own?'own':''}"><div class="small mu">${i} ${l}</div><b>${a?esc(a.n):'–'}</b><div class="small mu">${a?esc(C(a.cid).name):''}${x?' · '+x:''}</div></div>`).join('')}</div>
   <div class="grid g2">${T.gr.map((g,i)=>`<div><h3>Gruppe ${'AB'[i]}</h3>${ytTbl(g,T)}<div class="ytres">${g.res.map(ytRes).join('')}</div></div>`).join('')}</div>
   <h3 style="margin-top:12px">Finalrunde</h3><div class="ytres">${T.ko.map(m=>'<span class="small mu">Halbfinale</span> '+ytRes(m)).join('')}<span class="small mu">Platz 3</span> ${ytRes(T.p3)}<span class="small mu">Finale</span> ${ytRes(f)}</div>
-  <div class="grid g2" style="margin-top:12px"><div><h3>Torschützen</h3><table><tbody>${sc.map(x=>`<tr class="${x.cid===G.uc?'me':''}"><td>${esc(x.n)}</td><td class="small mu">${esc(C(x.cid).name)}</td><td class="num"><b>${x.g}</b></td></tr>`).join('')||'<tr><td class="mu">–</td></tr>'}</tbody></table></div>
+  <div class="grid g2" style="margin-top:12px"><div><h3>Torschützen</h3><table><tbody>${sc.map(x=>`<tr class="${x.cid===G.uc&&!G.jl?'me':''}"><td>${esc(x.n)}</td><td class="small mu">${esc(C(x.cid).name)}</td><td class="num"><b>${x.g}</b></td></tr>`).join('')||'<tr><td class="mu">–</td></tr>'}</tbody></table></div>
    <div><h3>Finanzen</h3>${[['Eintritt ('+fmtN0(F.att)+' Zuschauer)',F.tix],['Sponsor',F.spon],['Organisation',-F.org],['Hallenmiete',-F.rent],['Anreise und Unterkunft',-F.trav],['Preisgeld',-F.prize]].filter(x=>x[1]).map(([l,v])=>`<div class="cprow"><span>${l}</span><b>${v>0?'+':''}${fmtM(v)}</b></div>`).join('')}<div class="cprow tot"><span>Ergebnis</span><b style="color:${F.net>=0?'var(--ok)':'var(--acc2)'}">${F.net>=0?'+':''}${fmtM(F.net)}</b></div><p class="small mu" style="margin:6px 0 0">Ruf des Nachwuchszentrums +${T.dr.toLocaleString('de-DE')}</p></div></div>
   <h3 style="margin-top:12px">Talente der Gastmannschaften <span class="small mu" style="font-family:inherit;text-transform:none;font-weight:400">– von deinen Scouts beim Turnier beobachtet</span></h3>
   <div class="scroll"><table><thead><tr><th>Pos</th><th>Name</th><th>Verein</th><th class="num">Alter</th><th class="num">Stärke</th><th>Talent (geschätzt)</th><th class="num">Entschädigung</th><th></th></tr></thead><tbody>${T.tal.map(t=>`<tr class="${t.disc?'ytdisc':''}"><td>${posTag(t.p)}</td><td><b>${esc(pname(t))}</b> <span class="small mu">${t.n}</span>${t.disc?' <span class="tag g">Entdeckung</span>':''}</td><td class="small">${esc(C(t.cid).name)}</td><td class="num">${t.a}</td><td class="num">~${Math.round(t.s)}</td><td><span class="stars" style="--v:${t.est/5*100}%">★★★★★</span> <span class="small mu">${t.est.toLocaleString('de-DE',{minimumFractionDigits:1})}</span></td><td class="num">${fmtM(ytSignCost(t))}</td><td>${t.done===1?'<span class="tag g">bei uns</span>':t.done===2?'<span class="tag">abgesagt</span>':T.y!==G.y?'':`<button class="btn sm on" data-a="ytSign" data-v="${T.id}:${t.id}">Anfragen</button>`}</td></tr>`).join('')}</tbody></table></div></div>`}
@@ -4508,7 +4543,7 @@ SCR.reserve=()=>{const r=resInit();
   if(!cur)return head+`<div class="card"><p style="margin:0">Die U23-Saison startet mit dem 1. Spieltag der Liga.${tier>=0?' Deine U23 spielt in der <b>'+resName(tier)+'</b>.':''}</p></div>${resHistHTML()}</div>`;
   const g=cur.lg[lt];const tb=table(g);const n=cur.lg.length;const fx=resFixtures();const top=Object.entries(cur.top).sort((a,b)=>b[1]-a[1]).slice(0,8);
   return head+`<div class="row" style="margin-bottom:12px">${subnav(cur.lg.map((x,i)=>[String(i),resName(i)]),String(lt),'rsl')}<span class="small mu">${g.r}/${g.fx.length} Spieltage</span></div>
-  <div class="grid g2"><div class="card scroll"><h3>${resName(lt)}</h3><table><thead><tr><th>#</th><th>Mannschaft</th><th class="num">Sp</th><th class="num">S-U-N</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];const up=lt>0&&i<2,dn=lt<n-1&&i>=tb.length-2;return `<tr class="${id===G.uc?'me':''} ${up?'up':''} ${dn?'down':''}"><td class="num">${i+1}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)} II</span></td><td class="num">${x[0]}</td><td class="num">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table><p class="small mu" style="margin:6px 0 0">${lt>0?'Die ersten 2 steigen auf. ':''}${lt<n-1?'Die letzten 2 steigen ab.':''}</p></div>
+  <div class="grid g2"><div class="card scroll"><h3>${resName(lt)}</h3><table><thead><tr><th>#</th><th>Mannschaft</th><th class="num">Sp</th><th class="num">S-U-N</th><th class="num">Tore</th><th class="num">Pkt</th></tr></thead><tbody>${tb.map((id,i)=>{const x=g.tbl[id];const up=lt>0&&i<2,dn=lt<n-1&&i>=tb.length-2;return `<tr class="${id===G.uc&&!G.jl?'me':''} ${up?'up':''} ${dn?'down':''}"><td class="num">${i+1}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${badge(C(id),16)}${esc(C(id).name)} II</span></td><td class="num">${x[0]}</td><td class="num">${x[1]}-${x[2]}-${x[3]}</td><td class="num">${x[4]}:${x[5]}</td><td class="num"><b>${x[6]}</b></td></tr>`}).join('')}</tbody></table><p class="small mu" style="margin:6px 0 0">${lt>0?'Die ersten 2 steigen auf. ':''}${lt<n-1?'Die letzten 2 steigen ab.':''}</p></div>
   <div><div class="card scroll"><h3>Unsere Spiele</h3><table><tbody>${fx.map(m=>{const st=resRoundStep(m.k);const d=st>=0?fmtDay(addD(G.cal.dates[st],1)).slice(0,6):'';return `<tr class="${m.res?'':'mu'}"><td class="small">${m.k+1}.</td><td class="small">${d}</td><td>${m.h===G.uc?'H':'A'}: ${esc(C(m.h===G.uc?m.a:m.h).name)} II</td><td class="num">${m.res?`<b>${m.h===G.uc?m.res[2]+':'+m.res[3]:m.res[3]+':'+m.res[2]}</b>`:'–'}</td></tr>`}).join('')}</tbody></table></div>
   <div class="card" style="margin-top:12px"><h3>Unsere Torschützen</h3>${top.length?`<table><tbody>${top.map(([id,g])=>`<tr><td>${P(+id)?esc(pname(P(+id))):'–'}</td><td class="num"><b>${g}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu small">Noch keine Tore.</p>'}</div></div></div>${resHistHTML()}</div>`}
  // Training & Finanzen
@@ -4559,7 +4594,7 @@ function tvHTML(){const L=UL();tvLeagueLive(L,false);const A=tvA(L),n=L.ids.leng
   ${kv('Live-Spiele',fmtM(tvLiveFee(L))+' je Live-Spiel',tvLiveN(L)+' Live-Spiel'+(tvLiveN(L)>1?'e':'')+' pro Spieltag, ausgewählt nach Spitzenteams und Tabellenlage.')}
   ${kv('Fünfjahreswertung (Saisonende)','ca. '+fmtM(f5),'Rang '+(r5.indexOf(G.uc)+1)+' von '+n+' in dieser Liga ('+((G.tv5h||[]).length||0)+' Saison'+((G.tv5h||[]).length===1?'':'s')+' Wertung; fehlende Jahre werden aus der Vereinsstärke geschätzt).')}
   ${G.tvPara&&G.tvPara.y===G.y?kv('Fallschirm nach Abstieg',fmtM(G.tvPara.v)+' / Saison'):''}</div>
-  <div class="card"><h3>Kommende Live-Spiele</h3><table><tbody>${up.map(([r,m])=>`<tr class="${m[0]===G.uc||m[1]===G.uc?'me':''}"><td class="small">${r+1}. Spieltag</td><td>📺 ${esc(C(m[0]).name)} – ${esc(C(m[1]).name)}</td></tr>`).join('')||'<tr><td class="mu">Noch keine Ansetzungen.</td></tr>'}</tbody></table>
+  <div class="card"><h3>Kommende Live-Spiele</h3><table><tbody>${up.map(([r,m])=>`<tr class="${m[0]===G.uc||m[1]===G.uc&&!G.jl?'me':''}"><td class="small">${r+1}. Spieltag</td><td>📺 ${esc(C(m[0]).name)} – ${esc(C(m[1]).name)}</td></tr>`).join('')||'<tr><td class="mu">Noch keine Ansetzungen.</td></tr>'}</tbody></table>
   <h3 style="margin-top:12px">TV-Einnahmen diese Saison</h3>${got.map(([k,v])=>`<div class="cprow"><span>${esc(k)}</span><b>${fmtM(v)}</b></div>`).join('')||'<p class="mu small">Noch keine.</p>'}
   ${G.tvLast?`<p class="small mu" style="margin:8px 0 0">Letzte Abrechnung ${seasonLbl(G.tvLast.y)}: Platzierung ${fmtM(G.tvLast.pl)}, Fünfjahreswertung ${fmtM(G.tvLast.f5)}.</p>`:''}</div></div>
  <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Landespokal</h3><p class="small" style="margin:0">TV-Geld pro Runde, steigend: ${[0,1,2,3,4].map(r=>fmtM(tvCupRound(r))).join(' → ')} … Pro Runde ein Live-Spiel, ab dem Viertelfinale alle – mit Extra-Prämie, für den Außenseiter besonders hoch. Die Finalisten bekommen zusätzlich das Dreifache.</p></div>
@@ -5075,14 +5110,18 @@ window.mpList=mpList;
 
 // ---------- Trainerkarriere: Angebote, Vorstellungsgespräch, Gehaltsverhandlung, Wunschspieler ----------
 function careerStart(name){$('#app').innerHTML='<div style="padding:40px;font:18px Barlow,sans-serif">Welt wird erschaffen: 520 Vereine, über 12.000 Spieler …</div>';
- setTimeout(()=>{newWorld();G.y0=G.y;G.mgr=(name||'Manager').slice(0,30);G.mrep=30;G.conf=60;G.uc=null;UI.car={mode:'start',offers:careerOffers(3),gone:[]};renderStart();careerOffersModal()},30)}
-function careerOffersModal(msg){const K=UI.car;if(!K.offers.length){K.offers=careerOffers(3,K.gone);msg='Neue Vereine haben sich gemeldet.'}
+ setTimeout(()=>{newWorld();G.y0=G.y;G.mgr=(name||'Manager').slice(0,30);G.mrep=30;G.conf=60;G.uc=null;UI.car={mode:'start',offers:careerOffers(3),gone:[],nl:3};UI.car.first=UI.car.offers[0];renderStart();careerOffersModal()},30)}
+function careerOffersModal(msg){const K=UI.car;if(!K.offers.length)return carEmpty(msg);
  const cards=K.offers.map(id=>{const I=jobInfo(id);const c=I.c;const co=COUNTRIES[I.L.ci];
   return `<div class="ofc"><div class="row" style="gap:10px;align-items:center">${badge(c,44)}<div><b style="font-size:18px">${esc(c.name)}</b><div class="small mu">${esc(co.n)} · ${esc(I.L.n)}</div></div></div>
   <div class="ofg"><span>Stärke</span><b>${Math.round(c.ts)}</b><span>Prognose</span><b>Platz ${I.rk} von ${I.n}</b><span>Ziel des Vorstands</span><b>${esc(I.goal.t)}</b><span>Kontostand</span><b>${fmtM(c.money)}</b><span>Stadion</span><b>${fmtN(c.cap||0)} Plätze</b><span>Dein Vertrag</span><b>${I.yrs} Jahre · ${fmtM(I.wage)}/Jahr</b></div>
   ${I.tr.length?`<p class="small" style="margin:8px 0 0">${I.tr.map(t=>esc(t[0].toUpperCase()+t.slice(1))).join(' · ')}</p>`:''}
-  <button class="btn red" data-a="carTalk" data-v="${id}" style="margin-top:10px;width:100%">Zum Vorstellungsgespräch</button></div>`}).join('');
- modal(`<h2>${K.mode==='start'?'Deine ersten Jobangebote':'Jobangebote'}</h2><p class="mu" style="margin:0 0 10px">${K.mode==='start'?`Willkommen, ${esc(G.mgr)}! Noch hast du keinen Verein. Diese drei Klubs wollen mit dir sprechen:`:esc(K.intro||'Diese Vereine wollen dich als Trainer:')}</p>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<div class="ofgrid">${cards}</div>${K.mode!=='start'&&!K.fired?'<div class="row" style="margin-top:12px"><button class="btn" data-a="carStay">Ablehnen – ich bleibe</button></div>':''}`,true)}
+  <div class="row" style="margin-top:10px;gap:8px;flex-wrap:nowrap"><button class="btn red" data-a="carTalk" data-v="${id}" style="flex:1">Zum Vorstellungsgespräch</button><button class="btn" data-a="carDecl" data-v="${id}" title="Diesem Verein absagen">Absagen</button></div></div>`}).join('');
+ const must=['start','fired','jls'].includes(K.mode);const hint=must?(K.nl>0?`Sagst du ab oder scheitert ein Gespräch, melden sich höchstens noch ${K.nl} ${K.nl>1?'weitere Vereine':'weiterer Verein'}.`:'Es melden sich keine weiteren Vereine mehr. Sagst du allen ab, '+(K.mode==='jls'?'bleibst du auch in der neuen Saison ohne Verein.':'beginnst du ohne Job.')):'';
+ modal(`<h2>${K.mode==='start'?'Deine ersten Jobangebote':'Jobangebote'}</h2><p class="mu" style="margin:0 0 10px">${K.mode==='start'?`Willkommen, ${esc(G.mgr)}! Noch hast du keinen Verein. Diese drei Klubs wollen mit dir sprechen:`:esc(K.intro||'Diese Vereine wollen dich als Trainer:')}</p>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<div class="ofgrid" ${K.offers.length===1?'style="max-width:440px"':''}>${cards}</div>${hint?`<p class="small mu" style="margin:10px 0 0">${hint}</p>`:''}${K.mode==='job'&&!K.fired||K.mode==='app'&&!G.jl?'<div class="row" style="margin-top:12px"><button class="btn" data-a="carStay">Alle ablehnen – ich bleibe</button></div>':''}`,true)}
+function carRefill(K){if(!(K.nl>0))return false;const ex=K.gone.concat(K.offers);const n=K.mode==='start'?careerOffers(1,ex):jlPool(1,ex,K.mode==='fired');if(!n.length)return false;K.offers.push(n[0]);K.nl--;return true}
+function carEmpty(msg){const K=UI.car;if(K.mode==='start'||K.mode==='fired'||K.mode==='jls')return jlGo(msg);UI.car=null;closeModal();if(msg)toast(msg)}
+function carDecline(id){const K=UI.car;K.offers=K.offers.filter(x=>x!==id);K.gone.push(id);if(K.mode==='app'||G.jl)news('Du hast '+C(id).name+' abgesagt.',G.jl?'jl':'board');const add=carRefill(K);careerOffersModal('Du hast '+C(id).name+' abgesagt.'+(add?' Ein neuer Verein hat sich gemeldet.':''))}
 function careerTalk(id){const K=UI.car;const I=jobInfo(id);K.cur={id,I,qs:ivPick(I),qi:0,s:0,ans:[]};ivModal()}
 function ivModal(fb){const K=UI.car,T=K.cur;const c=T.I.c;
  if(T.qi>=T.qs.length){const s=T.s;const v=s>=1.2?['beeindruckt','Der Präsident lächelt: „Sie sind unser Wunschkandidat. Reden wir über Ihren Vertrag.“','g']:s>=.3?['zufrieden','Der Präsident nickt: „Gutes Gespräch. Lassen Sie uns über die Zahlen reden.“','g']:s>-.5?['unentschlossen','Der Präsident zögert: „Wir sind noch nicht ganz überzeugt, aber reden wir weiter.“','y']:['skeptisch','Der Präsident verzieht das Gesicht: „Ehrlich gesagt hatten wir uns mehr erwartet. Unser Angebot fällt entsprechend aus.“','r'];
@@ -5101,20 +5140,21 @@ function careerGo(){const T=UI.car.cur;const w=Math.round(num('#jn_w')),yrs=clam
  if(pk<=mx)return careerSign({w,yrs,bo});
  if(pk<=mx*1.2){T.pat--;if(T.pat<=0)return careerFail();return careerNegModal('„So weit können wir nicht gehen. Als Gesamtpaket sind höchstens etwa '+fmtM(niceRound(mx))+' pro Jahr drin.“')}
  T.pat-=2;if(T.pat<=0)return careerFail();careerNegModal('„Das ist weit von unserer Vorstellung entfernt.“')}
-function careerFail(){const K=UI.car;if(K.mode==='start')G.uc=null;const id=K.cur.id;K.offers=K.offers.filter(x=>x!==id);K.gone.push(id);K.cur=null;careerOffersModal(C(id).name+' hat die Gespräche abgebrochen und sich für einen anderen Trainer entschieden.')}
+function careerFail(){const K=UI.car;if(K.mode==='start')G.uc=null;const id=K.cur.id;K.offers=K.offers.filter(x=>x!==id);K.gone.push(id);K.cur=null;const add=carRefill(K);careerOffersModal(C(id).name+' hat die Gespräche abgebrochen und sich für einen anderen Trainer entschieden.'+(add?' Dafür hat sich ein neuer Verein gemeldet.':''))}
 function careerSign(ct){const K=UI.car,T=K.cur;const id=T.id;const mc={y:G.y+ct.yrs-1,w:ct.w,off:null,ask:0,bo:sbClean(ct.bo||{})};const hg=mc.bo.hg||0;if(mc.bo.hg)delete mc.bo.hg;
  if(K.mode==='start'){G.uc=id;initClubState();ntInit();G.conf=clamp(Math.round(60+4*T.s),45,75);G.fan=60;G.mrep=30;G.mc=mc;G.yl=1;G.tp=TR_PRESET.std[1].map(d=>d.slice());G.trainInt=1;G.loan=0;
   G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));startSeason();calInit();G.startD=G.cal.dates[0];
   news('Willkommen, '+G.mgr+'! Du bist neuer Trainer und Manager bei '+UC().name+' – Vertrag bis '+seasonLbl(mc.y)+', '+fmtM(mc.w)+' pro Jahr.','board');G.car=[{cid:id,club:UC().name,y:G.y,how:'Start'}];G.pv=null;pvEnsure();G.pv.cash=15000;G.pv.h=[];pvRec();if(hg){book('Trainerprämien',-hg);pvIn(hg,'Handgeld')}pvJobStart();
   UI.car=null;ensureXI();UI.scr='sponsoren';save();closeModal();renderAll();toast('Willkommen! Verhandle zuerst mit einem Hauptsponsor.');return}
  // Vereinswechsel während der Karriere
- const old=G.uc,oldName=UC().name,fired=K.fired;if(!G.car)G.car=[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
+ const wasJl=!!G.jl,old=G.uc,oldName=wasJl?'':UC().name;const now=K.fired||K.now||(wasJl&&K.mode!=='jls');const fired=K.fired;if(!G.car)G.car=wasJl?[]:[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
  if(fired&&UI.firedWhy!=='vertrag'){G.fireBan=G.fireBan||{};G.fireBan[old]=G.y}
- takeJob(id);G.mc=mc;G.conf=clamp(Math.round(60+4*T.s),45,75);G.car.push({cid:id,club:UC().name,y:G.y,how:fired?(UI.firedWhy==='vertrag'?'Vertragsende':'nach Entlassung'):'Wechsel',from:oldName});
- if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');
+ G.jl=null;G.jlq=[];takeJob(id);G.mc=mc;G.conf=clamp(Math.round(60+4*T.s),45,75);G.car.push({cid:id,club:UC().name,y:G.y,how:wasJl?'aus der Vereinslosigkeit':fired?(UI.firedWhy==='vertrag'?'Vertragsende':'nach Entlassung'):now?'Wechsel während der Saison':'Wechsel',from:oldName||undefined});
+ if(now&&!G.ended){rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news((wasJl?'Neuer Job! ':'Wechsel! ')+'Du trainierst ab der neuen Saison '+UC().name+'.','board');
+ if(wasJl){UI.scr='buero';if(!G.sp||!G.sp.main)UI.scr='sponsoren'}
  if(hg){book('Trainerprämien',-hg);pvIn(hg,'Handgeld')}pvJobStart();const mv=pvMoveNeed();
- ensureXI();UI.firedWhy=null;save();UI.car={mode:'follow',old,sel:[]};if(mv)pvMoveModal(mv);else followModal()}
-function followModal(res){const K=UI.car;const o=C(K.old);const sq=o.sq.map(P).filter(p=>p&&!p.ln).sort((a,b)=>b.s-a.s).slice(0,18);
+ ensureXI();UI.firedWhy=null;save();UI.car={mode:'follow',old,sel:[],skip:wasJl};if(mv)pvMoveModal(mv);else followModal()}
+function followModal(res){const K=UI.car;if(!K||K.skip){UI.car=null;closeModal();return}const o=C(K.old);const sq=o.sq.map(P).filter(p=>p&&!p.ln).sort((a,b)=>b.s-a.s).slice(0,18);
  if(res)return modal(`<h2>Wunschspieler</h2>${res.map(r=>`<div class="card" style="margin-bottom:6px"><b>${esc(r.n)}</b> ${r.ok?'<span class="tag g">kommt mit</span>':'<span class="tag r">bleibt</span>'} <span class="small mu">${esc(r.msg)}</span></div>`).join('')}<div class="row" style="margin-top:12px"><button class="btn red" data-a="carDone">Weiter</button></div>`);
  modal(`<h2>Wunschspieler mitnehmen</h2><p class="mu" style="margin:0 0 10px">Bis zu 2 Spieler von ${esc(o.name)} kannst du fragen, ob sie dir folgen. Der Verein bekommt 70 % des Marktwerts. Ob ein Spieler mitkommt, hängt von seiner Laune und vom neuen Verein ab.</p>
   <div class="scroll" style="max-height:50vh"><table><tbody>${sq.map(p=>`<tr class="click ${K.sel.includes(p.id)?'me':''}" data-a="carSel" data-v="${p.id}"><td>${posTag(p.p)}</td><td><b>${esc(pname(p))}</b></td><td class="num">${p.a} J.</td><td class="num">Stärke ${Math.round(p.s)}</td><td class="num">${fmtM(niceRound(pval(p)*.7))}</td><td>${K.sel.includes(p.id)?'✔':''}</td></tr>`).join('')}</tbody></table></div>
@@ -5124,22 +5164,60 @@ Object.assign(ACT,{
  carAns:v=>{const T=UI.car.cur;const Q=IVQ[T.qs[T.qi]];const a=Q.a[+v];const d=a[1](T.I)+(R()-.5)*.3;T.s+=d;T.qi++;ivModal((d>=0?a[2]:a[3])||'')},
  carNeg:()=>careerNegModal(),carGo:()=>careerGo(),carYes:()=>{const o=UI.car.cur.off;careerSign({w:o.w,yrs:o.yrs,bo:o.bo})},
  carBack:()=>{if(UI.car.mode==='start')G.uc=null;UI.car.cur=null;careerOffersModal()},
- carStay:()=>{UI.car=null;closeModal()},
+ carStay:()=>{const K=UI.car;if(K&&K.mode==='app')K.offers.forEach(id=>news('Du hast '+C(id).name+' abgesagt.','board'));UI.car=null;closeModal()},
+ carDecl:v=>carDecline(+v),
  carSel:v=>{const K=UI.car;const id=+v;const i=K.sel.indexOf(id);if(i>=0)K.sel.splice(i,1);else if(K.sel.length<2)K.sel.push(id);else toast('Höchstens 2 Spieler.');followModal()},
  carFollow:()=>{const K=UI.car;const res=K.sel.map(id=>{const p=P(id);const r=followTry(id,K.old);return {n:pname(p),...r}});save();followModal(res)},
  carDone:()=>{UI.car=null;UI.scr='buero';closeModal()}});
 // Karriere-Bildschirm
-SCR.karriere=()=>{const h=G.hist||[];const car=G.car&&G.car.length?G.car:[{cid:G.uc,club:UC().name,y:G.y0||G.y,how:'Start'}];
+SCR.karriere=()=>{const h=G.hist||[];const car=G.car&&G.car.length?G.car:G.jl?[]:[{cid:G.uc,club:UC().name,y:G.y0||G.y,how:'Start'}];
  const tit={m:0,p:0,e:0};h.forEach(x=>{if(x.champs&&x.champs[x.lg]===x.uc)tit.m++;if(x.cup===x.uc)tit.p++;for(const k in x.eu||{})if(x.eu[k]===x.uc)tit.e++});
  const m=G.mc||{};const rep=Math.round(G.mrep||30);const rl=rep>=80?'Weltklasse':rep>=65?'Spitzentrainer':rep>=50?'Etabliert':rep>=35?'Aufstrebend':'Unbekannt';
- return `<h2>Karriere</h2><div class="grid g2"><div class="card"><h3>${esc(G.mgr||'Manager')}</h3><p style="margin:0 0 6px">Trainer bei <b>${esc(UC().name)}</b> seit ${seasonLbl(car[car.length-1].y)}</p>
-  <p class="small mu" style="margin:0 0 10px">Vertrag bis ${seasonLbl(m.y||G.y)} · ${fmtM(m.w||0)} pro Jahr</p>
+ return `<h2>Karriere</h2><div class="grid g2"><div class="card"><h3>${esc(G.mgr||'Manager')}</h3>${G.jl?`<p style="margin:0 0 10px"><b>Ohne Verein</b> seit ${seasonLbl(G.jl.y)}</p>`:`<p style="margin:0 0 6px">Trainer bei <b>${esc(UC().name)}</b> seit ${seasonLbl(car[car.length-1].y)}</p>
+  <p class="small mu" style="margin:0 0 10px">Vertrag bis ${seasonLbl(m.y||G.y)} · ${fmtM(m.w||0)} pro Jahr</p>`}
   <div class="small">Ruf als Trainer: <b>${rl}</b> (${rep})</div><div class="ivbar" style="margin:6px 0 2px"><i style="left:${rep}%"></i></div>
-  <div class="row" style="gap:16px;margin-top:12px"><div><div class="big">${h.length}</div><div class="small mu">Saisonen</div></div><div><div class="big">${car.length}</div><div class="small mu">Vereine</div></div><div><div class="big">${tit.m}</div><div class="small mu">Meistertitel</div></div><div><div class="big">${tit.p}</div><div class="small mu">Pokalsiege</div></div><div><div class="big">${tit.e}</div><div class="small mu">Europapokal</div></div></div>
+  <div class="row" style="gap:16px;margin-top:12px"><div><div class="big">${h.length}</div><div class="small mu">Saisonen</div></div><div><div class="big">${new Set(car.filter(s=>s.cid>=0).map(s=>s.cid)).size}</div><div class="small mu">Vereine</div></div><div><div class="big">${tit.m}</div><div class="small mu">Meistertitel</div></div><div><div class="big">${tit.p}</div><div class="small mu">Pokalsiege</div></div><div><div class="big">${tit.e}</div><div class="small mu">Europapokal</div></div></div>
   <p class="small mu" style="margin:12px 0 0">Der Ruf steigt mit Erfolgen und erfüllten Zielen. Je besser er ist, desto größere Vereine melden sich.</p></div>
-  <div class="card"><h3>Stationen</h3>${car.slice().reverse().map((s,i)=>{const c=C(s.cid);return `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px">${c?badge(c,30):''}<div><b>${esc(s.club)}</b><div class="small mu">ab ${seasonLbl(s.y)} · ${esc(s.how)}${s.from?' (vorher '+esc(s.from)+')':''}</div></div>${i===0?'<span class="tag g" style="margin-left:auto">aktuell</span>':''}</div>`}).join('')}</div></div>
-  <div class="card scroll" style="margin-top:14px"><h3>Saison für Saison</h3>${h.length?`<table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th><th>Titel</th></tr></thead><tbody>${h.map(x=>{const t=[x.champs&&x.champs[x.lg]===x.uc?'🏆 Meister':'',x.cup===x.uc?'🥇 Pokal':'',...Object.keys(x.eu||{}).filter(k=>x.eu[k]===x.uc).map(k=>'⭐ '+EU_NAMES[k])].filter(Boolean).join(' · ');return `<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td><td class="small">${t}</td></tr>`}).join('')}</tbody></table>`:'<p class="mu">Erscheint nach deiner ersten Saison.</p>'}</div>`};
+  <div class="card"><h3>Stationen</h3>${car.slice().reverse().map((s,i)=>{const c=s.cid>=0?C(s.cid):null;return `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px">${c?badge(c,30):''}<div><b>${esc(s.club)}</b><div class="small mu">ab ${seasonLbl(s.y)} · ${esc(s.how)}${s.from?' (vorher '+esc(s.from)+')':''}</div></div>${i===0?'<span class="tag g" style="margin-left:auto">aktuell</span>':''}</div>`}).join('')}</div></div>
+  <div class="card scroll" style="margin-top:14px"><h3>Saison für Saison</h3>${h.length?`<table><thead><tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="num">Platz</th><th>Ziel</th><th>Titel</th></tr></thead><tbody>${h.map(x=>{const t=[x.champs&&x.champs[x.lg]===x.uc?'🏆 Meister':'',x.cup===x.uc?'🥇 Pokal':'',...Object.keys(x.eu||{}).filter(k=>x.eu[k]===x.uc).map(k=>'⭐ '+EU_NAMES[k])].filter(Boolean).join(' · ');return x.jl?`<tr><td>${seasonLbl(x.y)}</td><td class="mu">ohne Verein</td><td>–</td><td class="num">–</td><td>–</td><td></td></tr>`:`<tr><td>${seasonLbl(x.y)}</td><td>${esc(x.club)}</td><td>${esc(lgName(G.L[x.lg]))}</td><td class="num"><b>${x.pos}</b></td><td>${x.ok?'<span class="tag g">erreicht</span>':'<span class="tag r">verfehlt</span>'} <span class="small mu">${esc(x.goal)}</span></td><td class="small">${t}</td></tr>`}).join('')}</tbody></table>`:'<p class="mu">Erscheint nach deiner ersten Saison.</p>'}</div>`};
 
+// ---------- Ohne Verein ----------
+function jlGo(msg){const K=UI.car;UI.car=null;
+ if(K.mode==='start'){const ref=K.gone.length?K.gone.reduce((a,id)=>a+C(id).ts,0)/K.gone.length:null;G.uc=jlShadow(K.first!=null?K.first:K.gone[0]);initClubState();ntInit();G.conf=60;G.fan=60;G.mrep=30;G.yl=1;G.tp=TR_PRESET.std[1].map(d=>d.slice());G.trainInt=1;G.loan=0;
+  G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,UC().ts-50)*3e5));G.car=[{cid:-1,club:'ohne Verein',y:G.y,how:'Start ohne Verein'}];G.pv=null;pvEnsure();G.pv.cash=15000;G.pv.h=[];pvRec();jlBegin('start');if(ref)G.jl.ts=ref;
+  startSeason();calInit();G.startD=G.cal.dates[0];UI.scr='jl';save();closeModal();renderAll();
+  return modal(`<h2>Ohne Verein in die Saison</h2>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<p>Kein Verein ist mehr im Rennen. Du startest ohne Job in die Saison ${seasonLbl(G.y)}.</p><p class="small mu">Woche für Woche verfolgst du die Ligen. Muss in ${esc(COUNTRIES[UL().ci].n)} ein Trainer gehen, kann sich der Verein bei dir melden. Am Saisonende kommen außerdem Angebote für die neue Spielzeit. Ein Gehalt gibt es so lange nicht.</p><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>Verstanden</button></div>`)}
+ if(K.mode==='fired'){if(UI.firedWhy!=='vertrag'){G.fireBan=G.fireBan||{};G.fireBan[G.uc]=G.y}jlBegin(UI.firedWhy==='vertrag'?'vertrag':'fired');UI.firedWhy=null;UI.scr='jl';save();closeModal();return toast((msg?msg+' ':'')+'Kein Verein mehr im Rennen – du bist jetzt ohne Verein.')}
+ UI.scr='jl';save();closeModal();toast((msg?msg+' ':'')+'Du bleibst vorerst ohne Verein.')}
+function jlWeiter(){if(G.ended){startSeason();save();UI.scr='jl';return renderAll()}
+ if(G.step>=G.sched.length)return jlSeasonEnd();
+ finishStep(null);save();if(G.jlq&&G.jlq.length)return appModal();renderAll()}
+function jlSkip(){if(G.ended||G.step>=G.sched.length)return jlWeiter();toast('Du wartest ab …');
+ setTimeout(()=>{let n=0;while(G.jl&&G.step<G.sched.length&&!(G.jlq&&G.jlq.length)&&n<80){finishStep(null);n++}save();
+  if(G.jlq&&G.jlq.length)return appModal();if(G.step>=G.sched.length)return jlSeasonEnd();renderAll()},30)}
+function jlSeasonEnd(){endSeason();save();const ids=jlPool(3,[],false);
+ if(!ids.length){renderAll();return toast('Die Saison ist vorbei. Noch hat sich kein Verein gemeldet.')}
+ UI.car={mode:'jls',offers:ids,gone:[],nl:3,intro:'Die Saison '+seasonLbl(G.y-1)+' ist vorbei. Für die neue Spielzeit melden sich diese Vereine bei dir:'};careerOffersModal()}
+function appModal(){const id=G.jlq.shift();if(id==null||!C(id))return renderAll();const c=C(id);
+ UI.car={mode:'app',offers:[id],gone:[],nl:0,now:true,intro:(c.sk===G.y?c.name+' hat sich von seinem Trainer getrennt (Platz '+clubPos(id)+') und möchte mit dir sprechen.':c.name+' sucht einen neuen Trainer und möchte mit dir sprechen.')+(G.jl?'':' Ein Wechsel wäre sofort möglich – dein Verein würde dich ziehen lassen.')};careerOffersModal()}
+function jlRender(ended){const V=pvEnsure();
+ const allow=['jl','liga','pokale','nat','historie','karriere','privat','optionen'];if(!allow.includes(UI.scr))UI.scr='jl';
+ const nav=[['jl','Ohne Verein'],['liga','Ligen'],['pokale','Pokale'],['nat','Nationalteams'],['historie','Historie'],['karriere','Karriere'],['privat','Privat'],['optionen','Optionen']];
+ $('#app').innerHTML=`<header class="top"><div class="logo">DER <b>ANKICK</b></div><div class="tclub"><span style="font-size:28px;line-height:1" aria-hidden="true">👤</span><div><div class="nm">${esc(G.mgr||'Manager')} · ohne Verein</div><div class="sub">${seasonLbl(G.y)} · ${G.ended?'Sommerpause':esc(stepLbl(G.step))} <span class="hide-m">· Woche ${Math.min(G.step+1,G.sched.length)}/${G.sched.length}</span></div></div></div>
+ <div class="cash ${V.cash<0?'neg':''}" title="Dein Privatkonto">${fmtM(V.cash)}</div><button class="btn hide-m" data-a="slots" title="Spielstände speichern, laden und löschen" aria-label="Spielstände">💾</button><button class="btn red" data-a="weiter" style="min-width:110px">${G.ended?'Neue Saison ▸':ended?'Saisonabschluss':'Woche abwarten ▸'}</button></header>
+ <div class="wrap"><nav class="side" aria-label="Menü">${nav.map(([k,t])=>`<button data-a="nav" data-v="${k}" class="${UI.scr===k?'cur':''}">${t}</button>`).join('')}</nav><main id="main"></main></div>`;
+ $('#main').innerHTML=(SCR[UI.scr]||SCR.jl)();if(UI._ls!==UI.scr){UI._ls=UI.scr;window.scrollTo(0,0)}hhSet()}
+SCR.jl=()=>{const J=G.jl||{y:G.y,s:0};const V=pvEnsure();const rep=Math.round(G.mrep||30);const co=COUNTRIES[UL().ci];
+ const sk=(G.sackY&&G.sackY.y===G.y?G.sackY.l:[]).filter(x=>C(x.id).c===UC().c).slice(0,12);
+ const since=J.y===G.y?(J.s>0?'seit '+stepLbl(J.s):'seit Saisonbeginn'):'seit der Saison '+seasonLbl(J.y);
+ const rl=rep>=80?'Weltklasse':rep>=65?'Spitzentrainer':rep>=50?'Etabliert':rep>=35?'Aufstrebend':'Unbekannt';
+ return `<h2>Ohne Verein</h2><div class="grid g2"><div class="card"><h3>Deine Lage</h3><p style="margin:0 0 8px">Du bist ${since} ohne Verein. Es gibt kein Gehalt, Miete und Lebenshaltung laufen weiter. Privatkonto: <b>${fmtM(V.cash)}</b>.</p>
+  <div class="small">Ruf als Trainer: <b>${rl}</b> (${rep})</div><div class="ivbar" style="margin:6px 0 10px"><i style="left:${rep}%"></i></div>
+  <p class="small mu" style="margin:0 0 12px">Entlässt ein Verein in ${esc(co.n)} seinen Trainer und passt er zu deinem Ruf, meldet er sich bei dir. Am Saisonende melden sich Vereine aus allen Ländern für die neue Spielzeit. Jede Saison ohne Verein kostet etwas Ruf.</p>
+  <div class="row">${G.ended?`<button class="btn red" data-a="weiter">Neue Saison beginnen</button>`:`<button class="btn red" data-a="weiter">Woche abwarten</button><button class="btn" data-a="jlSkip">Bis zum nächsten Angebot abwarten</button>`}</div></div>
+  <div class="card"><h3>Trainerwechsel in ${esc(co.n)} ${seasonLbl(G.y)}</h3>${sk.length?`<table><tbody>${sk.map(x=>{const c=C(x.id);return `<tr><td>${badge(c,20)} ${esc(c.name)}</td><td class="small mu">${esc(lgName(G.L[c.lg]))}</td><td class="small">Platz ${x.pos} · ${esc(stepLbl(x.w))}</td></tr>`}).join('')}</tbody></table>`:'<p class="mu small">In dieser Saison musste noch kein Trainer gehen.</p>'}</div></div>
+  <div class="card" style="margin-top:14px"><h3>Neuigkeiten</h3>${G.news.slice(0,14).map(n=>`<div class="small" style="padding:5px 0;border-bottom:1px solid var(--ln)">${esc(n.t)}</div>`).join('')||'<p class="mu small">Noch nichts Neues.</p>'}</div>`};
+Object.assign(ACT,{jlSkip:()=>jlSkip()});
 // ---------- Privat-Bildschirm ----------
 function pvCurve(){const h=G.pv.h;if(h.length<2)return '<p class="small mu">Die Kurve wächst mit jeder Spielwoche.</p>';const W=640,H=170,vs=h.map(x=>x[2]);const mn=Math.min(0,...vs),mx=Math.max(...vs,1);const X=i=>8+i*(W-16)/(h.length-1),Y=v=>H-18-(v-mn)/(mx-mn||1)*(H-34);
  const pts=h.map((x,i)=>X(i).toFixed(1)+','+Y(x[2]).toFixed(1)).join(' ');const yrs=[];h.forEach((x,i)=>{if(i&&x[0]!==h[i-1][0])yrs.push([i,x[0]])});
