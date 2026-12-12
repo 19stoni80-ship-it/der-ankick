@@ -1802,8 +1802,8 @@ const askOrFree=p=>p.cl<0?0:askPrice(p);
 // ---------- Aufgaben an Mitarbeiter übertragen ----------
 const TASKS=[['train','co','Trainingsplanung','Stellt jede Woche den Trainingsplan und die Intensität ein.'],['lineup','co','Aufstellung','Stellt vor jedem Spiel die Mannschaft auf.'],['friendly','tm','Testspiele','Vereinbart in freien Vorbereitungswochen Testspiele.'],['pr','pr','Öffentlichkeitsarbeit','Plant regelmäßig Termine mit Fans und Presse.'],['ext','sd','Vertragsverlängerungen','Verlängert auslaufende Verträge wichtiger Spieler.'],['buy','sd','Transfers','Verpflichtet bei offenem Transferfenster Spieler nach deinem Wunschprofil – im Rahmen des Budgets.'],['sponsor','mkt','Sponsorenverträge','Schließt offene Sponsorenverträge ab.'],['scout','cs','Scouting','Schickt Scouts dorthin, wo der Kader Verstärkung braucht.'],['youth','nlz','Nachwuchs','Holt reife Talente aus der Jugend – in die Kampfmannschaft oder die U23.'],['yturn','nlz','Jugendturniere','Plant in jeder Vorbereitung ein Jugendturnier mit passendem Teilnehmerfeld.']];
 const taskOn=k=>G.tasks&&G.tasks[k]&&stf(TASKS.find(t=>t[0]===k)[1])>0;
-function userEmergency(){const cl=UC();if(!cl)return;const sq=()=>cl.sq.map(P).filter(p=>p&&!p.ln);if(sq().length>=16&&Object.keys(KMIN).every(k=>sq().filter(p=>p.p===k).length>=Math.min(KMIN[k],2)))return;
- const got=[];let g=0;while(g++<20){const l=sq();const miss=Object.keys(KMIN).find(k=>l.filter(p=>p.p===k).length<Math.min(KMIN[k],2));const pos=miss||(l.length<16?['IV','AV','ZM','ST','DM','FL','OM','TW'].map(k=>[k,l.filter(p=>p.p===k).length/(QUOTA[k]||2)]).sort((a,b)=>a[1]-b[1])[0][0]:null);if(!pos)break;
+function userEmergency(){const cl=UC();if(!cl)return;const sq=()=>cl.sq.map(P).filter(p=>p&&!p.ln);if(sq().length>=16)return;
+ const got=[];let g=0;while(g++<20){const l=sq();const pos=(l.length<16?['IV','AV','ZM','ST','DM','FL','OM','TW'].map(k=>[k,l.filter(p=>p.p===k).length/(QUOTA[k]||2)]).sort((a,b)=>a[1]-b[1])[0][0]:null);if(!pos)break;
   const n0=cl.sq.length;const t0=cl.t;cl.t=Math.min(cl.t,Math.round(cl.ts||cl.t));aiRefill(cl,pos);cl.t=t0;if(cl.sq.length===n0)break;const p=P(cl.sq[cl.sq.length-1]);p.c=Math.max(p.c||0,G.y+1);p.w=wageFor(p);got.push(pname(p)+' ('+p.p+')')}
  if(got.length)news('Notverpflichtung: Weil der Kader zu klein war, wurden '+got.join(', ')+' unter Vertrag genommen.','board')}
 function tasksWeek(st){if(!G.tasks)return;const cl=UC();const sq=cl.sq.map(P);
@@ -2313,11 +2313,7 @@ function winterReview(){if(!G.goal||G.wrev===G.y)return;G.wrev=G.y;const L=UL();
 
 // ---------- Kaderplanung ----------
 const KMIN={TW:2,IV:3,AV:3,ZM:2,ST:2};const KGRP={TW:'TW',IV:'IV',AV:'AV',DM:'MF',ZM:'MF',OM:'MF',FL:'AN',ST:'AN'};const KGN={TW:'Torhüter',IV:'Innenverteidiger',AV:'Außenverteidiger',MF:'Mittelfeldspieler',AN:'Angreifer (Flügel und Sturm)'};const KPN={TW:'Torhüter',AV:'Außenverteidiger',IV:'Innenverteidiger',DM:'Defensives Mittelfeld',ZM:'Zentrales Mittelfeld',OM:'Offensives Mittelfeld',FL:'Flügel',ST:'Stürmer'};
-function squadIssues(){const sq=UC().sq.map(P).filter(p=>p&&!p.ln);const out=[];if(sq.length<18)out.push('Nur '+sq.length+' Spieler im Kader (mindestens 18 empfohlen).');
- // Bedarf richtet sich nach dem eigenen System: je Mannschaftsteil die Plätze in der Aufstellung plus ein Ersatz (Torhüter: 2)
- const cl=UC();const need={};for(const sl of formOf(cl)){const g=KGRP[sl[0]];need[g]=(need[g]||0)+1}const sys=cl.lay&&cl.lay.length===11&&!FORM[cl.form]?'deine Aufstellung':'dein '+(cl.form||'System');
- for(const g of ['TW','IV','AV','MF','AN']){if(!need[g])continue;const min=g==='TW'?2:need[g]+1;const c=sq.filter(p=>KGRP[p.p]===g).length;
-  if(c<min)out.push((c?'Nur '+c:'Kein')+' '+KGN[g]+' im Kader – '+sys+' braucht '+(g==='TW'?'einen Torhüter':need[g])+' plus Ersatz (mindestens '+min+').')}return out}
+function squadIssues(){const sq=UC().sq.map(P).filter(p=>p&&!p.ln);const out=[];if(sq.length<18)out.push('Nur '+sq.length+' Spieler im Kader (mindestens 18 empfohlen).');return out}
 function squadCheck(){const is=squadIssues();const key=is.join('|');if(key&&key!==G.sqwarn)news('Kaderwarnung: '+is.join(' '),'board');G.sqwarn=key}
 // Sportdirektor kauft nach Wunschprofil
 function sdProf(){return G.sdp=G.sdp||{pos:'auto',age:29,min:0,share:50,max:2}}
