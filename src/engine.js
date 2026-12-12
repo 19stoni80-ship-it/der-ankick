@@ -392,7 +392,7 @@ function sponsorOffers(){
  const cl=UC(),L=UL();const base=Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15;
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
-function startSeasonUser(){bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money}
+function startSeasonUser(){gbPay();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money}
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
@@ -2224,8 +2224,16 @@ function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC(
 const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
 function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
 function optAdj(w,o){return Math.round((w||0)*.04*(+o||0))}
-function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
-function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}const op=clamp(Math.round(+bo.opt||0),0,2);if(op)o.opt=op;return o}
+// Gewinnbeteiligung des Trainers: Prozent vom Saisongewinn des Vereins (ohne Kredite), ausgezahlt zum Saisonende
+function gbProfit(fin){if(!fin)return 0;return Object.entries(fin).filter(([k])=>k!=='Kredit').reduce((s,[,v])=>s+v,0)}
+function gbExp(){try{const id=(typeof UI!=='undefined'&&UI.gbc!=null)?UI.gbc:G.uc;const c=C(id);if(!c)return 0;
+ if(id!==G.uc||G.jl)return Math.round(aiWB(c)*1.15*.04); // fremder Verein: Schätzung aus dem Gehaltsvolumen
+ const b=(G.bil||[]).filter(x=>x.club===c.name).slice(0,2);const last=b.length?b.reduce((s,x)=>s+gbProfit(x.fin),0)/b.length:0;return Math.round(Math.max(revEst()*.04,last,0))}catch(e){return 0}}
+function gbPay(){const m=G.mc;if(G.jl||!m||!m.bo||!m.bo.gb||G.finY==null)return;const pr=gbProfit(G.fin);
+ if(pr<=0){news('Gewinnbeteiligung: Der Verein hat in '+seasonLbl(G.finY)+' keinen Gewinn gemacht ('+fmtM(pr)+') – keine Auszahlung.','board');return}
+ const pay=Math.round(pr*m.bo.gb/100);book('Trainerprämien',-pay);pvIn(pay,'Gewinnbeteiligung');news('Deine Gewinnbeteiligung ('+m.bo.gb+' % von '+fmtM(pr)+' Gewinn): '+fmtM(pay)+'.','board')}
+function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs)+(bo.gb?bo.gb/100*gbExp()*.85:0);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
+function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}const op=clamp(Math.round(+bo.opt||0),0,2);if(op)o.opt=op;const gb=clamp(Math.round(+bo.gb||0),0,10);if(gb)o.gb=gb;return o}
 function stBonusPay(kind){if(G.jl)return;let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
  if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
  const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);pvIn(m.bo[kind],'Prämie ('+{ziel:'Saisonziel',kl:'Nichtabstieg',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+')');news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
