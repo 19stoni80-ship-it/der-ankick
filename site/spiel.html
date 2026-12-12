@@ -440,6 +440,11 @@ nav.side button.cur{background:#fff;box-shadow:inset 3px 0 0 var(--acc),0 1px 3p
 .pmkvs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid #eef1f5}
 .pmkvs span{display:block;font-size:12px;color:var(--mu)}.pmkvs b{font-size:15px}
 @media(max-width:560px){.pmhero{margin:-18px -18px 14px;padding:14px}.pmname{font-size:26px}.pmid>svg,.pmid>img{width:60px;height:60px}.pmring{width:62px;height:62px}.pmring svg{width:62px;height:62px}.pmring b{font-size:22px}.pmstats{grid-template-columns:repeat(3,minmax(0,1fr))}.pmgrid{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Finanzen ===== */
+.fbar{margin-bottom:10px}.fbh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.fbh span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar>i{display:block;height:8px;border-radius:4px;background:#eef1f5;margin-top:4px;overflow:hidden}.fbar>i>b{display:block;height:100%;border-radius:4px}
+.fbar>em{display:block;font-style:normal;font-size:11.5px;color:var(--mu);margin-top:2px}
 </style>
 </head>
 <body>
@@ -1376,7 +1381,7 @@ function finishStep(userRes){
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
- if(!G.devS)devSnap();G.step++;CUR_COMP=null;if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
+ if(!G.devS)devSnap();G.step++;CUR_COMP=null;try{if(!G.mh||G.mh.y!==G.y)G.mh={y:G.y,v:[]};G.mh.v[G.step]=Math.round(UC().money)}catch(e){}if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
  if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
  if(G.mp)mpEach(()=>{if(G.step<G.sched.length)execPending();tasksAfter()});
@@ -3491,7 +3496,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='82d31d5aa10c';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='07971a68fc34';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3701,16 +3706,18 @@ SCR.training=()=>{trInit();calInit();
    ${c.n===0?`<div class="trblock ${c.camp?'camp':''}"><b>${esc(c.why)}</b><span class="small">kein Training</span></div>`:slot(0,'Vormittag')+slot(1,'Nachmittag')}
    ${c.n===1?`<div class="small mu trwhy">${esc(c.why)} – nur Vormittag</div>`:''}</div>`}).join('');
  const i0=Math.min(G.step,G.sched.length-1);const ses=trSessions(G.cal.dates[i0],stepEnd(i0));const cnt={};ses.forEach(x=>cnt[x]=(cnt[x]||0)+1);
- return `<h2>Training</h2>
- <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Wochenplan</h3>
+ const fo=av('fo'),inj=ps.filter(p=>p.inj>0).length;const tInt=['leicht','normal','hart'][G.trainInt||0];
+ const strip=`<section class="kstrip"><div><span>Ø Fitness</span><b style="color:${av('fi')>=85?'#7ee2a0':av('fi')>=70?'#ffcf40':'#ff8a8a'}">${Math.round(av('fi'))} %</b><em>${inj} verletzt</em></div><div><span>Ø Moral</span><b>${Math.round(av('mo'))}</b><em>Stimmung im Team</em></div><div><span>Ø Form</span><b style="color:${fo>0.5?'#7ee2a0':fo<-0.5?'#ff8a8a':'#fff'}">${fo>0?'+':''}${fo.toFixed(1).replace('.',',')}</b><em>letzte Wochen</em></div><div><span>Einheiten</span><b>${ses.length}</b><em>bis zum nächsten Spiel</em></div><div><span>Intensität</span><b>${tInt}</b><em>${G.trainInt===2?'mehr Fortschritt, mehr Risiko':G.trainInt===0?'schont die Kräfte':'ausgewogen'}</em></div></section>`;
+ return `<h2>Training</h2>${strip}
+ <div class="card nc"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Wochenplan</h3>
   <span class="row"><span class="small mu">Vorlage:</span>${Object.entries(TR_PRESET).map(([k,[n]])=>`<button class="btn sm" data-a="trPre" data-v="${k}">${n}</button>`).join('')}</span></div>
   <p class="small mu" style="margin:6px 0 10px">Der Plan gilt jede Woche. An Spieltagen, Testspielen und im Trainingslager fällt das Training aus; an Tagen mit einem Termin (etwa Sponsorenabend) gibt es nur das Vormittagstraining. Die Woche blätterst du mit der Kalenderleiste oben.</p>
   <div class="trweek">${cols}</div>
   <div class="row" style="margin-top:12px;gap:14px;align-items:flex-start;justify-content:space-between">
    <div class="small"><b>Bis zum nächsten Spiel:</b> ${ses.length} ${ses.length===1?'Einheit':'Einheiten'}${ses.length?' – '+Object.entries(cnt).map(([k,n])=>`<span class="trtag" style="--tc:${TR_T[k][1]}">${n}× ${TR_T[k][0]}</span>`).join(' '):''}</div>
    <div class="trleg small">${Object.entries(TR_T).map(([k,[n,c]])=>`<div><i style="background:${c}"></i><b>${n}</b> <span class="mu">${TRD[k]}</span></div>`).join('')}</div></div></div>
- <div class="grid g2" style="margin-top:14px">
- <div class="card"><h3>Intensität</h3><div class="chips">${['leicht','normal','hart'].map((t,i)=>`<button class="btn ${G.trainInt===i?'on':''}" data-a="ti" data-v="${i}">${t}</button>`).join('')}</div>
+ <div class="grid g2" style="margin-top:16px;gap:16px">
+ <div class="card nc"><h3>Intensität</h3><div class="chips">${['leicht','normal','hart'].map((t,i)=>`<button class="btn ${G.trainInt===i?'on':''}" data-a="ti" data-v="${i}">${t}</button>`).join('')}</div>
   <p class="small mu">Hartes Training bringt mehr Fortschritt, kostet aber Fitness, Moral und erhöht das Verletzungsrisiko. Viele Einheiten wirken stärker – zu viele ohne Regeneration kosten Kraft.</p>
   <div class="grid" style="gap:8px;margin:12px 0">${meter('Fitness',av('fi'))}${meter('Moral',av('mo'))}</div>
   <h3 style="margin-top:14px">Trainingslager</h3><p class="small mu" style="margin:0 0 8px">Trainingslager, Testspiele und Termine buchst du im Kalender.</p>
@@ -3753,17 +3760,25 @@ function bilHTML(){const cur={y:G.y,club:UC().name,fin:G.fin,open:G.finOpen!=nul
  ${tot('Jahresergebnis',b=>sum(b,()=>true),1)}<tr><td colspan="${yrs.length+1}" style="background:#f3f5f8"><b>Vermögen</b></td></tr>${tot('Kontostand zu Beginn',b=>b.open)}${tot(yrs[0].cur?'Kontostand am Ende / aktuell':'Kontostand am Ende',b=>b.close)}${tot('Offener Kredit',b=>b.loan?-b.loan:0)}${tot('Eigenkapital (Konto − Kredit)',b=>b.close-(b.loan||0),1)}</tbody></table>
  <p class="small mu" style="margin:8px 0 0">Ein Geschäftsjahr entspricht einer Saison (Juli bis Juni). Gezeigt werden die laufende und bis zu fünf abgeschlossene Saisons${(G.bil||[]).some(b=>b.club!==UC().name)?'; frühere Jahre können von einem anderen Verein stammen':''}.</p></div>`}
 function finCurHTML(){
- const cl=UC();const ent=Object.entries(G.fin).sort((a,b)=>b[1]-a[1]);const inc=ent.filter(e=>e[1]>0),exp=ent.filter(e=>e[1]<0);const sum=ent.reduce((s,e)=>s+e[1],0);
- const rows=a=>a.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num" style="color:${v<0?'var(--acc2)':'var(--ok)'}">${fmtM(v)}</td></tr>`).join('')||'<tr><td class="mu" colspan="2">Noch keine Buchungen.</td></tr>';
- const wages=wageBill();
- return `<div class="grid g3">
- <div class="card"><div class="small mu">Kontostand</div><div class="big" style="color:${cl.money<0?'var(--acc2)':'inherit'}">${fmtM(cl.money)}</div><div class="small mu" style="margin-top:6px">Saisonbilanz bisher: <b style="color:${sum<0?'var(--acc2)':'var(--ok)'}">${fmtM(sum)}</b></div></div>
- <div class="card"><div class="small mu">Gehälter pro Jahr</div><div class="big">${fmtM(wages)}</div><div class="small mu" style="margin-top:6px">${cl.sq.length} Spieler unter Vertrag${G.trb?' · Transferbudget frei: <b>'+fmtM(trbLeft())+'</b>':''}</div></div>
- <div class="card"><div class="small mu">Sponsor</div><div style="font-weight:700;font-size:18px">${G.sp.main?esc(G.sp.main.n):'—'}</div><div class="small mu">${G.sp.main?fmtM(G.sp.main.fix)+' fix + '+fmtM(G.sp.main.win)+' je Sieg':'<button class="btn sm red" data-a="nav" data-v="sponsoren">Sponsor verhandeln</button>'}</div></div>
- <div class="card"><h3>Einnahmen ${seasonLbl(G.y)}</h3><table><tbody>${rows(inc)}</tbody></table></div>
- <div class="card"><h3>Ausgaben ${seasonLbl(G.y)}</h3><table><tbody>${rows(exp)}</tbody></table></div>
- <div class="card"><h3>Kredit</h3><p style="margin:0 0 6px">Offen: <b>${fmtM(G.loan)}</b> · Rahmen: ${fmtM(G.loanMax)}</p><p class="small mu" style="margin:0 0 10px">7 % Zinsen pro Saison, wöchentlich belastet.</p>
-  <div class="row">${[.1,.25,.5].map(f=>`<button class="btn sm" data-a="loan" data-v="${niceRound(G.loanMax*f)}">+${fmtM(niceRound(G.loanMax*f))}</button>`).join('')}<button class="btn sm" data-a="repay" ${G.loan<=0?'disabled':''}>Tilgen</button></div></div></div>`;
+ const cl=UC();const ent=Object.entries(G.fin).sort((a,b)=>b[1]-a[1]);const inc=ent.filter(e=>e[1]>0),exp=ent.filter(e=>e[1]<0).sort((a,b)=>a[1]-b[1]);const sum=ent.reduce((s,e)=>s+e[1],0);
+ const ti=inc.reduce((s,e)=>s+e[1],0),te=exp.reduce((s,e)=>s+e[1],0);const wages=wageBill();
+ const bars=(a,tot,col)=>{const mx=Math.max(1,...a.map(e=>Math.abs(e[1])));return a.length?a.map(([k,v])=>`<div class="fbar"><div class="fbh"><span>${esc(k)}</span><b class="num">${fmtM(v)}</b></div><i><b style="width:${Math.max(2,Math.abs(v)/mx*100)}%;background:${col}"></b></i><em>${Math.round(Math.abs(v)/Math.max(1,Math.abs(tot))*100)} %</em></div>`).join(''):'<p class="mu small">Noch keine Buchungen.</p>'};
+ // Kontostand im Saisonverlauf
+ const mh=(G.mh&&G.mh.y===G.y?G.mh.v:[]).map((v,i)=>[i,v]).filter(x=>x[1]!=null);
+ let chart='<p class="small mu" style="margin:8px 0 0">Die Kurve füllt sich ab jetzt mit jeder Woche.</p>';
+ if(mh.length>1){const xs=mh.map(x=>x[0]),ys=mh.map(x=>x[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys,1);const W=600,H=150;
+  const X=x=>((x-x0)/Math.max(1,x1-x0)*W).toFixed(1),Y=y=>(H-6-(y-y0)/Math.max(1,y1-y0)*(H-12)).toFixed(1);const pts=mh.map(([x,y])=>X(x)+','+Y(y)).join(' ');
+  chart=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Kontostand im Saisonverlauf, zuletzt ${esc(fmtM(ys[ys.length-1]))}" preserveAspectRatio="none"><polygon points="${X(x0)},${Y(Math.max(0,y0))} ${pts} ${X(x1)},${Y(Math.max(0,y0))}" fill="rgba(31,138,59,.12)"/>${y0<0?`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#c0392b" stroke-dasharray="4 4" stroke-width="1"/>`:''}<polyline points="${pts}" fill="none" stroke="#1f8a3b" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="small mu" style="display:flex;justify-content:space-between"><span>${esc(stepLbl(x0-1>=0?x0-1:0))}</span><span>höchster Stand ${fmtM(y1)} · tiefster ${fmtM(Math.min(...ys))}</span></div>`}
+ const lu=G.loanMax?Math.min(100,G.loan/G.loanMax*100):0;
+ return `<section class="kstrip"><div><span>Kontostand</span><b style="color:${cl.money<0?'#ff8a8a':'#fff'}">${fmtM(cl.money)}</b><em>aktuell</em></div><div><span>Saisonbilanz</span><b style="color:${sum<0?'#ff8a8a':'#7ee2a0'}">${sum>=0?'+':''}${fmtM(sum)}</b><em>${seasonLbl(G.y)} bisher</em></div><div><span>Gehälter</span><b>${fmtM(wages)}</b><em>pro Jahr · ${cl.sq.length} Spieler</em></div><div><span>Transferbudget</span><b>${G.trb?fmtM(trbLeft()):'–'}</b><em>frei verfügbar</em></div><div><span>Kredit</span><b style="color:${G.loan>0?'#ffcf40':'#fff'}">${fmtM(G.loan)}</b><em>Rahmen ${fmtM(G.loanMax)}</em></div></section>
+ <section class="card nc" style="margin-bottom:16px"><div class="nch"><h3>Kontostand im Saisonverlauf</h3></div>${chart}</section>
+ <div class="grid g2" style="gap:16px;align-items:start">
+  <div class="ncol"><section class="card nc"><div class="nch"><h3>Einnahmen ${seasonLbl(G.y)}</h3><b class="num" style="color:var(--ok)">${fmtM(ti)}</b></div>${bars(inc,ti,'#1f8a3b')}</section>
+  <section class="card nc"><div class="nch"><h3>Hauptsponsor</h3></div>${G.sp.main?`<div style="font-weight:700;font-size:18px">${esc(G.sp.main.n)}</div><div class="small mu">${fmtM(G.sp.main.fix)} fix + ${fmtM(G.sp.main.win)} je Sieg · bis ${seasonLbl(G.sp.main.y)}</div>`:'<button class="btn sm red" data-a="nav" data-v="sponsoren">Sponsor suchen</button>'}<button class="btn sm" data-a="nav" data-v="sponsoren" style="margin-top:10px">Alle Sponsoren</button></section>
+  <section class="card nc"><div class="nch"><h3>Kredit</h3><span class="small mu">7 % Zinsen pro Saison</span></div><div class="fbar"><div class="fbh"><span>Offen ${fmtM(G.loan)}</span><b class="num">Rahmen ${fmtM(G.loanMax)}</b></div><i><b style="width:${lu}%;background:${lu>75?'#c0392b':'#f0a500'}"></b></i></div>
+   <div class="row" style="margin-top:10px">${[.1,.25,.5].map(f=>`<button class="btn sm" data-a="loan" data-v="${niceRound(G.loanMax*f)}">+${fmtM(niceRound(G.loanMax*f))}</button>`).join('')}<button class="btn sm" data-a="repay" ${G.loan<=0?'disabled':''}>Tilgen</button></div></section></div>
+  <section class="card nc"><div class="nch"><h3>Ausgaben ${seasonLbl(G.y)}</h3><b class="num" style="color:var(--acc2)">${fmtM(te)}</b></div>${bars(exp,te,'#c0392b')}</section>
+ </div>`;
 }
 function stadiumSVG(cap){const k=clamp(cap/81000,.05,1);const h=30+k*110,w=520;const tiers=cap>40000?3:cap>12000?2:1;
  let s='';for(let t=0;t<tiers;t++){const y=200-30-(t+1)*h/tiers;s+=`<path d="M${40-t*14} ${200-30-t*h/tiers} L${70+t*10} ${y} L${w-70-t*10} ${y} L${w-40+t*14} ${200-30-t*h/tiers}Z" fill="${['#2b3442','#323d4d','#3a4759'][t]}" stroke="#000"/>`;for(let i=0;i<40;i++)s+=`<circle cx="${80+t*10+i*((w-160-t*20)/40)}" cy="${y+8}" r="2" fill="${UC().col[i%2]}" opacity=".8"/>`}

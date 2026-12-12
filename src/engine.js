@@ -501,7 +501,7 @@ function finishStep(userRes){
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
  if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
- if(!G.devS)devSnap();G.step++;CUR_COMP=null;if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
+ if(!G.devS)devSnap();G.step++;CUR_COMP=null;try{if(!G.mh||G.mh.y!==G.y)G.mh={y:G.y,v:[]};G.mh.v[G.step]=Math.round(UC().money)}catch(e){}if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
  if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
  if(G.mp)mpEach(()=>{if(G.step<G.sched.length)execPending();tasksAfter()});
