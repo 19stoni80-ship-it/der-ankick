@@ -1153,7 +1153,7 @@ SCR.sponsoren=()=>{
  const offers=(list,k)=>{if(!list.length)return '<div class="card spempty"><div class="spe-i" aria-hidden="true">📭</div><div><b>Derzeit keine Angebote</b><div class="small mu">Neue Interessenten melden sich laufend – schau in ein paar Wochen wieder vorbei.</div></div></div>';
   const best=list.reduce((b,o,i)=>o.fix*o.yrs>list[b].fix*list[b].yrs?i:b,0);
   return `<div class="spoffs">${list.map((o,i)=>{const wl=o.exp!=null?Math.max(0,o.exp-G.step):null;const c=SPC[hash(o.n)%SPC.length];
-   return `<div class="spo ${o.top?'top':''} ${i===best&&list.length>1?'best':''}">
+   return `<div class="spo ${o.top?'prem':''} ${i===best&&list.length>1?'best':''}">
    <div class="spo-h"><span class="spo-logo" style="--c:${c}" aria-hidden="true">${esc(ini(o.n))}</span><div class="spo-n"><b>${esc(o.n)}</b><div class="small mu">${o.top?'⭐ Premiumpartner':k==='m'?'Trikotsponsor':k==='s'?'Namensrechte':k==='a'?'Anzeigetafel':'Bandenwerbung'}</div></div>${i===best&&list.length>1?'<span class="spo-tag">Bestes Angebot</span>':''}</div>
    <div class="spo-amt">${fmtM(o.fix)}<span> pro Saison</span></div>
    <div class="spo-chips"><span>📅 ${o.yrs} ${o.yrs>1?'Jahre':'Jahr'}</span><span>Σ ${fmtM(o.fix*o.yrs)}</span>${k==='m'?`<span>🏆 ${fmtM(o.win||0)} je Sieg</span>`:''}</div>
