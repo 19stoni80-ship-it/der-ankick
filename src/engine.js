@@ -1520,12 +1520,20 @@ function calCanCamp(t,days){const e=calDayCheck(t);if(e)return e;t=day0(t);if(!i
  if(G.cal.ev.some(x=>x.t==='camp'&&isPrepDay(x.d)&&G.sched[stepOfDay(x.d)].k===blk))return 'In dieser Vorbereitung ist schon ein Trainingslager gebucht.';return ''}
 function campCost(loc,n,weeks){const L=CAMP_L.find(x=>x[0]===loc)||CAMP_L[0];return Math.round(L[2]*n*weeks*(1+Math.max(0,UC().ts-60)/60)*(1-.15*stf('tm')))}
 const calAdd=o=>{o.id=++G.cal.n;G.cal.ev.push(o);G.cal.ev.sort((a,b)=>a.d-b.d);return o};
-function calBookCamp(t,type,loc,days,ids,yids,rids){rids=rids||[];calInit();t=day0(t);const e=calCanCamp(t,days);if(e)return e;
+// Buchung legt nur Schwerpunkt, Ort und Dauer fest; wer mitfährt, wird erst bei der Abreise bestimmt (campPick)
+function calBookCamp(t,type,loc,days){calInit();t=day0(t);const e=calCanCamp(t,days);if(e)return e;
+ const est=campCost(loc,Math.min(CAL_MAX,UC().sq.length),days/7);if(UC().money<est*.5)return 'Dafür reicht das Geld voraussichtlich nicht (ca. '+fmtM(est)+').';
+ calAdd({t:'camp',d:t,days,type,loc,ids:null,yids:[],rids:[],cost:0});
+ news('Trainingslager gebucht: '+CAMP_T[type][0]+' in '+CAMP_L.find(x=>x[0]===loc)[1]+', '+fmtDay(t)+' bis '+fmtDay(addD(t,days-1))+'. Die Spieler wählst du bei der Abreise aus.','info');return ''}
+// Trainingslager, das in der aktuellen Woche beginnt und noch keine Teilnehmer hat
+function campDue(){calInit();const a=stepT(G.step),z=stepEnd(G.step);return G.cal.ev.find(e=>e.t==='camp'&&e.ids==null&&e.d>=a&&e.d<z)}
+function campPick(id,ids,yids,rids){const e=G.cal.ev.find(x=>x.id===id);if(!e)return 'Das Trainingslager gibt es nicht mehr.';rids=rids||[];yids=yids||[];
  const n=ids.length+yids.length+rids.length;if(!n)return 'Wähle mindestens einen Spieler aus.';if(n>CAL_MAX)return 'Höchstens '+CAL_MAX+' Spieler dürfen mit.';
- if(yids.some(id=>!G.Y[id]||G.Y[id].a<16))return 'Aus der Jugend dürfen nur Spieler ab 16 Jahren mit.';
- const cost=campCost(loc,n,days/7);if(UC().money<cost)return 'Dafür reicht das Geld nicht ('+fmtM(cost)+').';
- book('Trainingslager',-cost);calAdd({t:'camp',d:t,days,type,loc,ids:ids.slice(),yids:yids.slice(),rids:rids.slice(),cost});
- news('Trainingslager gebucht: '+CAMP_T[type][0]+' in '+CAMP_L.find(x=>x[0]===loc)[1]+', '+fmtDay(t)+' bis '+fmtDay(addD(t,days-1))+', '+n+' Spieler.','info');return ''}
+ if(yids.some(y=>!G.Y[y]||G.Y[y].a<16))return 'Aus der Jugend dürfen nur Spieler ab 16 Jahren mit.';
+ const cost=campCost(e.loc,n,e.days/7);if(UC().money<cost)return 'Dafür reicht das Geld nicht ('+fmtM(cost)+').';
+ book('Trainingslager',-cost);e.ids=ids.slice();e.yids=yids.slice();e.rids=rids.slice();e.cost=cost;
+ news('Abreise ins Trainingslager: '+n+' Spieler fahren nach '+CAMP_L.find(x=>x[0]===e.loc)[1]+' ('+fmtM(cost)+').','info');return ''}
+function campAutoPick(e){const sq=UC().sq.slice(0,CAL_MAX);if(campPick(e.id,sq,[],[])){e.ids=sq.slice(0,Math.max(1,Math.floor(UC().money/Math.max(1,campCost(e.loc,1,e.days/7)))));const r=campPick(e.id,e.ids,[],[]);if(r){e.ids=[];e.cost=0}}}
 const fmtDay=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 function friendlyTerms(opp,home=true){const cl=UC(),o=C(opp);const att=clamp(.6+(o.ts-cl.ts)/30,.4,2.2);const g=(a,b)=>a.ts>b.ts+8?niceRound((a.ts-b.ts-8)*25000*Math.pow(1.1,Math.max(0,a.ts-70)/3)):0;
  if(home){const inc=niceRound((15000+cl.fb*1.2)*att);return{inc,gage:g(o,cl),net:inc-g(o,cl)}}
@@ -1537,7 +1545,7 @@ function calBookFriendly(t,opp,home=true){calInit();t=day0(t);const e=calCanFr(t
  const o=C(opp);if(!o||o.id===G.uc)return 'Ungültiger Gegner.';if(o.ts>UC().ts+15&&R()<.5)return o.name+' hat an diesem Tag keine Zeit.';
  calAdd({t:'fr',d:t,opp,home,...friendlyTerms(opp,home)});return ''}
 function calBookAct(t,k){calInit();t=day0(t);const a=ACTS.find(x=>x[0]===k);if(!a)return 'Unbekannt.';const e=calCanAct(t,k);if(e)return e;calAdd({t:'act',d:t,k});return ''}
-function calCancel(id){calInit();const e=G.cal.ev.find(x=>x.id===id);if(!e)return '';if(e.t==='camp'){if(e.d<stepT(G.step))return 'Das Trainingslager läuft schon.';book('Trainingslager',Math.round(e.cost*.5))}else if(e.d<stepT(G.step))return 'Dieser Termin ist schon vorbei.';
+function calCancel(id){calInit();const e=G.cal.ev.find(x=>x.id===id);if(!e)return '';if(e.t==='camp'){if(e.d<stepT(G.step))return 'Das Trainingslager läuft schon.';if(e.cost)book('Trainingslager',Math.round(e.cost*.5))}else if(e.d<stepT(G.step))return 'Dieser Termin ist schon vorbei.';
  G.cal.ev=G.cal.ev.filter(x=>x.id!==id);return e.t==='camp'?'Storniert. Die Hälfte der Kosten wird erstattet.':'Storniert.'}
 // freier Tag in einem Schritt (für Mitarbeiter-Aufgaben)
 function calFreeDay(i,kind){calInit();const a=G.cal.dates[i],b=stepEnd(i);const pref=kind==='fr'?[5,2,6,3]:[2,3,1,4,0,5,6];const days=[];for(let t=a;t<b;t=addD(t,1))days.push(t);
@@ -1555,7 +1563,7 @@ function calWeek(st,rep){calInit();const cl=UC();const out=[];const a=G.cal.date
   ({kh:()=>{G.fan=clamp(G.fan+3,0,100);mo(3)},auto:()=>{G.fan=clamp(G.fan+2,0,100);book('Fanshop',niceRound(cl.fb*(.6+facL('shop','shop')*.25)))},schule:()=>{G.fan=clamp(G.fan+2,0,100);mo(2)},
    spons:()=>{book('Sponsor-Events',niceRound(spBase()*.03));mo(-2)},fan:()=>{G.fan=clamp(G.fan+3,0,100)},odt:()=>{G.fan=clamp(G.fan+4,0,100);book('Fanshop',niceRound(cl.fb*(.4+facL('shop','shop')*.2)))},medien:()=>{G.conf=clamp(G.conf+2,0,100);G.fan=clamp(G.fan+1,0,100)},social:()=>{G.fan=clamp(G.fan+2,0,100);book('Sponsor-Events',niceRound(spBase()*.01))},amateur:()=>{G.fan=clamp(G.fan+2,0,100);G.mrep=clamp((G.mrep||30)+1,0,100)},team:()=>mo(6),ausflug:()=>{mo(8);sq.forEach(p=>p.fo=clamp(p.fo+1,-10,10))},benefiz:()=>{G.fan=clamp(G.fan+5,0,100);sq.forEach(p=>p.fi=clamp(p.fi-8,20,100))},xmas:()=>mo(8)})[e.k]();
   out.push(ac[1]);news('Termin am '+fmtDay(e.d)+': '+ac[1]+'.','info')}
- for(const c of G.cal.ev.filter(e=>e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)){const s0=Math.max(c.d,a),s1=Math.min(addD(c.d,c.days),z);const ov=dDiff(s1,s0);if(ov<=0)continue;
+ for(const c of G.cal.ev.filter(e=>e.t==='camp'&&e.d<z&&addD(e.d,e.days)>a)){if(c.ids==null){c.ids=null;campAutoPick(c)}const s0=Math.max(c.d,a),s1=Math.min(addD(c.d,c.days),z);const ov=dDiff(s1,s0);if(ov<=0)continue;
   const L=CAMP_L.find(x=>x[0]===c.loc);const m=G.sched[stepOfDay(c.d)].k==='W'?L[4]:L[3];const gm={kond:1,tech:2,fit:.8,takt:.8,erh:.3}[c.type]*m*ov/7;const first=c.d>=a;const last=addD(c.d,c.days)<=z;
   const ids=new Set(c.ids);const u23=(c.rids||[]).map(P).filter(p=>p&&p.cl===G.uc);for(const p of sq.concat(u23)){if(!ids.has(p.id)&&!u23.includes(p)){if(first)p.mo=clamp(p.mo-3,0,100);continue}
    if(p.a<=26&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.012*gm*(.6+R()*.8));
