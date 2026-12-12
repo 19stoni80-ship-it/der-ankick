@@ -1934,7 +1934,7 @@ function euPrepare(i){
  for(const k in G.eu.comps){const comp=G.eu.comps[k];
   if(i>=8&&comp.ko.length===0){const tb=euTable(comp);comp.final=tb;const ties=[];
    for(let g=0;g<4;g++){const s=shuffle([tb[14-2*g],tb[15-2*g]]),u=shuffle([tb[16+2*g],tb[17+2*g]]);for(let j=0;j<2;j++)ties.push({h:u[j],a:s[j],g,l1:null,l2:null,w:null})}
-   comp.ko.push({st:0,ties});
+   comp.ko.push({st:0,ties});euDrawNews(comp,ties,0);
    tb.slice(8,24).forEach(id=>{if(id===G.uc)book('Europapokal',EU_PRIZE[k].st[0])});
    if(tb.slice(24).includes(G.uc))news('Aus in der Ligaphase der '+comp.n+' (Platz '+(tb.indexOf(G.uc)+1)+').','cup');}
   const need=i>=16?4:i>=14?3:i>=12?2:i>=10?1:0;
@@ -1943,11 +1943,12 @@ function euPrepare(i){
     for(let g=0;g<4;g++){const w=shuffle(W(g));seeds.push([tb[2*g],w[0]],[tb[2*g+1],w[1]])}
     const ord=[0,7,3,4,1,6,2,5];ties=ord.map(s=>({h:seeds[s][1],a:seeds[s][0],l1:null,l2:null,w:null}))}
    else{const w=last.ties.map(t=>t.w);for(let j=0;j<w.length;j+=2){const[a,b]=R()<.5?[w[j],w[j+1]]:[w[j+1],w[j]];ties.push({h:a,a:b,l1:null,l2:null,w:null})}}
-   comp.ko.push({st,ties});
+   comp.ko.push({st,ties});euDrawNews(comp,ties,st);
    if(ties.some(t=>t.h===G.uc||t.a===G.uc))book('Europapokal',EU_PRIZE[k].st[st]||0);
   }
  }
 }
+function euDrawNews(comp,ties,st){const t=ties.find(t=>t.h===G.uc||t.a===G.uc);if(!t||G.jl)return;const o=t.h===G.uc?t.a:t.h;news('Auslosung '+comp.n+', '+EU_STAGE[st]+': Wir treffen auf '+C(o).name+(st===4?' (Finale).':' – '+(t.h===G.uc?'Hinspiel zu Hause.':'Hinspiel auswärts.')),'cup')}
 function euLeg(i){return i<8?null:i===16?'F':(i%2===0?1:2)}
 function euUserFixture(i){
  euPrepare(i);const k=euUserComp();if(!k)return null;const comp=G.eu.comps[k];
@@ -1979,6 +1980,8 @@ function euEvent0(i,userRes){
     news(C(t.w).name+' gewinnt die '+comp.n+'!','cup');if(t.w===G.uc){book('Europapokal',EU_PRIZE[k].win);G.conf=clamp(G.conf+15,0,100);G.fan=clamp(G.fan+15,0,100);G.mrep=clamp(G.mrep+12,0,100)}}}
  }
  EU_K=null;G.eu.ev=i+1;
+ // nächste K.-o.-Runde gleich nach Rundenende auslosen, damit der Gegner im Kalender steht
+ if(i+1<EU_EV)euPrepare(i+1);
 }
 function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.comps[k];if(G.eu.ev<8)return true;if(comp.win!=null||G.eu.ev>=EU_EV)return false;
  euPrepare(G.eu.ev);const tb=comp.final||euTable(comp);
@@ -3497,7 +3500,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='4648f617189d';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='54776c05bb72';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -4422,7 +4425,11 @@ function calFixture(i){const st=G.sched[i];const opp=(h,a)=>({h,a,o:h===G.uc?a:h
  if(st.k==='L'){const L=UL();const m=L.fx[st.r]&&L.fx[st.r].find(m=>m[0]===G.uc||m[1]===G.uc);if(!m)return{c:(st.r+1)+'. Spieltag',t:isAutSplit(L)&&st.r>=22&&!L.split?'Meister- oder Qualifikationsgruppe – Gegner offen':'spielfrei'};const r=L.res[st.r]&&L.res[st.r].find(x=>x[0]===m[0]&&x[1]===m[1]);return{c:(st.r+1)+'. Spieltag',...opp(m[0],m[1]),res:r?r[2]+':'+r[3]:null}}
  if(st.k==='P'){const co=COUNTRIES[UL().ci];const c='{0} – '.replace('{0}',co.cup)+cupRn(st.r);if(st.r<G.cup.r){const rd=G.cup.rounds[st.r];const m=rd&&rd.out.find(x=>x[0]===G.uc||x[1]===G.uc);return m?{c,...opp(m[0],m[1]),res:m[2]+':'+m[3]+(m[4]?' i.E.':'')}:{c,t:'nicht dabei'}}
   if(!G.cup.alive.includes(G.uc))return{c,t:'ausgeschieden'};if(st.r===G.cup.r&&!G.cup.draw&&G.cup.alive.length>1)drawCup();if(st.r===G.cup.r&&G.cup.draw){const m=G.cup.draw.find(m=>m[0]===G.uc||m[1]===G.uc);if(m)return{c,...opp(m[0],m[1])};return{c,t:'Freilos'}}return{c,t:'Auslosung offen'}}
- if(st.k==='E'){const k=euUserComp();const comp=k&&G.eu.comps[k];const c=(comp?comp.n+' – ':'')+euLbl(st.e);if(comp&&st.e<8&&comp.rounds[st.e]){const m=comp.rounds[st.e].find(m=>m[0]===G.uc||m[1]===G.uc);const r=comp.res[st.e]&&comp.res[st.e].find(x=>x[0]===G.uc||x[1]===G.uc);if(m)return{c,...opp(m[0],m[1]),res:r?r[2]+':'+r[3]:null}}return{c,t:'Gegner offen'}}
+ if(st.k==='E'){const k=euUserComp();const comp=k&&G.eu.comps[k];const c=(comp?comp.n+' – ':'')+euLbl(st.e);if(comp&&st.e<8&&comp.rounds[st.e]){const m=comp.rounds[st.e].find(m=>m[0]===G.uc||m[1]===G.uc);const r=comp.res[st.e]&&comp.res[st.e].find(x=>x[0]===G.uc||x[1]===G.uc);if(m)return{c,...opp(m[0],m[1]),res:r?r[2]+':'+r[3]:null}}
+  if(comp&&st.e>=8){const si=Math.min(4,Math.floor((st.e-8)/2));if(!comp.ko[si]&&!G.mp&&G.eu.ev>=8&&G.eu.ev<EU_EV)euPrepare(G.eu.ev);const stg=comp.ko[si];const t=stg&&stg.ties.find(t=>t.h===G.uc||t.a===G.uc);
+   if(t){const lg=euLeg(st.e);const sc=l=>l?l[0]+':'+l[1]+(l[2]?' i.E.':''):null;if(lg==='F')return{c,...opp(t.h,t.a),res:sc(t.l1)};if(lg===1)return{c,...opp(t.h,t.a),res:sc(t.l1)};return{c,...opp(t.a,t.h),res:sc(t.l2)}}
+   if(G.eu.ev>=8&&!euUserAlive())return{c,t:'ausgeschieden'};if(si===0&&comp.final&&comp.final.indexOf(G.uc)<8)return{c,t:'Freilos – direkt im Achtelfinale'}}
+  return{c,t:'Gegner offen'}}
  if(st.k==='N')return{c:'Länderspielpause',t:ntWindowLabel(st.w)};
  return{c:st.k==='V'?'Sommervorbereitung, Woche '+(st.w+1):'Wintervorbereitung, Woche '+(st.w+1),t:''}}
 // Monatsansicht (Kacheln) im Stil eines Online-Kalenders – taggenau

@@ -1049,7 +1049,7 @@ function euPrepare(i){
  for(const k in G.eu.comps){const comp=G.eu.comps[k];
   if(i>=8&&comp.ko.length===0){const tb=euTable(comp);comp.final=tb;const ties=[];
    for(let g=0;g<4;g++){const s=shuffle([tb[14-2*g],tb[15-2*g]]),u=shuffle([tb[16+2*g],tb[17+2*g]]);for(let j=0;j<2;j++)ties.push({h:u[j],a:s[j],g,l1:null,l2:null,w:null})}
-   comp.ko.push({st:0,ties});
+   comp.ko.push({st:0,ties});euDrawNews(comp,ties,0);
    tb.slice(8,24).forEach(id=>{if(id===G.uc)book('Europapokal',EU_PRIZE[k].st[0])});
    if(tb.slice(24).includes(G.uc))news('Aus in der Ligaphase der '+comp.n+' (Platz '+(tb.indexOf(G.uc)+1)+').','cup');}
   const need=i>=16?4:i>=14?3:i>=12?2:i>=10?1:0;
@@ -1058,11 +1058,12 @@ function euPrepare(i){
     for(let g=0;g<4;g++){const w=shuffle(W(g));seeds.push([tb[2*g],w[0]],[tb[2*g+1],w[1]])}
     const ord=[0,7,3,4,1,6,2,5];ties=ord.map(s=>({h:seeds[s][1],a:seeds[s][0],l1:null,l2:null,w:null}))}
    else{const w=last.ties.map(t=>t.w);for(let j=0;j<w.length;j+=2){const[a,b]=R()<.5?[w[j],w[j+1]]:[w[j+1],w[j]];ties.push({h:a,a:b,l1:null,l2:null,w:null})}}
-   comp.ko.push({st,ties});
+   comp.ko.push({st,ties});euDrawNews(comp,ties,st);
    if(ties.some(t=>t.h===G.uc||t.a===G.uc))book('Europapokal',EU_PRIZE[k].st[st]||0);
   }
  }
 }
+function euDrawNews(comp,ties,st){const t=ties.find(t=>t.h===G.uc||t.a===G.uc);if(!t||G.jl)return;const o=t.h===G.uc?t.a:t.h;news('Auslosung '+comp.n+', '+EU_STAGE[st]+': Wir treffen auf '+C(o).name+(st===4?' (Finale).':' – '+(t.h===G.uc?'Hinspiel zu Hause.':'Hinspiel auswärts.')),'cup')}
 function euLeg(i){return i<8?null:i===16?'F':(i%2===0?1:2)}
 function euUserFixture(i){
  euPrepare(i);const k=euUserComp();if(!k)return null;const comp=G.eu.comps[k];
@@ -1094,6 +1095,8 @@ function euEvent0(i,userRes){
     news(C(t.w).name+' gewinnt die '+comp.n+'!','cup');if(t.w===G.uc){book('Europapokal',EU_PRIZE[k].win);G.conf=clamp(G.conf+15,0,100);G.fan=clamp(G.fan+15,0,100);G.mrep=clamp(G.mrep+12,0,100)}}}
  }
  EU_K=null;G.eu.ev=i+1;
+ // nächste K.-o.-Runde gleich nach Rundenende auslosen, damit der Gegner im Kalender steht
+ if(i+1<EU_EV)euPrepare(i+1);
 }
 function euUserAlive(){const k=euUserComp();if(!k)return false;const comp=G.eu.comps[k];if(G.eu.ev<8)return true;if(comp.win!=null||G.eu.ev>=EU_EV)return false;
  euPrepare(G.eu.ev);const tb=comp.final||euTable(comp);
