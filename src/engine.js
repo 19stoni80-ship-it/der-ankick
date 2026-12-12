@@ -392,7 +392,7 @@ function sponsorOffers(){
  const cl=UC(),L=UL();const base=Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15;
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
-function startSeasonUser(){gbPay();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money}
+function startSeasonUser(){gbPay();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money;acadSeason();pcSeason()}
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
@@ -458,7 +458,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
  if(st.k==='W'&&st.w===0){winterReview();trbSet('W')}squadCheck();G.conf=clamp(G.conf+(55-G.conf)*.006,0,100);
- tasksWeek(st);userEmergency();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();bclWeek();loanOptWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
+ tasksWeek(st);userEmergency();acadWeek();pcWeek();calWeek(st,rep);ycWeek(st);resWeek(st,rep);mcWeek();scWeek();sclWeek();bclWeek();loanOptWeek();stWeek();nbWeek();nbFinWeek();pvWeek(st,rep);
  return rep}
 // Woche der anderen Manager (gemeinsame Karriere): ihr Spiel, Finanzen, Mitarbeiter, Training, Angebote, Ereignisse
 function mpWeekOthers(st,ns){mpEach((i,m)=>{const L=UL();const f=userFixture();const res=f&&G.mp.wk&&G.mp.wk.r?G.mp.wk.r[f.h+'-'+f.a]||null:null;const rep={res,ev:[]};
@@ -537,7 +537,8 @@ function weeklyTraining(kind,mode){trInit();calInit();
  }
 }
 // ---- Transfers ----
-function askPrice(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
+function askPrice(p){const v=askPrice0(p);return p.cl!==G.uc&&pcOf(p.cl)?niceRound(v*PC_DISC):v}
+function askPrice0(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1)*(cid===G.uc?1+(G.succ||0):1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
 // ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
 function dealOf(pid){const d=G.deals&&G.deals[pid];const p=P(pid);if(!d||!p)return null;if(p.cl!==d.from||d.exp<G.step){delete G.deals[pid];return null}return d}
@@ -874,9 +875,9 @@ function tryLoan(pid,fee,ws,opt){opt=Math.max(0,Math.round(opt||0));
  const owner=C(p.cl);const rank=owner.sq.map(P).sort((a,b)=>b.s-a.s).indexOf(p);
  if(opt){const om=loanOptMin(p);if(opt<om*(.95+R()*.1))return{ok:0,msg:owner.name+': „Mit Kaufoption gerne – aber nicht unter '+fmtM(om)+'.“'}}
  if(rank<11&&p.a>22&&!opt)return{ok:0,msg:owner.name+': „'+pname(p)+' ist Stammspieler – den verleihen wir nicht. Höchstens mit einer Kaufoption.“'};
- const min=niceRound(Math.max(10000,pval(p)*(rank<11?.12:.05)));
+ const pcB=pcOf(p.cl)==='big';const min=pcB?0:niceRound(Math.max(10000,pval(p)*(rank<11?.12:.05)));
  if(fee<min*(.9+R()*.2))return{ok:0,msg:owner.name+' verlangt mindestens '+fmtM(min)+' Leihgebühr.'};
- if(ws<.5&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens die Hälfte des Gehalts übernehmt.'};
+ if(ws<(pcB?.3:.5)&&R()<.7)return{ok:0,msg:owner.name+' möchte, dass ihr mindestens '+(pcB?'30 %':'die Hälfte')+' des Gehalts übernehmt.'};
  if(p.s>cl.ts+12)return{ok:0,msg:pname(p)+' sieht bei euch keine sportliche Perspektive.'};
  if(!windowOpen()){pendAdd({t:'loan',pid,from:p.cl,fee,ws,opt});news('Vereinbart: '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler von '+owner.name+'.','transfer');return{ok:1,msg:'Einigung! '+pname(p)+' kommt '+nextWindowLbl()+' als Leihspieler. Die Leihgebühr wird erst dann fällig.'}}
  book('Leihgebühren',-fee);owner.money+=fee;const from=p.cl;moveP(p,G.uc,{t:'loan',fee});p.ln={f:from,ws,y:G.y};if(opt)p.ln.opt=opt;p.mo=75;
@@ -933,6 +934,83 @@ function youthSeason(){
 function promoteYouth(id){const p=G.Y[id];if(!p)return 'Spieler nicht gefunden.';if(p.a<16)return 'Erst ab 16 Jahren darf ein Spieler in die Kampfmannschaft.';if(UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
  delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+3;p.w=Math.max(12000,niceRound(wageFor(p)*.6));p.mo=85;G.P[id]=p;moveP(p,G.uc,{t:'youth'});news(pname(p)+' wird aus der Jugend in die Kampfmannschaft geholt.','youth');return ''}
 function releaseYouth(id){delete G.Y[id]}
+// ================= Jugendakademien weltweit =================
+// [Schlüssel, Region, Standort, Nationalitäten, Positionsgewichte, Talentbonus, Baukosten, Unterhalt/Jahr (Stufe 1), Merchandising/Jahr (Stufe 1), Profil]
+const ACAD=[
+ ['bra','Brasilien','São Paulo',['BRA','BRA','BRA','BRA','POR'],{OM:3,FL:3,ST:2,AV:2,ZM:2,DM:1,IV:1,TW:1},3,2.4e6,3.5e5,60000,'Technik und Spielwitz'],
+ ['arg','Argentinien','Buenos Aires',['ARG','ARG','URU','PAR','CHI'],{ZM:3,ST:3,OM:2,IV:2,DM:2,FL:1,AV:1,TW:1},2,2.0e6,3.0e5,40000,'Spielmacher und Zweikämpfer'],
+ ['waf','Westafrika','Accra',['GHA','NGA','CIV','SEN','CMR','MLI','BFA'],{ST:3,FL:3,IV:2,DM:2,AV:2,ZM:1,OM:1,TW:1},2,1.2e6,1.8e5,20000,'Tempo und Athletik'],
+ ['naf','Nordafrika','Casablanca',['MAR','MAR','ALG','TUN','EGY'],{FL:3,OM:2,AV:2,ZM:2,ST:2,DM:1,IV:1,TW:1},1,1.3e6,2.0e5,30000,'Dribbelstarke Flügelspieler'],
+ ['sca','Skandinavien','Göteborg',['SWE','NOR','DEN','ISL','FIN'],{IV:3,TW:2,ZM:2,ST:2,DM:2,AV:2,FL:1,OM:1},0,2.0e6,3.2e5,40000,'Abwehr- und Kopfballstärke'],
+ ['bal','Balkan','Zagreb',['CRO','SRB','BIH','SVN','MNE','KOS','ALB'],{ZM:3,OM:2,TW:2,IV:2,ST:2,DM:2,FL:1,AV:1},1,1.5e6,2.2e5,30000,'Spielintelligenz und Torhüter'],
+ ['asi','Japan/Korea','Tokio',['JPN','JPN','KOR','KOR'],{ZM:3,FL:2,AV:2,OM:2,DM:1,ST:1,IV:1,TW:1},0,1.8e6,2.8e5,250000,'Laufstärke – und ein großer Fanmarkt'],
+ ['usa','Nordamerika','Dallas',['USA','USA','CAN','MEX','JAM'],{ST:2,AV:2,FL:2,ZM:2,IV:2,DM:1,OM:1,TW:1},-1,2.2e6,3.5e5,350000,'Athletik – und ein riesiger Fanmarkt']];
+const ACADK=k=>ACAD.find(a=>a[0]===k);
+// EU/EWR und Schweiz: Wechsel ab 16; alle anderen erst ab 18 (FIFA-Regel für Minderjährige)
+const EUN=new Set(['GER','AUT','ESP','FRA','ITA','NED','BEL','POR','CRO','SVN','SVK','CZE','POL','HUN','ROU','BUL','GRE','DEN','SWE','FIN','IRL','LUX','EST','LTU','NOR','ISL','SUI']);
+function acadInit(){if(!G.acad)G.acad={r:{},pl:{},n:0};return G.acad}
+const acadMinAge=p=>EUN.has(p.n)?16:18;
+const acadOk=p=>p.a>=acadMinAge(p);
+function acadCost(k,l){const a=ACADK(k);return niceRound(a[6]*(l<=1?1:l===2?1.6:2.2))}
+function acadUpkeep(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[7]*(.7+.3*r.l)}return Math.round(s)}
+function acadMerch(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[8]*r.l}return Math.round(s)}
+function acadOpen(k){const A=acadInit();const a=ACADK(k);if(!a)return 'Unbekannte Region.';if(A.r[k])return 'Hier gibt es schon eine Akademie.';const c=acadCost(k,1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
+ book('Akademien',-c);A.r[k]={l:0,b:12,bl:1};news('Baubeginn: Jugendakademie in '+a[2]+' ('+a[1]+'), Kosten '+fmtM(c)+'. Eröffnung in 12 Wochen.','youth');return ''}
+function acadUp(k){const A=acadInit();const r=A.r[k];if(!r||!r.l||r.b)return 'Ausbau gerade nicht möglich.';if(r.l>=3)return 'Die Akademie ist voll ausgebaut.';const c=acadCost(k,r.l+1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
+ book('Akademien',-c);r.b=8;r.bl=r.l+1;news('Ausbau der Akademie in '+ACADK(k)[2]+' auf Stufe '+r.bl+' begonnen ('+fmtM(c)+').','youth');return ''}
+function acadClose(k){const A=acadInit();if(!A.r[k])return;const gone=Object.values(A.pl).filter(p=>p.ak===k);gone.forEach(p=>acadSell(p.id,true));delete A.r[k];news('Die Akademie in '+ACADK(k)[2]+' wurde geschlossen.'+(gone.length?' '+gone.length+' Talente wurden an andere Vereine abgegeben.':''),'youth')}
+function mkAcad(k,age){const A=acadInit();const a=ACADK(k);const r=A.r[k];const lv=(r&&r.l)||1;const nat=pick(a[3]);const pool=NPS[NATPOOL[nat]||'ENG'];
+ const w=a[4];const tot=Object.values(w).reduce((s,v)=>s+v,0);let x=R()*tot,pos='ZM';for(const q in w){x-=w[q];if(x<=0){pos=q;break}}
+ const pt=clamp(Math.round(50+a[5]+lv*3+gauss()*9+R()*10),40,97);const s=clamp(Math.round(16+lv*1.5+(age-14)*6+gauss()*4),8,pt-5);
+ const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pos,a:age,s,pt,fo:0,fi:100,mo:70,c:0,w:0,cl:-1,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0],y:1,ak:k};
+ A.pl[p.id]=p;return p}
+function acadWeek(){const A=G.acad;if(!A||G.jl)return;const ns=Math.max(1,G.sched.length);const up=acadUpkeep(),me=acadMerch();if(up)book('Akademien',-Math.round(up/ns));if(me)book('Merchandising Ausland',Math.round(me/ns));
+ for(const k in A.r){const r=A.r[k];if(!r.b)continue;r.b--;if(r.b>0)continue;const first=!r.l;r.l=r.bl;delete r.bl;
+  if(first){const n=r.l+1;const nw=[];for(let i=0;i<n;i++)nw.push(mkAcad(k,ri(14,17)));news('Die Jugendakademie in '+ACADK(k)[2]+' ist eröffnet! Die ersten '+n+' Talente sind da – bester: '+pname(nw.sort((a,b)=>b.pt-a.pt)[0])+'.','youth')}
+  else news('Die Akademie in '+ACADK(k)[2]+' ist jetzt auf Stufe '+r.l+' ausgebaut.','youth')}
+ const gm=youthGrowth();for(const id in A.pl){const p=A.pl[id];const lv=(A.r[p.ak]&&A.r[p.ak].l)||1;const cap=p.pt-Math.max(0,19-p.a)*4;if(p.s<cap)p.s=Math.min(cap,p.s+(p.pt-p.s)*.006*gm*(.8+.15*lv)*(.6+R()*.8))}}
+function acadSeason(){const A=G.acad;if(!A||G.jl)return;const out=[];
+ for(const id in A.pl){const p=A.pl[id];p.a++;p.s=Math.round(p.s*10)/10;if(p.a>=19)out.push(p)}
+ out.forEach(p=>acadSell(p.id,true));
+ const nw=[];for(const k in A.r){const r=A.r[k];if(!r.l)continue;for(let i=0;i<r.l+1;i++)nw.push(mkAcad(k,14))}
+ if(nw.length){const b=nw.sort((a,b)=>b.pt-a.pt)[0];news('Neuer Jahrgang in deinen Akademien: '+nw.length+' Talente. Größtes Talent: '+pname(b)+' ('+b.p+', '+ACADK(b.ak)[1]+', '+stars(b).toLocaleString('de-DE')+' Sterne).','youth')}}
+function acadTake(id,up){const A=acadInit();const p=A.pl[id];if(!p)return 'Spieler nicht gefunden.';if(!acadOk(p))return pname(p)+' darf erst mit '+acadMinAge(p)+' Jahren nach Europa wechseln.';
+ if(up&&UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
+ delete A.pl[id];p.akr=p.ak;delete p.ak;G.Y[id]=p;news(pname(p)+' wechselt aus der Akademie in '+ACADK(p.akr)[2]+' zu uns.','youth');if(up)return promoteYouth(id);return ''}
+function acadSell(id,auto){const A=acadInit();const p=A.pl[id];if(!p)return;delete A.pl[id];const k=p.ak;delete p.ak;delete p.y;
+ const cs=G.C.filter(c=>c.lg!=null&&!c.guest&&c.id!==G.uc&&!HU(c.id)&&c.ts>=40&&c.ts<=72&&c.sq.length<30);const to=cs.length?pick(cs):null;
+ const fee=niceRound(Math.max(20000,pval(p)*.6));p.c=G.y+3;p.w=wageFor(p);G.P[id]=p;
+ if(!to){delete G.P[id];return}
+ moveP(p,to.id,{t:'buy',fee});to.money-=fee;book('Akademie-Verkäufe',fee);try{(G.tlog=G.tlog||[]).push({d:nowDay(),y:G.y,pid:p.id,n:pname(p),p:p.p,a:p.a,from:G.uc,to:to.id,t:'buy',fee})}catch(e){}
+ p.scl={cid:to.id,y:G.y,me:0,eu:0,ga:0,gn:0,gb:p.ct[0],go:0,gz:0,gl:p.ct[1],rs:15,rb:0};(G.sclP=G.sclP||[]).push(p.id);
+ news((auto?'Aus der Akademie in '+ACADK(k)[2]+': ':'')+pname(p)+' wechselt für '+fmtM(fee)+' zu '+to.name+'. Wir sind mit 15 % an einem Weiterverkauf beteiligt.','youth');return fee}
+
+// ================= Partnervereine (bis zu 3) =================
+// farm: kleinerer Verein (wir zahlen eine Jahresgebühr, verleihen Talente mit Entwicklungsbonus)
+// big:  größerer Verein (zahlt uns einen Kooperationsbeitrag, verleiht günstig Talente)
+const PC_MAX=3,PC_DISC=.85;
+function pcInit(){if(!G.pc)G.pc={l:[],ask:{},sug:null};return G.pc}
+function pcOf(cid){if(!G.pc||cid==null||cid<0)return null;const x=G.pc.l.find(x=>x.cid===cid);return x?x.t:null}
+function pcFee(c,t){return t==='farm'?niceRound(Math.max(50000,aiWB(c)*.06)):niceRound(Math.max(40000,aiWB(c)*.012))}
+function pcCands(t){const P0=pcInit();const me=UC();if(!P0.sug||P0.sug.y!==G.y||P0.sug.uc!==G.uc){const base=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id));
+  const f=shuffle(base.filter(c=>c.ts<=me.ts-6&&c.ts>=me.ts-28)).slice(0,6).map(c=>c.id),b=shuffle(base.filter(c=>c.ts>=me.ts+6)).slice(0,6).map(c=>c.id);P0.sug={y:G.y,uc:G.uc,farm:f,big:b}}
+ return P0.sug[t].filter(id=>!pcOf(id)).map(C)}
+function pcAsk(cid,t){const P0=pcInit();const c=C(cid),me=UC();if(!c)return{ok:0,msg:'Verein nicht gefunden.'};if(P0.l.length>=PC_MAX)return{ok:0,msg:'Du hast bereits '+PC_MAX+' Partnervereine.'};if(pcOf(cid))return{ok:0,msg:'Ist schon Partner.'};
+ if(P0.ask[cid]===G.y)return{ok:0,msg:c.name+' hat in dieser Saison bereits abgelehnt.'};
+ let ch=t==='farm'?.5+(me.ts-c.ts)*.025+(G.mrep||30)/400+(c.c===me.c?.1:0):.2+((G.mrep||30)-40)/160+(me.ts-c.ts+15)*.02+(G.conf-50)/400;ch=clamp(ch,t==='farm'?.2:.05,t==='farm'?.95:.8);
+ if(R()>ch){P0.ask[cid]=G.y;return{ok:0,msg:c.name+': „Danke für das Interesse, aber eine Partnerschaft passt für uns gerade nicht.“ Du kannst in der nächsten Saison erneut fragen.'}}
+ const fee=pcFee(t==='farm'?c:c,t);P0.l.push({cid,t,y:G.y,until:G.y+2,fee});book('Partnerschaften',t==='farm'?-fee:fee);
+ news('Neue Partnerschaft mit '+c.name+' ('+(t==='farm'?'Farmteam':'großer Partner')+') bis '+seasonLbl(G.y+2)+'. '+(t==='farm'?'Jahresgebühr '+fmtM(fee)+'.':c.name+' zahlt uns '+fmtM(fee)+' pro Jahr.'),'board');
+ return{ok:1,msg:c.name+' sagt zu! Partnerschaft bis '+seasonLbl(G.y+2)+'.'}}
+function pcEnd(cid){const P0=pcInit();const x=P0.l.find(x=>x.cid===cid);if(!x)return;P0.l=P0.l.filter(y=>y!==x);news('Die Partnerschaft mit '+C(cid).name+' wurde beendet.','board')}
+function pcExt(cid){const x=(G.pc&&G.pc.l||[]).find(x=>x.cid===cid);if(!x)return;x.until+=3;news('Partnerschaft mit '+C(cid).name+' bis '+seasonLbl(x.until)+' verlängert.','board')}
+function pcSeason(){const P0=G.pc;if(!P0||G.jl)return;for(const x of P0.l.slice()){if(G.y>x.until){P0.l=P0.l.filter(y=>y!==x);news('Die Partnerschaft mit '+C(x.cid).name+' ist ausgelaufen.','board');continue}
+  x.fee=pcFee(C(x.cid),x.t);book('Partnerschaften',x.t==='farm'?-x.fee:x.fee)}}
+function pcWeek(){const P0=G.pc;if(!P0||!P0.l.length||G.jl)return;for(const id in G.P){const p=G.P[id];if(p.ln&&p.ln.f===G.uc&&pcOf(p.cl)==='farm'&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.004)}}
+function pcLend(pid,cid){const p=P(pid);if(!p||p.cl!==G.uc||p.ln)return 'Nicht möglich.';if(pcOf(cid)!=='farm')return 'Kein Farmteam.';
+ if(!windowOpen()){pendAdd({t:'lout',pid,cid,fee:0,ws:.5});news('Vereinbart: '+pname(p)+' geht '+nextWindowLbl()+' leihweise zum Partnerverein '+C(cid).name+'.','transfer');return ''}
+ loanOut({pid,cid,fee:0,ws:.5});return ''}
+
 
 // ---- Sponsoren, Bandenwerbung, Stadionname ----
 const BANNAMES=['Getränke Spritzig','Elektro Funke','Pizzeria Bella Napoli','Fahrschule Vollgas','Autowaschanlage Glanzstück','Bäckerei Knusper','Dachdecker Hoch Hinaus','Steuerbüro Zahlenfuchs','Tankstelle Superplus','Gärtnerei Grünfink','Friseur Schnittig','Schuhhaus Leisetritt','Kfz-Werkstatt Schraube','Brillen Durchblick','Druckerei Tintenklecks','Metzgerei Saftig','Umzüge Muskelkraft','Sanitätshaus Fit','Hotel Zur Post','Spielwaren Kunterbunt'];
@@ -1782,12 +1860,12 @@ const scSlots=()=>1+Math.round(stf('cs')*2.5)+Math.round(stf('sc')*1.5);
 const scWeeks=reg=>Math.max(1,Math.round((reg?3:5)*(1.35-scPow()*.85)));
 function scEst(p){const q=scQ();const e=clamp(Math.round((stars(p)+gauss()*(1-q)*1.3)*2)/2,.5,5);return e}
 function scStart(o){scInit();if(G.sc.m.length>=scSlots())return 'Alle Scouts sind unterwegs (max. '+scSlots()+' Aufträge gleichzeitig).';
- const world=!o.reg;const wk=scWeeks(o.reg);const cost=niceRound((world?15000:6000)*clamp(staffLf(),.3,2));
+ const world=!o.reg;const wk=scWeeks(o.reg);const pcC=o.reg&&G.pc&&G.pc.l.some(x=>C(x.cid).c===o.reg);const cost=niceRound((world?15000:6000)*clamp(staffLf(),.3,2)*(pcC?.5:1));
  const amin=clamp(+o.amin||16,16,40),amax=clamp(+o.age||40,amin,40);
  G.sc.m.push({id:++G.sc.n,reg:o.reg||'',pos:o.pos||'',amin,age:amax,tal:+o.tal||0,price:+o.price||0,focus:o.focus||'now',wl:wk,wk,cost,auto:!!o.auto});return ''}
 // Einzelner Spieler: kurzer Auftrag, belegt einen Scout-Platz
-const scPWeeks=p=>{const home=p.cl>=0&&C(p.cl).c===UC().c;return Math.max(1,Math.round((home?1.5:2.5)*(1.35-scPow()*.85)))};
-const scPCost=p=>niceRound((p.cl>=0&&C(p.cl).c===UC().c?3000:6000)*clamp(staffLf(),.3,2));
+const scPWeeks=p=>{if(p.cl>=0&&pcOf(p.cl))return 1;const home=p.cl>=0&&C(p.cl).c===UC().c;return Math.max(1,Math.round((home?1.5:2.5)*(1.35-scPow()*.85)))};
+const scPCost=p=>(p.cl>=0&&pcOf(p.cl))?0:niceRound((p.cl>=0&&C(p.cl).c===UC().c?3000:6000)*clamp(staffLf(),.3,2));
 const scBusy=pid=>{scInit();return G.sc.m.find(m=>m.pid===pid)||null};
 function scPlayer(pid){scInit();const p=P(pid);if(!p||p.cl===G.uc)return 'Diesen Spieler kannst du nicht scouten.';if(scBusy(pid))return 'Ein Scout beobachtet '+pname(p)+' bereits.';
  if(G.sc.m.length>=scSlots())return 'Alle Scouts sind unterwegs (max. '+scSlots()+' Aufträge gleichzeitig).';
