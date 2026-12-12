@@ -595,7 +595,13 @@ function moveP(p,cid,info){const from=p.cl;if(p.res&&G.res){G.res.sq=G.res.sq.fi
 // ---- Transferhistorie ----
 function nowDay(){try{calInit();return G.cal.dates[Math.min(G.step,G.sched.length-1)]}catch(e){return day0(Date.now())}}
 function startDay(){if(!G.startD){const y0=Math.min(G.y,...(G.hist||[]).map(h=>h.y));const t=new Date(y0,6,1).getTime();G.startD=addD(t,-wday(t))}return G.startD}
-function thAdd(p,from,to,info){if(!G.startD)return;(p.th=p.th||[]).push({d:nowDay(),y:G.y,from,to,t:(info&&info.t)||(to<0?'out':'buy'),fee:Math.round((info&&info.fee)||0)})}
+function thAdd(p,from,to,info){if(!G.startD)return;const e={d:nowDay(),y:G.y,from,to,t:(info&&info.t)||(to<0?'out':'buy'),fee:Math.round((info&&info.fee)||0)};try{tlogInit()}catch(x){}(p.th=p.th||[]).push(e);try{tlogAdd(p,e)}catch(x){}}
+// Transferhistorie des eigenen Vereins (Momentaufnahme – bleibt auch, wenn der Spieler später aufhört)
+function tlogAdd(p,e){if(e.t==='youth'||e.from===-2)return;const mine=new Set([G.uc,...((G.car||[]).map(c=>c.cid))]);if(!mine.has(e.from)&&!mine.has(e.to))return;
+ (G.tlog=G.tlog||[]).push({d:e.d,y:e.y,pid:p.id,n:pname(p),p:p.p,a:p.a,from:e.from,to:e.to,t:e.t,fee:e.fee});if(G.tlog.length>600)G.tlog.splice(0,G.tlog.length-600)}
+function tlogInit(){if(G.tlog)return G.tlog;G.tlog=[];const mine=new Set([G.uc,...((G.car||[]).map(c=>c.cid))]);
+ for(const id in G.P){const p=G.P[id];for(const e of p.th||[]){if(e.t==='youth'||e.from===-2)continue;if(mine.has(e.from)||mine.has(e.to))G.tlog.push({d:e.d,y:e.y,pid:p.id,n:pname(p),p:p.p,a:p.a-(G.y-e.y),from:e.from,to:e.to,t:e.t,fee:e.fee})}}
+ G.tlog.sort((a,b)=>a.d-b.d);return G.tlog}
 function sinceOf(p){const th=p.th||[];for(let i=th.length-1;i>=0;i--)if(th[i].to===p.cl)return th[i];return null}
 function sellTo(pid,cid,fee,cl){const p=P(pid);moveP(p,cid,{t:'buy',fee});C(cid).money-=fee;book('Transfers',fee);if(G.mp&&HU(cid))mpNewsTo(cid,'Transfer perfekt: '+pname(p)+' kommt für '+fmtM(fee)+' von '+UC().name+'.','transfer');p.w=Math.max(p.w,wageFor(p));scInit();G.sc.k[p.id]=stars(p);
  const k=sclTxt(cl);if(k){p.scl={cid,y:G.y,me:cl.me||0,eu:cl.eu||0,ga:cl.ga||0,gn:cl.gn||0,gb:p.ct[0],go:cl.go||0,gz:cl.gz||0,gl:p.ct[1],rs:cl.rs||0,rb:cl.rb||0};(G.sclP=G.sclP||[]).push(p.id)}
