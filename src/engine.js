@@ -1721,8 +1721,18 @@ function promSprung(){for(const id of UC().sq){const p=P(id);if(!p||!p.ak||p.ln|
 const mcWage=()=>niceRound(staffLf()*250000*(1+((G.mrep||30)-30)/200));
 function mcNew(yrs){G.mc={y:G.y+(yrs||ri(2,3))-1,w:mcWage(),off:null,ask:0}}
 function mcWeek(){if(G.jl)return;if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
- if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}}
-function mcOffer(){G.mc.off={yrs:G.conf>=75?3:2,w:niceRound(G.mc.w*(1+(G.conf-50)/150))}}
+ if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}
+ else if(!G.mc.off&&G.mc.y>G.y&&G.conf>=50&&G.mc.rn!==G.y&&G.step>ns*.3&&mcMarket()>G.mc.w*1.35){G.mc.rn=G.y;mcOffer();news('Andere Vereine sind an dir interessiert – der Vorstand will dich halten und bietet einen neuen, besser dotierten Vertrag an.','board')}}
+// Marktwert eines Trainers mit deinem Ruf bei einem Verein (wie bei Jobangeboten anderer Klubs)
+function coachMkt(id){const c=C(id);const wb=id===G.uc?wageBill():aiWB(c);return niceRound(clamp(wb/25e6,.12,3)*250000*(1+((G.mrep||30)-30)/200))}
+// Wie begehrt du gerade bist: Anfragen anderer Vereine in dieser und der letzten Saison
+function mcHot(){const h=G.mcHot||{};return (h[G.y]||0)+(h[G.y-1]||0)*.5}
+function mcHotAdd(){G.mcHot=G.mcHot||{};G.mcHot[G.y]=(G.mcHot[G.y]||0)+1}
+// Was Vereine zahlen würden, die dich mit deinem Ruf holen würden (größere Klubs bei hohem Ruf)
+function mcMarket(){const me=UC();const hi=repWin(me.ts)[1];const cs=G.C.filter(c=>c.lg!=null&&!c.guest&&!isReserve(c)&&c.id!==G.uc&&c.ts>=me.ts-2&&c.ts<=hi).sort((a,b)=>b.ts-a.ts).slice(0,6);
+ const ext=cs.length?cs.reduce((t,c)=>t+coachMkt(c.id),0)/cs.length:0;return Math.max(coachMkt(G.uc),ext)*(1+Math.min(.3,.12*mcHot()))}
+function mcOffer(){const m=G.mc;const own=niceRound(m.w*(1+(G.conf-50)/150));const mkt=mcMarket();
+ const w=niceRound(Math.max(own,mkt*clamp(.88+(G.conf-50)/200,.82,1.08)));m.off={yrs:G.conf>=75?3:2,w,mkt:niceRound(mkt)}}
 function mcAsk(){const m=G.mc;if(m.off)return 'Es liegt schon ein Angebot vor.';if(m.ask===G.y)return 'Du hast in dieser Saison schon nachgefragt.';m.ask=G.y;
  if(G.conf>=55){mcOffer();return 'Der Vorstand ist einverstanden und legt ein Angebot vor.'}return 'Der Vorstand will erst die weitere Entwicklung abwarten.'}
 function mcAccept(){const m=G.mc;if(!m.off)return;if(m.off.bo)return mcSign();m.y=Math.max(m.y,G.y)+m.off.yrs;m.w=m.off.w;m.off=null;news('Du hast deinen Vertrag bis '+seasonLbl(m.y)+' verlängert.','board')}
@@ -2471,7 +2481,7 @@ function coachWeek(){const out=[];for(const L of G.L){if(L.r<5||L.r>L.fx.length-
  if(G.jl){const[lo,hi]=repWin(G.jl.ts);pickId=mine.find(id=>{const t=C(id).ts;return t>=lo&&t<=hi&&R()<.75});
   if(pickId==null&&UL().r>=5&&R()<.05){const o=jlPool(1,[],true);if(o.length)pickId=o[0]}}
  else if(G.mc&&G.step>4){const me=UC();pickId=mine.find(id=>{const t=C(id).ts;return t>=me.ts+3&&t<=me.ts+6+Math.max(0,((G.mrep||30)-40)/6)&&R()<.35})}
- if(pickId!==undefined&&pickId!=null){G.jlq.push(pickId);G.jlLast=G.step;news(C(pickId).name+' meldet sich bei dir: Der Verein sucht einen neuen Trainer.',G.jl?'jl':'board')}}
+ if(pickId!==undefined&&pickId!=null){G.jlq.push(pickId);G.jlLast=G.step;if(!G.jl)mcHotAdd();news(C(pickId).name+' meldet sich bei dir: Der Verein sucht einen neuen Trainer.',G.jl?'jl':'board')}}
 // ---------- Trainerkarriere: Einstieg ohne Verein, Jobangebote ----------
 // Einstiegs-Pool: alle Vereine der untersten Liga eines Landes + das schwächste Drittel der Liga darüber (nur Länder mit mind. 2 Ligen)
 const isReserve=c=>/\bII$|^Jong |^Jung | B$|U2[13]$| Next Gen$| Fortuna$/.test(c.rn||c.name);
