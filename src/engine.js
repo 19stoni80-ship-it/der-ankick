@@ -598,12 +598,12 @@ function startDay(){if(!G.startD){const y0=Math.min(G.y,...(G.hist||[]).map(h=>h
 function thAdd(p,from,to,info){if(!G.startD)return;(p.th=p.th||[]).push({d:nowDay(),y:G.y,from,to,t:(info&&info.t)||(to<0?'out':'buy'),fee:Math.round((info&&info.fee)||0)})}
 function sinceOf(p){const th=p.th||[];for(let i=th.length-1;i>=0;i--)if(th[i].to===p.cl)return th[i];return null}
 function sellTo(pid,cid,fee,cl){const p=P(pid);moveP(p,cid,{t:'buy',fee});C(cid).money-=fee;book('Transfers',fee);if(G.mp&&HU(cid))mpNewsTo(cid,'Transfer perfekt: '+pname(p)+' kommt für '+fmtM(fee)+' von '+UC().name+'.','transfer');p.w=Math.max(p.w,wageFor(p));scInit();G.sc.k[p.id]=stars(p);
- const k=sclTxt(cl);if(k){p.scl={cid,y:G.y,me:cl.me||0,eu:cl.eu||0,ga:cl.ga||0,gn:cl.gn||0,gb:p.ct[0],go:cl.go||0,gz:cl.gz||0,gl:p.ct[1],rs:cl.rs||0};(G.sclP=G.sclP||[]).push(p.id)}
+ const k=sclTxt(cl);if(k){p.scl={cid,y:G.y,me:cl.me||0,eu:cl.eu||0,ga:cl.ga||0,gn:cl.gn||0,gb:p.ct[0],go:cl.go||0,gz:cl.gz||0,gl:p.ct[1],rs:cl.rs||0,rb:cl.rb||0};(G.sclP=G.sclP||[]).push(p.id)}
  news(pname(p)+' wechselt für '+fmtM(fee)+' zu '+C(cid).name+(k?' ('+k+')':'')+'.','transfer')}
 // ---- Verkaufsklauseln: Erfolgs-, Europapokal-, Einsatzprämie, Weiterverkaufsbeteiligung ----
 function stepFor(v){v=Math.abs(v||0);return v>=5e6?100000:v>=1e6?50000:v>=2e5?10000:v>=5e4?5000:v>=1e4?1000:v>=2000?500:100}
 const SCL_YRS=3;
-function sclTxt(c){if(!c)return '';const a=[];if(c.me)a.push(fmtM(c.me)+' bei Meistertitel');if(c.eu)a.push(fmtM(c.eu)+' bei Europapokal');if(c.ga&&c.gn)a.push(fmtM(c.ga)+' nach '+c.gn+' Pflichtspielen');if(c.go&&c.gz)a.push(fmtM(c.go)+' nach '+c.gz+' Pflichtspieltoren');if(c.rs)a.push(c.rs+' % Weiterverkauf');return a.join(', ')}
+function sclTxt(c){if(!c)return '';const a=[];if(c.me)a.push(fmtM(c.me)+' bei Meistertitel');if(c.eu)a.push(fmtM(c.eu)+' bei Europapokal');if(c.ga&&c.gn)a.push(fmtM(c.ga)+' nach '+c.gn+' Pflichtspielen');if(c.go&&c.gz)a.push(fmtM(c.go)+' nach '+c.gz+' Pflichtspieltoren');if(c.rb)a.push('Rückkaufoption für '+fmtM(c.rb));if(c.rs)a.push(c.rs+' % Weiterverkauf');return a.join(', ')}
 function sclOdds(pid,cid){const p=P(pid),b=C(cid);const L=G.L[b.lg];const top=L?Math.max(...L.ids.map(id=>C(id).ts)):b.ts;const gap=top-b.ts;
  const me1=clamp(.45-gap*.07,.01,.55),eu1=clamp(.8-gap*.05,.03,.9);const gps=p.s>=b.ts-1?32:p.s>=b.ts-5?22:p.s>=b.ts-9?12:5;
  const rate=(p.ct&&p.ct[0]>=15?p.ct[1]/p.ct[0]:({ST:.45,FL:.28,OM:.25,ZM:.1,DM:.05,AV:.04,IV:.05,TW:0}[p.p]??.05))*clamp(1+(p.s-b.ts)*.03,.6,1.5);
@@ -611,7 +611,7 @@ function sclOdds(pid,cid){const p=P(pid),b=C(cid);const L=G.L[b.lg];const top=L?
 const sclGameP=(n,gps)=>n<=0?0:clamp(1.25-n/(gps*SCL_YRS),.03,.97);
 const sclGoalP=(n,gls)=>n<=0?0:gls<=0?.01:clamp(1.25-n/(gls*SCL_YRS),.01,.97);
 function sclCost(o,c){const d=sclOdds(o.pid,o.cid);const p=P(o.pid);
- return .85*((c.me||0)*d.me+(c.eu||0)*d.eu+(c.gn?(c.ga||0)*sclGameP(c.gn,d.gps):0)+(c.gz?(c.go||0)*sclGoalP(c.gz,d.gls):0))+(c.rs||0)/100*pval(p)*(p.a<=24?.9:p.a<=28?.6:.3)}
+ return .85*((c.me||0)*d.me+(c.eu||0)*d.eu+(c.gn?(c.ga||0)*sclGameP(c.gn,d.gps):0)+(c.gz?(c.go||0)*sclGoalP(c.gz,d.gls):0))+rbCost(p,c.rb)+(c.rs||0)/100*pval(p)*(p.a<=24?.9:p.a<=28?.6:.3)}
 // Verhandlung über ein Kaufangebot für einen eigenen Spieler
 function sellNegotiate(i,fee,c){const o=G.offers[i];if(!o||o.loan)return{msg:'Das Angebot ist nicht mehr da.',gone:1};const b=C(o.cid),p=P(o.pid);
  c=sclNorm(c);fee=Math.max(0,Math.round(fee));
@@ -622,7 +622,14 @@ function sellNegotiate(i,fee,c){const o=G.offers[i];if(!o||o.loan)return{msg:'Da
  if(room>=fee*.75&&room>0){const nf=Math.max(Math.min(room,fee),0);o.fee=nf;o.cl=c;return{msg:b.name+': „Mit diesen Klauseln zahlen wir höchstens '+Math.round(nf).toLocaleString('de-DE')+' € Ablöse.“'}}
  const nf=niceRound(Math.min(fee,o.max));if(nf>o.fee&&!sclTxt(o.cl)){o.fee=niceRound(o.fee+(nf-o.fee)*.5)}
  return{msg:b.name+': „Diese Klauseln sind uns zu teuer. Ohne Zusätze bieten wir '+Math.round(o.fee).toLocaleString('de-DE')+' €.“'}}
-function sclNorm(c){c=c||{};return{me:Math.max(0,Math.round(c.me||0)),eu:Math.max(0,Math.round(c.eu||0)),ga:Math.max(0,Math.round(c.ga||0)),gn:c.ga>0?(c.gn||20):0,go:Math.max(0,Math.round(c.go||0)),gz:c.go>0?(c.gz||10):0,rs:clamp(Math.round(c.rs||0),0,50)}}
+function rbCost(p,rb){if(!rb)return 0;const v=pval(p);const r=rb/Math.max(1,v);return Math.round(v*Math.max(0,1.9-r)*.3*(p.a<=21?1.4:p.a<=24?1.2:p.a>=29?.6:1))}
+function sclNorm(c){c=c||{};return{me:Math.max(0,Math.round(c.me||0)),eu:Math.max(0,Math.round(c.eu||0)),ga:Math.max(0,Math.round(c.ga||0)),gn:c.ga>0?(c.gn||20):0,go:Math.max(0,Math.round(c.go||0)),gz:c.go>0?(c.gz||10):0,rs:clamp(Math.round(c.rs||0),0,50),rb:Math.max(0,Math.round(c.rb||0))}}
+function rbLive(p){const c=p&&p.scl;return !!(c&&c.rb&&p.cl===c.cid&&G.y<c.y+SCL_YRS&&!HU(p.cl))}
+function rbBuy(pid){const p=P(pid);if(!rbLive(p))return{ok:0,msg:'Keine gültige Rückkaufoption.'};const c=p.scl,cl=UC(),own=C(c.cid);
+ if(!windowOpen())return{ok:0,msg:'Die Rückkaufoption kannst du nur während eines Transferfensters ziehen.'};if(cl.sq.length>=32)return{ok:0,msg:'Dein Kader ist voll (max. 32 Spieler).'};
+ if(cl.money<c.rb)return{ok:0,msg:'Dafür reicht dein Kontostand nicht.'};if(c.rb>trbLeft())return{ok:0,msg:'Die Rückkaufsumme übersteigt das freie Transferbudget ('+fmtM(trbLeft())+').'};
+ const rb=c.rb;book('Transfers',-rb);own.money+=rb;moveP(p,G.uc,{t:'buy',fee:rb});p.mo=clamp(p.mo+5,0,100);
+ news('Rückkaufoption gezogen: '+pname(p)+' kehrt für '+fmtM(rb)+' von '+own.name+' zurück. Sein Vertrag läuft bis '+p.c+'.','transfer');return{ok:1,msg:pname(p)+' ist zurück! Sein Vertrag (bis '+p.c+', '+fmtM(p.w)+' pro Jahr) läuft weiter.'}}
 function sclPay(p,amt,why){const b=C(p.scl.cid);b.money-=amt;book('Transferprämien',amt);news(b.name+' zahlt '+fmtM(amt)+' für '+pname(p)+': '+why+'.','transfer')}
 function sclClean(){G.sclP=(G.sclP||[]).filter(id=>{const p=P(id);return p&&p.scl})}
 function sclWeek(){for(const id of G.sclP||[]){const p=P(id);if(!p||!p.scl)continue;const c=p.scl;if(p.cl!==c.cid||G.y>=c.y+SCL_YRS)continue;
@@ -739,6 +746,7 @@ function endSeason(){
   p.s=clamp(p.s,15,97);p.st=[0,0,0,0,0,0,0];p.cs={};p.sus=0;p.susc={};p.fi=100;p.fo=0;
   if((p.a>=34&&R()<(p.a-33)*.25)||p.a>=39){G.eco.ret++;if(HU(p.cl)){leave(p,'Karriereende');if(p.cl===G.uc)promRetire(p)}if(p.cl>=0)moveP(p,-1);delete G.P[id];continue}
   if(p.cl<0){if(p.a>31||R()<.45){delete G.P[id];G.eco.ret++}continue}
+  if(p.c<=G.y&&p.cl===G.uc&&p.opt&&!p.optOff&&!p.ln){p.c=G.y+p.opt;news('Verlängerungsoption gezogen: '+pname(p)+' bleibt bis '+p.c+'.','board');delete p.opt;continue}
   if(p.c<=G.y){if(HU(p.cl)){leave(p,'Vertragsende');moveP(p,-1)}else if(R()<.8){p.c=G.y+1+ri(1,3);p.w=wageFor(p)}else moveP(p,-1)}
  }
  G.y++;
@@ -1364,10 +1372,10 @@ const BON_G={ST:[.38,.14],FL:[.2,.2],OM:[.2,.24],ZM:[.08,.12],DM:[.04,.07],AV:[.
 function bonusExp(p){const n=Math.max(20,(UL().fx||[]).length||34)+4;const cl=UC();const xi=p.s>=cl.ts-3?.8:p.s>=cl.ts-8?.5:.2;const g=BON_G[p.p]||[0,0];
  const o=spOdds();const nt=NTN(p.n);const natP=p.natp?0:nt&&p.s>=nt.rt-6?.4:nt&&p.s>=nt.rt-12?.1:.01;
  return{se:n*xi,pkt:n*(xi+(1-xi)*.6)*1.4,tor:n*xi*g[0],vor:n*xi*g[1],zn:['TW','IV','AV'].includes(p.p)?n*xi*.3:0,kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl,nat:natP}}
-function bonusVal(p,bo,yrs){if(!bo)return 0;const ex=bonusExp(p);let v=(bo.hg||0)*1.1/Math.max(1,yrs)+akVal(p,bo.ak);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
-function cleanBo(bo,p){const o={};if(!bo)return o;for(const[k]of BONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v&&!(k==='zn'&&!['TW','IV','AV'].includes(p.p)))o[k]=v}const ak=Math.round(+bo.ak||0);if(ak>0)o.ak=Math.max(ak,niceRound(pval(p)*.75));return o}
+function bonusVal(p,bo,yrs){if(!bo)return 0;const ex=bonusExp(p);let v=(bo.hg||0)*1.1/Math.max(1,yrs)+akVal(p,bo.ak)-Math.round(wageFor(p)*.04*(+bo.opt||0));for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
+function cleanBo(bo,p){const o={};if(!bo)return o;for(const[k]of BONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v&&!(k==='zn'&&!['TW','IV','AV'].includes(p.p)))o[k]=v}const ak=Math.round(+bo.ak||0);if(ak>0)o.ak=Math.max(ak,niceRound(pval(p)*.75));const op=clamp(Math.round(+bo.opt||0),0,2);if(op)o.opt=op;return o}
 function bonusSeason(kind){let tot=0;for(const id of UC().sq){const p=P(id);if(!p||!p.bo||!p.bo[kind])continue;tot+=p.bo[kind];p.bp=(p.bp||0)+p.bo[kind]}if(tot){book('Spielerprämien',-tot);news({kl:'Nichtabstiegsprämien',meist:'Meisterschaftsprämien',pok:'Pokalprämien',int:'Prämien für den Europapokal'}[kind]+' an die Spieler ausgezahlt: '+fmtM(tot)+'.','board')}}
-function signBonus(p,bo){p.bo=cleanBo(bo,p);delete p.bo.hg;p.ak=p.bo.ak||0;delete p.bo.ak;if(bo&&bo.hg>0){book('Handgelder',-Math.round(bo.hg))}}
+function signBonus(p,bo){p.bo=cleanBo(bo,p);delete p.bo.hg;p.ak=p.bo.ak||0;delete p.bo.ak;p.opt=p.bo.opt||0;delete p.bo.opt;delete p.optOff;if(bo&&bo.hg>0){book('Handgelder',-Math.round(bo.hg))}}
 // Auszahlung nach einem Pflichtspiel des eigenen Vereins
 function payBonuses(res,isLeague){if(!res||!res.det)return 0;const i=res.h===G.uc?0:1;const d=res.det[i];const gf=i?res.ga:res.gh,ga=i?res.gh:res.ga;
  const pts=gf>ga?3:gf===ga?1:0;const sq=new Set(d.pl.concat(d.bn));let tot=0;
@@ -1638,7 +1646,7 @@ function staffHire(k,i,yrs){const c=(G.stm[k]||[])[i];if(!c)return 'Bewerber nic
 function staffFire(k){const o=G.staff[k];if(!o)return;const sev=niceRound(Math.max(0,o.c-G.y+1)*o.w*.5);book('Abfindungen',-sev);delete G.staff[k];news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' wurde entlassen (Abfindung '+fmtM(sev)+').','board')}
 function staffExtend(k,yrs){const o=G.staff[k];if(!o)return;o.w=niceRound(o.w*(1.03+o.q/1000));o.c=Math.max(o.c,G.y)+yrs;news('Vertrag mit '+o.n+' verlängert bis '+o.c+'.','board')}
 function staffSeason(){if(!G.staff||!Object.values(G.staff).some(x=>x.cl===G.uc))staffInit();stSeasonSat();
- for(const k in G.staff){const o=G.staff[k];if(o.c<G.y){news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' hat den Verein verlassen (Vertrag ausgelaufen).','board');delete G.staff[k]}else{o.a++;if(o.a<50&&R()<.5)o.q=Math.min(99,o.q+1)}}
+ for(const k in G.staff){const o=G.staff[k];if(o.c<G.y&&o.opt&&!o.optOff&&o.cl===G.uc){o.c=G.y+o.opt-1;news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+': Verlängerungsoption gezogen, Vertrag läuft jetzt bis '+o.c+'.','board');delete o.opt;continue}if(o.c<G.y){news(STAFF.find(x=>x[0]===k)[1]+' '+o.n+' hat den Verein verlassen (Vertrag ausgelaufen).','board');delete G.staff[k]}else{o.a++;if(o.a<50&&R()<.5)o.q=Math.min(99,o.q+1)}}
  staffMarket()}
 
 // ---------- Hauptsponsor: Prämienmodell ----------
@@ -1728,11 +1736,11 @@ function aiListPlayers(){let n=0;for(const cl of G.C){if(HU(cl.id)||cl.nat||cl.g
 
 // ---------- Vertragsverhandlungen mit Mitarbeitern ----------
 function staffNegTarget(kind,k,i){if(kind==='hire'){const c=(G.stm[k]||[])[i];if(c&&c.pat==null)c.pat=3;return c}const o=G.staff[k];if(o){if(o.edem==null||o.ey!==G.y){o.edem=niceRound(Math.max(o.w*(1.04+o.q/800),staffWage(k,o.q)*.95));o.epat=3;o.ey=G.y}}return o}
-function staffNeg(kind,k,i,wage,yrs,bo){const o=staffNegTarget(kind,k,i);bo=sbClean(bo);const pk=Math.round(wage)+sbVal(bo,yrs);if(!o)return{ok:0,end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===k)[1];
+function staffNeg(kind,k,i,wage,yrs,bo){const o=staffNegTarget(kind,k,i);bo=sbClean(bo);const pk=Math.round(wage)+sbVal(bo,yrs)-optAdj(wage,bo.opt);if(!o)return{ok:0,end:1,msg:'Nicht mehr verfügbar.'};const role=STAFF.find(x=>x[0]===k)[1];
  if(kind==='ext'&&o.noExt===G.y)return{ok:0,end:1,msg:o.n+' will in dieser Saison nicht mehr verhandeln.'};
  const dem=Math.round((kind==='hire'?o.dem:o.edem)*(1+Math.max(0,yrs-2)*.02));const patK=kind==='hire'?'pat':'epat';
- if(pk>=dem*(.96+R()*.04)){if(bo.hg)book('Handgelder Mitarbeiter',-bo.hg);const b2=Object.assign({},bo);delete b2.hg;if(kind==='hire'){o.dem=wage;const r=staffHire(k,i,yrs);if(!r&&G.staff[k])G.staff[k].bo=b2;return{ok:!r,end:1,msg:r||o.n+' unterschreibt als '+role+' für '+fmtM(wage)+' pro Jahr bis '+(G.y+yrs-1)+'.'}}
-  o.w=wage;o.bo=b2;o.sat=Math.min(2,stSat(o)+1);o.c=Math.max(o.c,G.y)+yrs;o.edem=null;news('Vertrag mit '+o.n+' ('+role+') verlängert bis '+o.c+'.','board');return{ok:1,end:1,msg:o.n+' verlängert bis '+o.c+' für '+fmtM(wage)+' pro Jahr.'}}
+ if(pk>=dem*(.96+R()*.04)){if(bo.hg)book('Handgelder Mitarbeiter',-bo.hg);const b2=Object.assign({},bo);delete b2.hg;const op=b2.opt||0;delete b2.opt;if(kind==='hire'){o.dem=wage;const r=staffHire(k,i,yrs);if(!r&&G.staff[k]){G.staff[k].bo=b2;G.staff[k].opt=op}return{ok:!r,end:1,msg:r||o.n+' unterschreibt als '+role+' für '+fmtM(wage)+' pro Jahr bis '+(G.y+yrs-1)+'.'}}
+  o.w=wage;o.bo=b2;o.opt=op;delete o.optOff;o.sat=Math.min(2,stSat(o)+1);o.c=Math.max(o.c,G.y)+yrs;o.edem=null;news('Vertrag mit '+o.n+' ('+role+') verlängert bis '+o.c+'.','board');return{ok:1,end:1,msg:o.n+' verlängert bis '+o.c+' für '+fmtM(wage)+' pro Jahr.'}}
  if(pk>=dem*.82){o[patK]--;if(o[patK]<=0)return staffNegEnd(kind,k,i,o);const nd=niceRound(dem-(dem-pk)*(.25+R()*.25));if(kind==='hire')o.dem=nd;else o.edem=nd;return{ok:0,msg:'„Da müssen Sie noch etwas drauflegen.“ Neue Forderung: '+fmtM(nd)+' pro Jahr.'}}
  o[patK]-=2;if(o[patK]<=0)return staffNegEnd(kind,k,i,o);return{ok:0,msg:'„Das ist weit unter meinem Wert.“ Forderung bleibt bei '+fmtM(dem)+' pro Jahr.'}}
 function staffNegEnd(kind,k,i,o){if(kind==='hire'){G.stm[k].splice(i,1);const nx=Object.assign(mkStaff(k,clamp(UC().ts*.8+gauss()*14,20,97)),{c:0});nx.dem=nx.w;G.stm[k].push(nx);return{ok:0,end:1,msg:o.n+' bricht die Gespräche ab und sagt ab.'}}
@@ -2194,20 +2202,21 @@ function devMake(kind){if(!G.devS)return null;const S=G.devS;const rows={kmp:UC(
 // ---------- Prämien für Mitarbeiter und Trainer ----------
 const SBONI=[['hg','Handgeld','einmalig bei Unterschrift'],['ziel','Saisonziel-Prämie','wenn das Saisonziel des Vorstands erreicht wird'],['meist','Meisterprämie','bei Gewinn der Meisterschaft'],['pok','Pokalprämie','bei Gewinn des Landespokals'],['int','Europapokal-Prämie','bei Qualifikation für den Europapokal']];
 function sbExp(){const o=spOdds();return{ziel:clamp(.45+G.conf/400,.3,.75),kl:o.kl,meist:o.me,pok:o.po,int:o.q.cl+o.q.el+o.q.ecl}}
+function optAdj(w,o){return Math.round((w||0)*.04*(+o||0))}
 function sbVal(bo,yrs){if(!bo)return 0;const ex=sbExp();let v=(bo.hg||0)*1.1/Math.max(1,yrs);for(const k in ex)v+=(bo[k]||0)*ex[k]*.85;return Math.round(v)}
-function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}return o}
+function sbClean(bo){const o={};if(!bo)return o;for(const[k]of SBONI){const v=Math.max(0,Math.round(+bo[k]||0));if(v)o[k]=v}const op=clamp(Math.round(+bo.opt||0),0,2);if(op)o.opt=op;return o}
 function stBonusPay(kind){if(G.jl)return;let tot=0;const who=[];for(const k in G.staff||{}){const s=G.staff[k];if(s.cl===G.uc&&s.bo&&s.bo[kind]){tot+=s.bo[kind];who.push(s.n)}}
  if(tot){book('Prämien Mitarbeiter',-tot);news({ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämien an '+who.length+' Mitarbeiter: '+fmtM(tot)+'.','board')}
  const m=G.mc;if(m&&m.bo&&m.bo[kind]){book('Trainerprämien',-m.bo[kind]);pvIn(m.bo[kind],'Prämie ('+{ziel:'Saisonziel',kl:'Nichtabstieg',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+')');news('Deine '+{ziel:'Saisonziel',kl:'Nichtabstiegs',meist:'Meister',pok:'Pokal',int:'Europapokal'}[kind]+'-Prämie: '+fmtM(m.bo[kind])+'.','board')}}
 // Verhandlung des eigenen Vertrags mit dem Vorstand
 function mcMax(){const m=G.mc;return Math.round(m.off.w*(1.06+(G.conf-50)/220)+sbVal(m.off.bo||{},m.off.yrs))}
 function mcNeg(w,yrs,bo){const m=G.mc;if(!m||!m.off)return{end:1,msg:'Es liegt kein Angebot vor.'};if(m.pat==null)m.pat=3;bo=sbClean(bo);yrs=clamp(+yrs||2,1,5);w=Math.round(w);
- const pk=w+sbVal(bo,yrs);const mx=mcMax()*(yrs>m.off.yrs?(G.conf>=70?1.02:.97):1);
+ const pk=w+sbVal(bo,yrs)-optAdj(w,bo.opt);const mx=mcMax()*(yrs>m.off.yrs?(G.conf>=70?1.02:.97):1);
  if(pk<=mx){m.off.w=w;m.off.yrs=yrs;m.off.bo=bo;return mcSign()}
  if(pk<=mx*1.2){m.pat--;if(m.pat<=0)return mcBreak();return{msg:'Der Vorstand: „So weit können wir nicht gehen. Als Gesamtpaket sind höchstens etwa '+fmtM(niceRound(mx))+' pro Jahr drin.“'}}
  m.pat-=2;if(m.pat<=0)return mcBreak();return{msg:'Der Vorstand ist irritiert: „Das ist weit von unserer Vorstellung entfernt.“'}}
 function mcBreak(){const m=G.mc;m.off=null;m.pat=null;G.conf=clamp(G.conf-5,0,100);news('Die Gespräche über deinen Vertrag sind gescheitert. Der Vorstand ist verstimmt.','board');return{end:1,msg:'Der Vorstand bricht die Verhandlungen ab. Du kannst in der nächsten Saison neu anfragen.'}}
-function mcSign(){const m=G.mc;const o=m.off;if(o.bo&&o.bo.hg){book('Trainerprämien',-o.bo.hg);pvIn(o.bo.hg,'Handgeld')}m.y=Math.max(m.y,G.y)+o.yrs;m.w=o.w;m.bo=sbClean(o.bo);delete m.bo.hg;m.off=null;m.pat=null;
+function mcSign(){const m=G.mc;const o=m.off;if(o.bo&&o.bo.hg){book('Trainerprämien',-o.bo.hg);pvIn(o.bo.hg,'Handgeld')}m.y=Math.max(m.y,G.y)+o.yrs;m.w=o.w;m.bo=sbClean(o.bo);delete m.bo.hg;m.opt=m.bo.opt||0;delete m.bo.opt;m.off=null;m.pat=null;
  news('Du hast deinen Vertrag bis '+seasonLbl(m.y)+' verlängert: '+fmtM(m.w)+' pro Jahr'+(Object.keys(m.bo).length?' plus Prämien':'')+'.','board');return{ok:1,end:1,msg:'Einigung! Neuer Vertrag bis '+seasonLbl(m.y)+'.'}}
 
 // ---------- Wirtschaft der KI-Vereine ----------
