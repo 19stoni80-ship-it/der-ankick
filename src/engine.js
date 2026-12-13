@@ -1656,7 +1656,10 @@ function friendlyTerms(opp,home=true){const cl=UC(),o=C(opp);const att=clamp(.6+
  const fee=niceRound(Math.min(g(cl,o),(o.fb||3000)*4)+5000+cl.ts*120);const trav=niceRound(6000+(o.c!==cl.c?14000:0));return{inc:fee,gage:trav,net:fee-trav}}
 function friendlySuggest(){const cl=UC();calInit();const all=G.C.filter(c=>c.id!==G.uc&&!c.guest&&!c.nat);const busy=new Set(G.cal.ev.filter(e=>e.t==='fr').map(e=>e.opp));const ok=all.filter(c=>!busy.has(c.id));
  const big=shuffle(ok.filter(c=>c.ts>cl.ts+6).sort((a,b)=>a.ts-b.ts).slice(0,12))[0];const sim=shuffle(ok.filter(c=>Math.abs(c.ts-cl.ts)<5)).slice(0,2);const small=shuffle(ok.filter(c=>c.c===cl.c&&c.ts<cl.ts-6))[0]||shuffle(ok.filter(c=>c.ts<cl.ts-6))[0];
- return[big,...sim,small].filter(Boolean).map(c=>c.id)}
+ const out=[big,...sim,small].filter(Boolean);
+ // Immer 4 Vorschläge: fehlt eine Kategorie (z. B. weil du selbst zu den Stärksten gehörst), mit den nächststarken Vereinen auffüllen
+ if(out.length<4){const rest=shuffle(ok.filter(c=>!out.includes(c)).sort((a,b)=>Math.abs(a.ts-cl.ts)-Math.abs(b.ts-cl.ts)).slice(0,14));while(out.length<4&&rest.length)out.push(rest.shift())}
+ return out.map(c=>c.id)}
 function calBookFriendly(t,opp,home=true){calInit();t=day0(t);const e=calCanFr(t);if(e)return e;
  const o=C(opp);if(!o||o.id===G.uc)return 'Ungültiger Gegner.';if(o.ts>UC().ts+15&&R()<.5)return o.name+' hat an diesem Tag keine Zeit.';
  calAdd({t:'fr',d:t,opp,home,...friendlyTerms(opp,home)});return ''}
