@@ -1118,45 +1118,76 @@ function ownCoach(cid,wage){if(ownPct(cid)<50)return 'Nur als Mehrheitseigentüm
  G.jl=null;G.jlq=[];takeJob(cid);G.mc={y:G.y+3,w:Math.round(+wage||mcWage()),off:null,ask:0,bo:{}};G.conf=80;G.car.push({cid,club:UC().name,y:G.y,how:'als Eigentümer',from:oldName||undefined});
  news('Als Mehrheitseigentümer setzt du dich selbst als Trainer von '+UC().name+' ein.','board');return ''}
 
-// ================= Jugendakademien weltweit =================
-// [Schlüssel, Region, Standort, Nationalitäten, Positionsgewichte, Talentbonus, Baukosten, Unterhalt/Jahr (Stufe 1), Merchandising/Jahr (Stufe 1), Profil]
-const ACAD=[
- ['bra','Brasilien','São Paulo',['BRA','BRA','BRA','BRA','POR'],{OM:3,FL:3,ST:2,AV:2,ZM:2,DM:1,IV:1,TW:1},3,2.4e6,3.5e5,60000,'Technik und Spielwitz'],
- ['arg','Argentinien','Buenos Aires',['ARG','ARG','URU','PAR','CHI'],{ZM:3,ST:3,OM:2,IV:2,DM:2,FL:1,AV:1,TW:1},2,2.0e6,3.0e5,40000,'Spielmacher und Zweikämpfer'],
- ['waf','Westafrika','Accra',['GHA','NGA','CIV','SEN','CMR','MLI','BFA'],{ST:3,FL:3,IV:2,DM:2,AV:2,ZM:1,OM:1,TW:1},2,1.2e6,1.8e5,20000,'Tempo und Athletik'],
- ['naf','Nordafrika','Casablanca',['MAR','MAR','ALG','TUN','EGY'],{FL:3,OM:2,AV:2,ZM:2,ST:2,DM:1,IV:1,TW:1},1,1.3e6,2.0e5,30000,'Dribbelstarke Flügelspieler'],
- ['sca','Skandinavien','Göteborg',['SWE','NOR','DEN','ISL','FIN'],{IV:3,TW:2,ZM:2,ST:2,DM:2,AV:2,FL:1,OM:1},0,2.0e6,3.2e5,40000,'Abwehr- und Kopfballstärke'],
- ['bal','Balkan','Zagreb',['CRO','SRB','BIH','SVN','MNE','KOS','ALB'],{ZM:3,OM:2,TW:2,IV:2,ST:2,DM:2,FL:1,AV:1},1,1.5e6,2.2e5,30000,'Spielintelligenz und Torhüter'],
- ['asi','Japan/Korea','Tokio',['JPN','JPN','KOR','KOR'],{ZM:3,FL:2,AV:2,OM:2,DM:1,ST:1,IV:1,TW:1},0,1.8e6,2.8e5,250000,'Laufstärke – und ein großer Fanmarkt'],
- ['usa','Nordamerika','Dallas',['USA','USA','CAN','MEX','JAM'],{ST:2,AV:2,FL:2,ZM:2,IV:2,DM:1,OM:1,TW:1},-1,2.2e6,3.5e5,350000,'Athletik – und ein riesiger Fanmarkt']];
+// ================= Jugendakademien weltweit (Länder, 10 Stufen, eigenes Personal) =================
+// Positionsprofile
+const ACP={TEC:{OM:3,FL:3,ST:2,AV:2,ZM:2,DM:1,IV:1,TW:1},MID:{ZM:3,ST:3,OM:2,IV:2,DM:2,FL:1,AV:1,TW:1},ATH:{ST:3,FL:3,IV:2,DM:2,AV:2,ZM:1,OM:1,TW:1},WNG:{FL:3,OM:2,AV:2,ZM:2,ST:2,DM:1,IV:1,TW:1},
+ DEF:{IV:3,TW:2,ZM:2,ST:2,DM:2,AV:2,FL:1,OM:1},INT:{ZM:3,OM:2,TW:2,IV:2,ST:2,DM:2,FL:1,AV:1},RUN:{ZM:3,FL:2,AV:2,OM:2,DM:1,ST:1,IV:1,TW:1},BAL:{ST:2,AV:2,FL:2,ZM:2,IV:2,DM:1,OM:1,TW:1}};
+const ACP_N={TEC:'Technik und Spielwitz',MID:'Spielmacher und Zweikämpfer',ATH:'Tempo und Athletik',WNG:'Dribbelstarke Flügelspieler',DEF:'Abwehr- und Kopfballstärke',INT:'Spielintelligenz und Torhüter',RUN:'Laufstärke und Disziplin',BAL:'Vielseitige Allrounder'};
+// [Land, Name, Standort, Länge, Breite, Profil, Talentbonus, Baukosten (Mio.), Merchandising/Jahr je Stufe, Kontinent]
+const ACAD_T=[
+ ['BRA','Brasilien','São Paulo',-46.6,-23.5,'TEC',3,2.4,60000,'sa'],['ARG','Argentinien','Buenos Aires',-58.4,-34.6,'MID',2,2.0,40000,'sa'],['URU','Uruguay','Montevideo',-56.2,-34.9,'MID',2,1.4,15000,'sa'],
+ ['COL','Kolumbien','Medellín',-75.6,6.2,'TEC',1,1.4,40000,'sa'],['CHI','Chile','Santiago',-70.7,-33.4,'MID',0,1.5,25000,'sa'],['ECU','Ecuador','Quito',-78.5,-0.2,'ATH',1,1.0,15000,'sa'],
+ ['PER','Peru','Lima',-77,-12,'TEC',0,1.0,15000,'sa'],['PAR','Paraguay','Asunción',-57.6,-25.3,'DEF',0,0.9,10000,'sa'],['VEN','Venezuela','Caracas',-66.9,10.5,'BAL',0,0.9,10000,'sa'],
+ ['USA','USA','Dallas',-96.8,32.8,'BAL',-1,2.6,350000,'na'],['MEX','Mexiko','Mexiko-Stadt',-99.1,19.4,'TEC',0,1.8,120000,'na'],['CAN','Kanada','Toronto',-79.4,43.7,'ATH',-1,2.0,80000,'na'],['JAM','Jamaika','Kingston',-76.8,18,'ATH',0,0.8,15000,'na'],
+ ['GHA','Ghana','Accra',-0.2,5.6,'ATH',2,1.1,15000,'af'],['NGA','Nigeria','Lagos',3.4,6.5,'ATH',2,1.2,30000,'af'],['CIV','Elfenbeinküste','Abidjan',-4,5.3,'ATH',2,1.1,15000,'af'],
+ ['SEN','Senegal','Dakar',-17.4,14.7,'ATH',2,1.0,15000,'af'],['CMR','Kamerun','Douala',9.7,4.1,'ATH',1,1.0,10000,'af'],['MLI','Mali','Bamako',-8,12.6,'MID',1,0.8,8000,'af'],
+ ['MAR','Marokko','Casablanca',-7.6,33.6,'WNG',1,1.3,30000,'af'],['ALG','Algerien','Algier',3.1,36.8,'WNG',1,1.2,20000,'af'],['EGY','Ägypten','Kairo',31.2,30,'WNG',0,1.3,60000,'af'],['RSA','Südafrika','Johannesburg',28,-26.2,'BAL',0,1.4,40000,'af'],
+ ['SWE','Schweden','Göteborg',12,57.7,'DEF',0,2.0,40000,'eu'],['NOR','Norwegen','Oslo',10.8,59.9,'DEF',0,2.2,40000,'eu'],['DEN','Dänemark','Kopenhagen',12.6,55.7,'DEF',1,2.1,40000,'eu'],
+ ['CRO','Kroatien','Zagreb',16,45.8,'INT',2,1.5,30000,'eu'],['SRB','Serbien','Belgrad',20.5,44.8,'INT',2,1.3,20000,'eu'],['POL','Polen','Warschau',21,52.2,'BAL',0,1.6,40000,'eu'],
+ ['CZE','Tschechien','Prag',14.4,50.1,'INT',0,1.6,25000,'eu'],['POR','Portugal','Lissabon',-9.1,38.7,'TEC',2,2.2,50000,'eu'],['TUR','Türkei','Istanbul',29,41,'TEC',0,1.8,90000,'eu'],
+ ['GEO','Georgien','Tiflis',44.8,41.7,'TEC',1,1.0,10000,'eu'],['UKR','Ukraine','Kiew',30.5,50.4,'BAL',1,1.2,20000,'eu'],
+ ['JPN','Japan','Tokio',139.7,35.7,'RUN',0,2.2,250000,'as'],['KOR','Südkorea','Seoul',127,37.6,'RUN',0,2.0,160000,'as'],['CHN','China','Shanghai',121.5,31.2,'RUN',-1,2.6,400000,'as'],
+ ['IDN','Indonesien','Jakarta',106.8,-6.2,'TEC',-2,1.2,150000,'as'],['KSA','Saudi-Arabien','Riad',46.7,24.7,'WNG',-1,2.4,120000,'as'],
+ ['AUS','Australien','Sydney',151.2,-33.9,'ATH',-1,2.2,100000,'oc'],['NZL','Neuseeland','Auckland',174.8,-36.8,'DEF',-2,1.6,20000,'oc']];
+// kompatibles Format: [Schlüssel, Name, Standort, Nationalitäten, Positionsgewichte, Talentbonus, Baukosten, Unterhalt/Jahr (Stufe 1), Merchandising/Jahr (Stufe 1), Profil]
+const ACAD=ACAD_T.map(t=>[t[0],t[1],t[2],[t[0]],ACP[t[5]],t[6],t[7]*1e6,Math.round(t[7]*1e6*.14),t[8],ACP_N[t[5]]]);
+const ACAD_GEO0={};ACAD_T.forEach(t=>ACAD_GEO0[t[0]]=[t[3],t[4]]);const ACAD_CONT={};ACAD_T.forEach(t=>ACAD_CONT[t[0]]=t[9]);
 const ACADK=k=>ACAD.find(a=>a[0]===k);
+const ACAD_MAX=10;const ACAD_OLD={bra:'BRA',arg:'ARG',waf:'GHA',naf:'MAR',sca:'SWE',bal:'CRO',asi:'JPN',usa:'USA'};
 // EU/EWR und Schweiz: Wechsel ab 16; alle anderen erst ab 18 (FIFA-Regel für Minderjährige)
 const EUN=new Set(['GER','AUT','ESP','FRA','ITA','NED','BEL','POR','CRO','SVN','SVK','CZE','POL','HUN','ROU','BUL','GRE','DEN','SWE','FIN','IRL','LUX','EST','LTU','NOR','ISL','SUI']);
-function acadInit(){if(!G.acad)G.acad={r:{},pl:{},n:0};return G.acad}
+function acadInit(){if(!G.acad)G.acad={r:{},pl:{},n:0};const A=G.acad;
+ for(const o in ACAD_OLD){if(A.r[o]){A.r[ACAD_OLD[o]]=A.r[o];delete A.r[o]}}for(const id in A.pl){const p=A.pl[id];if(ACAD_OLD[p.ak])p.ak=ACAD_OLD[p.ak];else if(!ACADK(p.ak))p.ak='BRA'}
+ for(const k in A.r)if(!A.r[k].st)A.r[k].st={};if(!A.cand)A.cand={};return A}
 const acadMinAge=p=>EUN.has(p.n)?16:18;
 const acadOk=p=>p.a>=acadMinAge(p);
-function acadCost(k,l){const a=ACADK(k);return niceRound(a[6]*(l<=1?1:l===2?1.6:2.2))}
-function acadUpkeep(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[7]*(.7+.3*r.l)}return Math.round(s)}
-function acadMerch(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[8]*r.l}return Math.round(s)}
-function acadOpen(k){const A=acadInit();const a=ACADK(k);if(!a)return 'Unbekannte Region.';if(A.r[k])return 'Hier gibt es schon eine Akademie.';const c=acadCost(k,1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
- book('Akademien',-c);A.r[k]={l:0,b:12,bl:1};news('Baubeginn: Jugendakademie in '+a[2]+' ('+a[1]+'), Kosten '+fmtM(c)+'. Eröffnung in 12 Wochen.','youth');return ''}
-function acadUp(k){const A=acadInit();const r=A.r[k];if(!r||!r.l||r.b)return 'Ausbau gerade nicht möglich.';if(r.l>=3)return 'Die Akademie ist voll ausgebaut.';const c=acadCost(k,r.l+1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
- book('Akademien',-c);r.b=8;r.bl=r.l+1;news('Ausbau der Akademie in '+ACADK(k)[2]+' auf Stufe '+r.bl+' begonnen ('+fmtM(c)+').','youth');return ''}
-function acadClose(k){const A=acadInit();if(!A.r[k])return;const gone=Object.values(A.pl).filter(p=>p.ak===k);gone.forEach(p=>acadSell(p.id,true));delete A.r[k];news('Die Akademie in '+ACADK(k)[2]+' wurde geschlossen.'+(gone.length?' '+gone.length+' Talente wurden an andere Vereine abgegeben.':''),'youth')}
-function mkAcad(k,age){const A=acadInit();const a=ACADK(k);const r=A.r[k];const lv=(r&&r.l)||1;const nat=pick(a[3]);const pool=NPS[NATPOOL[nat]||'ENG'];
+const acadN=l=>l?1+Math.ceil(l/2):0; // Talente pro Jahrgang
+function acadCost(k,l){const a=ACADK(k);return niceRound(a[6]*Math.pow(1.55,Math.max(0,l-1)))}
+const acadWeeksUp=l=>6+2*l;
+// Personal: Akademieleiter (Talent, Menge) und Cheftrainer (Entwicklung)
+const ACST={lead:['Akademieleiter',70000,'Bessere und mehr Talente pro Jahrgang.'],coach:['Cheftrainer',50000,'Die Talente entwickeln sich schneller.']};
+function acadStaff(k,role){const r=G.acad&&G.acad.r[k];return r&&r.st&&r.st[role]||null}
+function acadLeadBonus(k){const s=acadStaff(k,'lead');return s?(s.q-50)/8:-2}
+function acadCoachM(k){const s=acadStaff(k,'coach');return s?.7+s.q/100*.7:.75}
+function acadCands(k,role){const A=acadInit();const key=k+':'+role;const c=A.cand[key];if(c&&c.y===G.y&&c.s===Math.floor(G.step/6))return c.l;
+ const pool=NPS[NATPOOL[k]||'ENG']||NPS.ENG;const sc=ACADK(k)[6]/2e6;const l=[0,1,2].map(()=>{const q=clamp(Math.round(35+R()*55),30,92);return{n:pick(pool[0])+' '+pick(pool[1]),q,w:niceRound(ACST[role][1]*Math.pow(.5+q/80,2)*(.6+.4*sc))}});
+ A.cand[key]={y:G.y,s:Math.floor(G.step/6),l};return l}
+function acadHire(k,role,i){const A=acadInit();const r=A.r[k];if(!r)return 'Erst die Akademie eröffnen.';const c=acadCands(k,role)[i];if(!c)return 'Kandidat nicht mehr verfügbar.';
+ const old=r.st[role];if(old){book('Akademie-Personal',-Math.round(old.w*.5));}r.st[role]={...c,y:G.y};A.cand[k+':'+role].l.splice(i,1);news(c.n+' ist neuer '+ACST[role][0]+' der Akademie in '+ACADK(k)[2]+' (Qualität '+c.q+', '+fmtM(c.w)+' pro Jahr).','youth');return ''}
+function acadFire(k,role){const r=G.acad&&G.acad.r[k];if(!r||!r.st[role])return;const s=r.st[role];book('Akademie-Personal',-Math.round(s.w*.5));news(s.n+' ('+ACST[role][0]+', '+ACADK(k)[2]+') wurde entlassen. Abfindung: '+fmtM(Math.round(s.w*.5))+'.','youth');delete r.st[role]}
+function acadUpkeep(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[7]*(.6+.4*r.l)}return Math.round(s)}
+function acadWages(){const A=acadInit();let s=0;for(const k in A.r)for(const role in A.r[k].st||{})s+=A.r[k].st[role].w;return s}
+function acadMerch(){const A=acadInit();let s=0;for(const k in A.r){const r=A.r[k];if(r.l)s+=ACADK(k)[8]*(.5+.5*r.l)}return Math.round(s)}
+function acadOpen(k){const A=acadInit();const a=ACADK(k);if(!a)return 'Unbekanntes Land.';if(A.r[k])return 'Hier gibt es schon eine Akademie.';const c=acadCost(k,1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
+ book('Akademien',-c);A.r[k]={l:0,b:12,bl:1,st:{}};news('Baubeginn: Jugendakademie in '+a[2]+' ('+a[1]+'), Kosten '+fmtM(c)+'. Eröffnung in 12 Wochen.','youth');return ''}
+function acadUp(k){const A=acadInit();const r=A.r[k];if(!r||!r.l||r.b)return 'Ausbau gerade nicht möglich.';if(r.l>=ACAD_MAX)return 'Die Akademie ist voll ausgebaut.';const c=acadCost(k,r.l+1);if(UC().money<c)return 'Dafür reicht der Kontostand nicht ('+fmtM(c)+').';
+ book('Akademien',-c);r.b=acadWeeksUp(r.l);r.bl=r.l+1;news('Ausbau der Akademie in '+ACADK(k)[2]+' auf Stufe '+r.bl+' begonnen ('+fmtM(c)+', '+r.b+' Wochen).','youth');return ''}
+function acadClose(k){const A=acadInit();if(!A.r[k])return;const gone=Object.values(A.pl).filter(p=>p.ak===k);gone.forEach(p=>acadSell(p.id,true));for(const role in A.r[k].st||{})acadFire(k,role);delete A.r[k];news('Die Akademie in '+ACADK(k)[2]+' wurde geschlossen.'+(gone.length?' '+gone.length+' Talente wurden an andere Vereine abgegeben.':''),'youth')}
+function mkAcad(k,age){const A=acadInit();const a=ACADK(k);const r=A.r[k];const lv=(r&&r.l)||1;const nat=pick(a[3]);const pool=NPS[NATPOOL[nat]||'ENG']||NPS.ENG;
  const w=a[4];const tot=Object.values(w).reduce((s,v)=>s+v,0);let x=R()*tot,pos='ZM';for(const q in w){x-=w[q];if(x<=0){pos=q;break}}
- const pt=clamp(Math.round(50+a[5]+lv*3+gauss()*9+R()*10),40,97);const s=clamp(Math.round(16+lv*1.5+(age-14)*6+gauss()*4),8,pt-5);
+ const pt=clamp(Math.round(49+a[5]+lv*1.7+acadLeadBonus(k)+gauss()*9+R()*10),40,97);const s=clamp(Math.round(16+lv*.8+(age-14)*6+gauss()*4),8,pt-5);
  const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pos,a:age,s,pt,fo:0,fi:100,mo:70,c:0,w:0,cl:-1,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0],y:1,ak:k};
  A.pl[p.id]=p;return p}
-function acadWeek(){const A=G.acad;if(!A||G.jl)return;const ns=Math.max(1,G.sched.length);const up=acadUpkeep(),me=acadMerch();if(up)book('Akademien',-Math.round(up/ns));if(me)book('Merchandising Ausland',Math.round(me/ns));
+const acadIntake=k=>{const r=G.acad.r[k];const s=acadStaff(k,'lead');return acadN(r.l)+(s&&s.q>=75?1:0)};
+function acadWeek(){const A=G.acad;if(!A||G.jl)return;acadInit();const ns=Math.max(1,G.sched.length);const up=acadUpkeep(),me=acadMerch(),wg=acadWages();if(up)book('Akademien',-Math.round(up/ns));if(wg)book('Akademie-Personal',-Math.round(wg/ns));if(me)book('Merchandising Ausland',Math.round(me/ns));
  for(const k in A.r){const r=A.r[k];if(!r.b)continue;r.b--;if(r.b>0)continue;const first=!r.l;r.l=r.bl;delete r.bl;
-  if(first){const n=r.l+1;const nw=[];for(let i=0;i<n;i++)nw.push(mkAcad(k,ri(14,17)));news('Die Jugendakademie in '+ACADK(k)[2]+' ist eröffnet! Die ersten '+n+' Talente sind da – bester: '+pname(nw.sort((a,b)=>b.pt-a.pt)[0])+'.','youth')}
+  if(first){const n=acadIntake(k);const nw=[];for(let i=0;i<n;i++)nw.push(mkAcad(k,ri(14,17)));news('Die Jugendakademie in '+ACADK(k)[2]+' ist eröffnet! Die ersten '+n+' Talente sind da – bester: '+pname(nw.sort((a,b)=>b.pt-a.pt)[0])+'. Tipp: Stell einen Akademieleiter und einen Cheftrainer ein.','youth')}
   else news('Die Akademie in '+ACADK(k)[2]+' ist jetzt auf Stufe '+r.l+' ausgebaut.','youth')}
- const gm=youthGrowth();for(const id in A.pl){const p=A.pl[id];const lv=(A.r[p.ak]&&A.r[p.ak].l)||1;const cap=p.pt-Math.max(0,19-p.a)*4;if(p.s<cap)p.s=Math.min(cap,p.s+(p.pt-p.s)*.006*gm*(.8+.15*lv)*(.6+R()*.8))}}
-function acadSeason(){const A=G.acad;if(!A||G.jl)return;const out=[];
+ const gm=youthGrowth();for(const id in A.pl){const p=A.pl[id];const lv=(A.r[p.ak]&&A.r[p.ak].l)||1;const cap=p.pt-Math.max(0,19-p.a)*4;if(p.s<cap)p.s=Math.min(cap,p.s+(p.pt-p.s)*.006*gm*(.85+.06*lv)*acadCoachM(p.ak)*(.6+R()*.8))}}
+function acadSeason(){const A=G.acad;if(!A||G.jl)return;acadInit();const out=[];
  for(const id in A.pl){const p=A.pl[id];p.a++;p.s=Math.round(p.s*10)/10;if(p.a>=19)out.push(p)}
  out.forEach(p=>acadSell(p.id,true));
- const nw=[];for(const k in A.r){const r=A.r[k];if(!r.l)continue;for(let i=0;i<r.l+1;i++)nw.push(mkAcad(k,14))}
+ const nw=[];for(const k in A.r){const r=A.r[k];if(!r.l)continue;const n=acadIntake(k);for(let i=0;i<n;i++)nw.push(mkAcad(k,14))}
  if(nw.length){const b=nw.sort((a,b)=>b.pt-a.pt)[0];news('Neuer Jahrgang in deinen Akademien: '+nw.length+' Talente. Größtes Talent: '+pname(b)+' ('+b.p+', '+ACADK(b.ak)[1]+', '+stars(b).toLocaleString('de-DE')+' Sterne).','youth')}}
 function acadTake(id,up){const A=acadInit();const p=A.pl[id];if(!p)return 'Spieler nicht gefunden.';if(!acadOk(p))return pname(p)+' darf erst mit '+acadMinAge(p)+' Jahren nach Europa wechseln.';
  if(up&&UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
