@@ -198,7 +198,7 @@ function rateSide(S,O,m){
  if(t.tp!=null){M*=1+.015*(t.tp-1);A*=1+.015*(t.br-1)*(t.s==='fluegel'?1.6:1);if(t.br===2&&O.tac&&O.tac.li===0)A*=1.02;if(t.br===0&&t.s==='kurz')M*=1.015;D*=1+.02*(t.li-1);M*=1+.025*(t.bv||0)}
  if(t.s==='konter'){A*=O.tac.a>0?1.06:.98}else if(t.s==='kurz'){M*=1.03;A*=.99}else if(t.s==='lang'){A*=1.02;M*=.98}else if(t.s==='fluegel'){A*=1.02}
  const hb=S.home&&!m.neutral?(S.cid===G.uc&&G.nb&&G.nb.away?1.015:1.035+(S.cid===G.uc&&G.std&&G.std.nbx?(G.std.nbx.pk.hybrid?.004:0)+(G.std.nbx.pk.heiz?.003:0):0)):1;
- const tb=S.cid===G.uc?1+(G.tb||0)+(G.tkn>0?G.tkv||0:0)+.02*stf('ana')+(S.home?.01*stf('gk'):0):1;
+ const tb=S.cid===G.uc?1+(G.tb||0)+(G.tkn>0?G.tkv||0:0)+.02*stf('ana')+.004*facE('ana','video')+(S.home?.01*stf('gk'):0):1;
  return{G:g*hb*tb,D:D*hb*tb,M:M*hb*tb,A:A*hb*tb};
 }
 const TX={
@@ -392,7 +392,7 @@ function sponsorOffers(){
  const cl=UC(),L=UL();const base=Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15;
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
-function startSeasonUser(){gbPay();ownSeason();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money;acadSeason();pcSeason()}
+function startSeasonUser(){gbPay();ownSeason();try{landSeason()}catch(e){}bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money;acadSeason();pcSeason()}
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
@@ -524,15 +524,15 @@ function weeklyTraining(kind,mode){trInit();calInit();
  const a=G.cal.dates[Math.min(G.step,G.sched.length-1)],z=stepEnd(Math.min(G.step,G.sched.length-1));const days=Math.max(1,dDiff(z,a));
  const ses=trSessions(a,z);const exp=days*10/7;const vol=clamp(ses.length/exp,0,1.5);const sh={};for(const k in TR_T)sh[k]=ses.length?ses.filter(x=>x===k).length/ses.length:0;
  G.tw={n:ses.length,vol,sh};
- const inten=G.trainInt;const prep=kind==='V'||kind==='W'?1.25:1;const hall=kind==='W'?1+.06*facL('tc','hall'):1;const gi=[.7,1,1.4][inten],fr=[18,13,8][inten],ir=[.5,1,1.8][inten];
+ const inten=G.trainInt;const prep=kind==='V'||kind==='W'?1.25:1;const hall=kind==='W'?1+.06*facE('tc','hall'):1;const gi=[.7,1,1.4][inten],fr=[18,13,8][inten],ir=[.5,1,1.8][inten];
  const gMix=ses.length?1.3*sh.tech+1*sh.kond+1*sh.takt+1*sh.schuss+.5*sh.regen:0;const rMix=4*sh.kond+10*sh.regen;
  const RT=resTrainG();
  for(const id in G.P){const p=G.P[id];if(p.cl<0)continue;if(mode==='user'&&p.cl!==G.uc)continue;if(mode==='world'&&HU(p.cl))continue;const user=p.cl===G.uc&&!(p.res&&RT);
   let g=(p.res&&RT&&p.cl===G.uc)?RT.g*prep*(p.a>23&&G.res.foc==='jung'?.7:1):(user?1.6*gi*gMix*(.35+.65*vol)*trainMult()*pvEnF()*hall*(1+.25*stf('co'))*(p.p==='TW'?1+.4*stf('tw'):1):1)*prep;let rec=(p.res&&RT&&p.cl===G.uc)?RT.rec:user?fr+rMix+(1-vol)*8+recBonus()+5*stf('ath')+3*stf('ern'):13;
-  if(p.inj>0){p.inj--;if(user&&p.inj>0&&R()<facL('tc','regen')*.08+stf('phy')*.3)p.inj--}
+  if(p.inj>0){p.inj--;if(user&&p.inj>0&&R()<facE('tc','regen')*.08+facE('med','reha')*.07+stf('phy')*.3)p.inj--}
   if(p.a<=24&&p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.0065*g*(.5+R())*eliteF(p.s)*(hasT(p,'lazy')?.7:1));
   else if(p.a>=31)p.s-=.025*(p.a-30)*R()*(user?1.15-.3*Math.min(1,vol)*(1-sh.regen):1);
-  p.fi=clamp(p.fi+rec*(.7+R()*.6),0,100);p.fo*=.92;p.mo+=((user?70+8*stf('psy')+3*stf('zw')+3*stf('tm'):70)-p.mo)*.06;
+  p.fi=clamp(p.fi+rec*(.7+R()*.6),0,100);p.fo*=.92;p.mo+=((user?70+8*stf('psy')+3*stf('zw')+3*stf('tm')+1.2*facE('home','lodge')+.8*facE('home','hotel'):70)-p.mo)*.06;
   if(user){if(R()<.004*ir*vol*injMult()*(hasT(p,'inj')?1.7:hasT(p,'iron')?.4:1)*(1-.35*stf('arzt'))&&p.inj<=0){p.inj=ri(1,4);news(pname(p)+' hat sich im Training verletzt ('+p.inj+' Wo.).','inj')}p.mo=Math.min(100,p.mo+2*sh.regen);if(inten===2)p.mo=Math.max(0,p.mo-.5*vol)}
  }
 }
@@ -831,37 +831,63 @@ function newGame(name,cid){
 // ---- Vereinszustand (bei Spielstart und Vereinswechsel) ----
 const FACA={
  tc:{n:'Trainingscampus',items:{
-  pitch:{n:'Trainingsplätze',max:5,b:250000,d:'Mehr Trainingsfortschritt für alle Profis.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung']},
-  gym:{n:'Fitnessstudio',max:5,b:150000,d:'Weniger Fitnessverlust und weniger Verletzungen.'},
-  regen:{n:'Regenerationsstation',max:5,b:150000,d:'Schnellere Erholung, Verletzte werden schneller fit.'},
-  hall:{n:'Fußballhalle',max:5,b:400000,d:'Trainieren bei jedem Wetter – besonders wertvoll in der Wintervorbereitung.'}}},
- office:{n:'Geschäftsstelle',items:{office:{n:'Geschäftsstelle',max:5,b:300000,d:'Mehr Platz für die Verwaltung: bessere Sponsorenangebote und mehr Verhandlungsgeduld.'}}},
- shop:{n:'Fanshop',items:{shop:{n:'Verkaufsfläche',max:5,b:200000,d:'Je größer der Fanshop, desto mehr Artikel und desto mehr Kundschaft.'}}},
+  pitch:{n:'Trainingsplätze',max:10,b:250000,sz:6,d:'Mehr Trainingsfortschritt für alle Profis.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung','Flutlicht auf allen Plätzen','Spezialfeld für Standards','Sprint- und Koordinationsbahn','Vollüberdachter Platz','Hightech-Campus mit Sensorik']},
+  gym:{n:'Fitnessstudio',max:10,b:150000,sz:2,d:'Weniger Fitnessverlust und weniger Verletzungen.'},
+  regen:{n:'Regenerationsstation',max:10,b:150000,sz:2,d:'Schnellere Erholung, Verletzte werden schneller fit.'},
+  hall:{n:'Fußballhalle',max:10,b:400000,sz:5,d:'Trainieren bei jedem Wetter – besonders wertvoll in der Wintervorbereitung.'}}},
+ med:{n:'Medizinzentrum',items:{
+  smed:{n:'Sportmedizin',max:10,b:220000,sz:2,d:'Weniger Verletzungen durch bessere Vorsorge.'},
+  reha:{n:'Reha-Becken',max:10,b:180000,sz:2,d:'Verletzte kehren schneller zurück.'},
+  kryo:{n:'Kryokammer',max:10,b:160000,sz:1,d:'Schnellere Regeneration der Fitness.'},
+  diag:{n:'Leistungsdiagnostik',max:10,b:200000,sz:1,d:'Gezielteres Training und weniger Überlastungen.'}}},
+ ana:{n:'Analysezentrum',items:{
+  video:{n:'Videoanalyse',max:10,b:180000,sz:1,d:'Bessere Spielvorbereitung: bis zu +3 % Teamstärke.'},
+  data:{n:'Datenabteilung',max:10,b:160000,sz:1,d:'Genauere und schnellere Scoutingberichte.'}}},
+ home:{n:'Unterkünfte',items:{
+  lodge:{n:'Spielerunterkünfte',max:10,b:200000,sz:3,d:'Die Spieler fühlen sich wohl: höhere Moral.'},
+  hotel:{n:'Mannschaftshotel',max:10,b:350000,sz:4,d:'Ruhige Spielvorbereitung: bessere Moral und Erholung.'}}},
+ office:{n:'Geschäftsstelle',items:{office:{n:'Geschäftsstelle',max:10,b:300000,sz:2,d:'Mehr Platz für die Verwaltung: bessere Sponsorenangebote und mehr Verhandlungsgeduld. Ab Stufe 6 eine zusätzliche Baustelle gleichzeitig.'}}},
+ media:{n:'Medienzentrum',items:{
+  media:{n:'Medien- und Vermarktungszentrum',max:10,b:250000,sz:2,d:'Bessere Sponsorenangebote.'},
+  tv:{n:'Vereins-TV',max:10,b:300000,sz:2,d:'Eigener Sender: wöchentliche Einnahmen aus Abos und Werbung.'}}},
+ fan:{n:'Fanbereich',items:{
+  heim:{n:'Vereinsheim',max:10,b:150000,sz:2,d:'Gastronomie: wöchentliche Einnahmen.'},
+  zone:{n:'Fanzone',max:10,b:200000,sz:3,d:'Zufriedenere Fans und mehr Zuschauer.'},
+  park:{n:'Parkhaus',max:10,b:300000,sz:5,d:'Mehr Zuschauer und Parkgebühren.'}}},
+ shop:{n:'Fanshop',items:{shop:{n:'Verkaufsfläche',max:10,b:200000,sz:2,d:'Je größer der Fanshop, desto mehr Artikel und desto mehr Kundschaft.'}}},
  yc:{n:'Jugendcampus',items:{
-  int:{n:'Internat',max:5,b:300000,d:'Mehr Talente pro Jahrgang und höheres Talent.'},
-  pitch:{n:'Trainingsplätze',max:5,b:150000,d:'Schnellere Entwicklung der Nachwuchsspieler.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung']},
-  gym:{n:'Fitnessstudio',max:5,b:100000,d:'Schnellere Entwicklung der Nachwuchsspieler.'},
-  leis:{n:'Freizeitstation',max:5,b:80000,d:'Zufriedene Talente entwickeln sich besser.'},
-  class:{n:'Lehrsäle',max:3,b:120000,d:'Taktikschulung: neue Jahrgänge bringen mehr Talent mit.'},
-  hall:{n:'Fußballhalle',max:3,b:250000,d:'Training bei jedem Wetter für die Jugend.'}}}
+  int:{n:'Internat',max:10,b:300000,sz:3,d:'Mehr Talente pro Jahrgang und höheres Talent.'},
+  pitch:{n:'Trainingsplätze',max:10,b:150000,sz:4,d:'Schnellere Entwicklung der Nachwuchsspieler.',lv:['Rasenplatz','Kunstrasenplatz','Kleinfeldplätze','Torwart-Trainingsplatz','Hybridrasen mit Rasenheizung','Flutlicht auf allen Plätzen','Spezialfeld für Standards','Sprint- und Koordinationsbahn','Vollüberdachter Platz','Hightech-Campus mit Sensorik']},
+  gym:{n:'Fitnessstudio',max:10,b:100000,sz:1,d:'Schnellere Entwicklung der Nachwuchsspieler.'},
+  leis:{n:'Freizeitstation',max:10,b:80000,sz:1,d:'Zufriedene Talente entwickeln sich besser.'},
+  class:{n:'Lehrsäle',max:10,b:120000,sz:1,d:'Taktikschulung: neue Jahrgänge bringen mehr Talent mit.'},
+  hall:{n:'Fußballhalle',max:10,b:250000,sz:3,d:'Training bei jedem Wetter für die Jugend.'},
+  school:{n:'Partnerschule',max:10,b:150000,sz:2,d:'Schule und Fußball unter einem Dach: höheres Talent der Jahrgänge.'},
+  gk:{n:'Torwartschule',max:10,b:120000,sz:2,d:'Schnellere Entwicklung des Nachwuchses, besonders der Torhüter.'},
+  elite:{n:'Leistungszentrum Elite',max:10,b:400000,sz:3,d:'Mehr und bessere Talente pro Jahrgang.'}}},
+ eco:{n:'Nachhaltigkeit',items:{
+  solar:{n:'Solardach',max:10,b:200000,sz:0,d:'Senkt den Unterhalt aller Gebäude (bis zu 30 %).'},
+  water:{n:'Regenwassernutzung',max:10,b:120000,sz:1,d:'Senkt den Unterhalt aller Gebäude (bis zu 19 %).'}}}
 };
+const FAC_OLD=['tc','office','shop','yc'];
+const FAC_LVN=['Basis','Solide','Gut','Modern','Hochwertig','Profi','Spitze','Elite','Weltklasse','Legendär'];
 const ARTICLES=[['trikot','Heimtrikot',25,80,1],['schal','Fanschal',5,18,1.4],['muetze','Wollmütze',4,15,1.1],['tasse','Kaffeetasse',3,12,1],['poster','Mannschaftsposter',1,6,1.5],['ball','Fanball',8,25,.7],['fahne','Vereinsfahne',6,20,.8],['wimpel','Autowimpel',1,5,1.2],['bett','Bettwäsche',15,45,.3],['zwerg','Gartenzwerg im Trikot',7,25,.4]];
 const facL=(a,k)=>(G.fac&&G.fac[a]&&G.fac[a][k])||0;
 function initClubState(){
  const cl=UC();G.std=null;stdInit();staffInit();if(G.fan==null)G.fan=60;const lvl=clamp(Math.round((cl.ts-50)/9),0,4);
- G.fac={};for(const a in FACA){G.fac[a]={};for(const k in FACA[a].items)G.fac[a][k]=Math.min(FACA[a].items[k].max,a==='office'?Math.max(0,lvl-1):lvl)}G.facB={};
+ G.fac={};for(const a in FACA){G.fac[a]={};for(const k in FACA[a].items)G.fac[a][k]=FAC_OLD.includes(a)&&!['school','gk','elite'].includes(k)?Math.min(5,a==='office'?Math.max(0,lvl-1):lvl):0}G.facB={};G.facC=null;G.land=null;facMig();
  G.shop={pr:{},last:{}};ARTICLES.forEach(([k,,,ref])=>G.shop.pr[k]=Math.round(ref*Math.min(1.3,.7+cl.ts/200)));
  G.Y={};for(let a=14;a<=18;a++)for(let k=0;k<4;k++)mkYouth(a);
  G.sp={main:null,ban:[],offers:[],bo:[],stad:null,so:[]};sponsorSeason();
 }
 function wageBill(){let s=0;for(const id of UC().sq.concat(resSq())){const p=P(id);s+=p.ln?p.w*p.ln.ws:p.w}for(const id in G.P){const p=G.P[id];if(p.ln&&p.ln.f===G.uc)s+=p.w*(1-p.ln.ws)}return s}
 // Wirkungen
-const trainMult=()=>1+.05*facL('tc','pitch')+.03*facL('tc','gym')+.02*facL('tc','hall');
-const injMult=()=>Math.max(.5,1.2-.06*facL('tc','gym')-.04*facL('tc','regen'));
-const recBonus=()=>facL('tc','regen')*1.5+facL('tc','gym')*.5;
-const youthGrowth=()=>1+.05*(facL('yc','pitch')+facL('yc','gym'))+.04*facL('yc','hall')+.03*facL('yc','leis');
-const youthIntake=()=>2+Math.floor((facL('yc','int')+facL('yc','class'))/2)+((G.yl||0)>=2?1:0)+(stf('nlz')>=.7?1:0);
-const youthTalent=()=>facL('yc','int')*2+facL('yc','class')*2.5+stf('nlz')*5+stf('cs')*3+((G.nlzr==null?30:G.nlzr)-30)/8;
+const trainMult=()=>1+.05*facE('tc','pitch')+.03*facE('tc','gym')+.02*facE('tc','hall')+.02*facE('med','diag');
+const injMult=()=>Math.max(.35,1.2-.06*facE('tc','gym')-.04*facE('tc','regen')-.03*facE('med','smed')-.02*facE('med','diag'));
+const recBonus=()=>facE('tc','regen')*1.5+facE('tc','gym')*.5+facE('med','kryo')*1.2+facE('home','hotel')*.3;
+const youthGrowth=()=>1+.05*(facE('yc','pitch')+facE('yc','gym'))+.04*facE('yc','hall')+.03*facE('yc','leis')+.02*facE('yc','gk');
+const youthIntake=()=>2+Math.floor((Math.min(5,facE('yc','int'))+Math.min(5,facE('yc','class')))/2)+Math.floor(facE('yc','elite')/3)+((G.yl||0)>=2?1:0)+(stf('nlz')>=.7?1:0);
+const youthTalent=()=>facE('yc','int')*2+facE('yc','class')*2.5+facE('yc','school')*1.5+facE('yc','elite')+stf('nlz')*5+stf('cs')*3+((G.nlzr==null?30:G.nlzr)-30)/8;
 
 // ---- Leihgeschäfte ----
 function loanOptMin(p){const o=C(p.cl);const rank=o?o.sq.map(P).sort((a,b)=>b.s-a.s).indexOf(p):20;return niceRound(pval(p)*(p.a<=21?1.35:p.a<=24?1.2:1.05)*(rank<11?1.15:1))}
@@ -899,12 +925,49 @@ function returnLoans(){for(const id in G.P){const q=G.P[id];if(q.ln&&q.ln.ex&&q.
 
 // ---- Vereinsgelände: Bau ----
 const facScale=()=>clamp(UL().tv/10,.3,6);
-function facCost(a,k){return niceRound(FACA[a].items[k].b*Math.pow(1.8,facL(a,k))*facScale())}
-function facWeeks(a,k){return 4+2*(facL(a,k)+1)}
-function startBuild(a,k){if(G.facB[a])return 'Im '+FACA[a].n+' wird bereits gebaut.';if(facL(a,k)>=FACA[a].items[k].max)return 'Die höchste Ausbaustufe ist erreicht.';const c=facCost(a,k);if(UC().money<c)return 'Dafür fehlt das Geld.';
+function facCost(a,k){return niceRound(FACA[a].items[k].b*Math.pow(1.75,facL(a,k))*facScale())}
+function facWeeks(a,k){const l=facL(a,k);return Math.max(3,Math.round((l<5?4+2*(l+1):14+5*(l-4))*(stf('bau')>=.4?.9:1)))}
+// Migration und Grundwerte
+function facMig(){if(!G.fac)return;for(const a in FACA){if(!G.fac[a])G.fac[a]={};for(const k in FACA[a].items)if(G.fac[a][k]==null)G.fac[a][k]=0}
+ if(!G.facB)G.facB={};if(!G.facC){G.facC={};for(const a in FACA){G.facC[a]={};for(const k in FACA[a].items)G.facC[a][k]=100}}for(const a in FACA){if(!G.facC[a])G.facC[a]={};for(const k in FACA[a].items)if(G.facC[a][k]==null)G.facC[a][k]=100}
+ if(G.land==null)G.land=facUsed()+30;if(!G.landO)G.landO={y:-1,l:[]};if(!G.landP)G.landP=[];if(!G.facNo)G.facNo={}}
+// Wirkung: bis Stufe 5 voll, danach halb; schlechter Zustand mindert die Wirkung
+function facCondM(a,k){const c=G.facC&&G.facC[a]&&G.facC[a][k]!=null?G.facC[a][k]:100;return c>=70?1:.7+.3*c/70}
+function facE(a,k){const l=facL(a,k);if(!l)return 0;return (l<=5?l:5+(l-5)*.5)*facCondM(a,k)}
+const facLvName=(a,k,l)=>{const o=FACA[a].items[k];return l<=0?'nicht gebaut':(o.lv&&o.lv[l-1])||FAC_LVN[l-1]};
+// Fläche
+function facUsed(){let u=0;for(const a in FACA)for(const k in FACA[a].items)u+=facL(a,k)*(FACA[a].items[k].sz||0);for(const a in G.facB||{}){const b=G.facB[a];if(b)u+=FACA[a].items[b.k].sz||0}return u}
+const facFree=()=>(G.land||0)-facUsed();
+// Baukapazität
+const facSlots=()=>1+(stf('bau')>=.4?1:0)+(facL('office','office')>=6?1:0);
+const facActive=()=>Object.values(G.facB||{}).filter(Boolean).length;
+// Unterhalt pro Jahr
+function facUpkeep(){const sc=facScale();let up=0;for(const a in FACA)for(const k in FACA[a].items){const l=facL(a,k);if(l)up+=FACA[a].items[k].b*.13*Math.pow(l,1.25)*sc}
+ return Math.round(up*Math.max(.55,1-.04*facE('eco','solar')-.025*facE('eco','water')))}
+function facRenoCost(a,k){const l=facL(a,k);if(!l)return 0;const c=G.facC[a][k];return niceRound(FACA[a].items[k].b*Math.pow(1.75,l-1)*facScale()*.25*(100-c)/100)}
+function facReno(a,k){facMig();const c=facRenoCost(a,k);if(!c)return 'Nichts zu renovieren.';if(UC().money<c)return 'Dafür fehlt das Geld.';book('Renovierung Gelände',-c);G.facC[a][k]=100;return ''}
+// Grundstücke
+function landSeason(){facMig();const sc=facScale();const n=ri(1,3);G.landO={y:G.y,l:[]};for(let i=0;i<n;i++){const sz=ri(10,40);G.landO.l.push({id:i+1,sz,pr:niceRound(sz*45000*sc*(.8+R()*.5)),w:ri(6,14)})}}
+function landBuy(id){facMig();if(G.landO.y!==G.y)landSeason();const o=G.landO.l.find(x=>x.id===id);if(!o)return 'Dieses Grundstück ist nicht mehr zu haben.';if(UC().money<o.pr)return 'Dafür fehlt das Geld.';
+ book('Grundstückskauf',-o.pr);G.landO.l=G.landO.l.filter(x=>x!==o);G.landP.push({sz:o.sz,w:o.w});news('Grundstück gekauft: '+o.sz+' Flächeneinheiten für '+fmtM(o.pr)+'. Die Baugenehmigung dauert '+o.w+' Wochen.','stadium');return ''}
+// Vorstand
+function facNeedsBoard(c){return !ownBoss()&&!G.mp&&c>Math.max(1.5e6,revEst()*.12)}
+function startBuild(a,k){facMig();if(G.facB[a])return 'Im Bereich '+FACA[a].n+' wird bereits gebaut.';if(facL(a,k)>=FACA[a].items[k].max)return 'Die höchste Ausbaustufe ist erreicht.';
+ if(facActive()>=facSlots())return (facActive()===1?'Es läuft bereits eine Baustelle':'Es laufen bereits '+facActive()+' Baustellen')+' – mehr schafft ihr gerade nicht gleichzeitig. Ein Bauleiter oder eine Geschäftsstelle ab Stufe 6 bringt eine weitere.';
+ const sz=FACA[a].items[k].sz||0;if(sz>facFree())return 'Zu wenig Fläche: gebraucht '+sz+', frei '+facFree()+'. Kaufe ein Grundstück dazu.';
+ const c=facCost(a,k);if(UC().money<c)return 'Dafür fehlt das Geld.';const key=a+':'+k;
+ if(facNeedsBoard(c)){if(G.facNo[key]&&G.facNo[key]>nowDay())return 'Der Vorstand hat dieses Projekt abgelehnt. Frühestens ab '+new Date(G.facNo[key]).toLocaleDateString('de-DE')+' kannst du erneut fragen.';
+  const ch=clamp(.35+(G.conf-50)/60+(UC().money>c*4?.25:0),.1,.95);if(R()>ch){G.facNo[key]=nowDay()+8*7*864e5;return 'Der Vorstand lehnt das Projekt ('+fmtM(c)+') ab – zu teuer im Moment. In 8 Wochen kannst du es erneut vorlegen.'}}
  book('Vereinsgelände',-c);G.facB[a]={k,w:facWeeks(a,k)};return ''}
-function facilityWeek(){const sc=facScale();let up=0;for(const a in FACA)for(const k in FACA[a].items)up+=facL(a,k)*FACA[a].items[k].b*.0025*sc;if(up)book('Unterhalt Gelände',-Math.round(up));
- for(const a in G.facB){const b=G.facB[a];if(!b)continue;b.w--;if(b.w<=0){G.fac[a][b.k]++;news(FACA[a].items[b.k].n+' ('+FACA[a].n+') auf Stufe '+G.fac[a][b.k]+' ausgebaut!','stadium');delete G.facB[a]}}}
+function facilityWeek(){facMig();const sc=facScale();const ns=52;const up=facUpkeep();if(up)book('Unterhalt Gelände',-Math.round(up/ns));
+ const tv=facE('media','tv'),hm=facE('fan','heim'),pk=facE('fan','park');if(tv)book('Vereins-TV',Math.round(FACA.media.items.tv.b*.012*tv*sc));if(hm)book('Vereinsheim',Math.round(FACA.fan.items.heim.b*.012*hm*sc));if(pk)book('Parkhaus',Math.round(FACA.fan.items.park.b*.006*pk*sc));
+ const fz=facE('fan','zone');if(fz)G.fan=clamp(G.fan+.02*fz,0,100);
+ // Abnutzung
+ for(const a in FACA)for(const k in FACA[a].items){const l=facL(a,k);if(!l)continue;let c=G.facC[a][k]-.25;if(c<=0&&l>0){G.fac[a][k]--;c=60;news(FACA[a].items[k].n+' ('+FACA[a].n+') ist so heruntergekommen, dass eine Ausbaustufe verloren ging. Renoviere rechtzeitig!','stadium')}
+  else if(c<40&&G.facC[a][k]>=40)news(FACA[a].items[k].n+' ('+FACA[a].n+') ist in schlechtem Zustand – eine Renovierung wäre fällig.','stadium');G.facC[a][k]=c}
+ // Baugenehmigungen
+ for(const p of G.landP){p.w--;if(p.w<=0){G.land+=p.sz;news('Baugenehmigung erteilt: '+p.sz+' Flächeneinheiten zusätzlich für das Vereinsgelände.','stadium')}}G.landP=G.landP.filter(p=>p.w>0);
+ for(const a in G.facB){const b=G.facB[a];if(!b)continue;b.w--;if(b.w<=0){G.fac[a][b.k]++;G.facC[a][b.k]=100;news(FACA[a].items[b.k].n+' ('+FACA[a].n+') auf Stufe '+G.fac[a][b.k]+' ausgebaut!','stadium');delete G.facB[a]}}}
 
 // ---- Fanshop ----
 const shopArticles=()=>ARTICLES.slice(0,Math.min(ARTICLES.length,2*Math.max(1,facL('shop','shop'))));
@@ -918,7 +981,7 @@ const AGEGRP=a=>a<=14?'U14':a===15?'U15':a===16?'U16':a===17?'U17':'U19';
 function mkYouth(age){
  const cl=UC(),L=UL();const nat=rndNat(cl.c);const pool=NPS[NATPOOL[nat]||'ENG'];
  const pt=clamp(Math.round(50+youthTalent()+(G.yl||0)*2+gauss()*9+R()*10),40,97);
- const s=clamp(Math.round(16+facL('yc','int')+(L.b-55)*.35+(age-14)*6+gauss()*4),8,pt-5);
+ const s=clamp(Math.round(16+facE('yc','int')+(L.b-55)*.35+(age-14)*6+gauss()*4),8,pt-5);
  const p={id:NEXTP++,f:pick(pool[0]),l:pick(pool[1]),n:nat,p:pick(POS),a:age,s,pt,fo:0,fi:100,mo:70,c:0,w:0,cl:-1,inj:0,sus:0,tl:0,st:[0,0,0,0,0,0,0],ct:[0,0],y:1};
  G.Y[p.id]=p;return p;
 }
@@ -1043,9 +1106,9 @@ function pcLend(pid,cid){const p=P(pid);if(!p||p.cl!==G.uc||p.ln)return 'Nicht m
 const BANNAMES=['Getränke Spritzig','Elektro Funke','Pizzeria Bella Napoli','Fahrschule Vollgas','Autowaschanlage Glanzstück','Bäckerei Knusper','Dachdecker Hoch Hinaus','Steuerbüro Zahlenfuchs','Tankstelle Superplus','Gärtnerei Grünfink','Friseur Schnittig','Schuhhaus Leisetritt','Kfz-Werkstatt Schraube','Brillen Durchblick','Druckerei Tintenklecks','Metzgerei Saftig','Umzüge Muskelkraft','Sanitätshaus Fit','Hotel Zur Post','Spielwaren Kunterbunt'];
 const STADNAMES=['Volt AG','Q-Tel','SicherDa','Pixelwerk','Bohnenstark','Rasant Logistik','Hopfenkönig','Weidenglück','Tiefschlaf','Eigenheim','Glanz','Sonnenschein'];
 const banSlots=()=>clamp(6+Math.floor(UC().cap/5000),6,20);
-function spBase(){const cl=UC(),L=UL();return(Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15)*(1+facL('office','office')*.07)*(1+flL()*.02)*(1+.1*stf('mkt'))*(.85+G.fan/100*.3)}
+function spBase(){const cl=UC(),L=UL();return(Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15)*(1+facE('office','office')*.07+facE('media','media')*.05)*(1+flL()*.02)*(1+.1*stf('mkt'))*(.85+G.fan/100*.3)}
 const spVal=(fix,win)=>fix+(win||0)*14;
-const spPat=b=>b+Math.floor(facL('office','office')/2);
+const spPat=b=>b+Math.floor(Math.min(5,facE('office','office'))/2);
 function mkMain(n){const b=spBase()*(.7+R()*.35);const o=Object.assign(mkMainX(n,b),{yrs:ri(1,3),pat:spPat(3),msg:''});o.max=niceRound(spValM(o)*(1.15+R()*.25));return o}
 function mkBan(n){const b=spBase()*.015*(.7+R()*.6);return{n,fix:niceRound(b*.85),win:0,yrs:ri(1,3),max:niceRound(b*(1.1+R()*.3)),pat:spPat(2),msg:''}}
 function mkStad(n){const b=spBase()*.66*(.7+R()*.5)*(.6+UC().cap/60000);return{n:n+' Arena',fix:niceRound(b*.85),win:0,yrs:ri(3,8),max:niceRound(b*(1.1+R()*.3)),pat:spPat(3),msg:''}}
@@ -1453,7 +1516,7 @@ const STD_COMP={L:['Meisterschaft',1],P:['Pokal',1.1],E:['Europapokal',1.35]};
 function stdPr(c){const s=std();if(!c||c==='L'||!STD_COMP[c])return s.pr;if(!s.prc)s.prc={};if(!s.prc[c]){s.prc[c]={};for(const[k]of STD_CAT)s.prc[c][k]=Math.max(1,Math.round(s.pr[k]*STD_COMP[c][1]))}return s.prc[c]}
 function stdGate(opp,mult,comp){
  const s=std(),cl=UC(),L=UL();const PR=stdPr(comp),cf=STD_COMP[comp]?STD_COMP[comp][1]:1;const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
- const nx=s.nbx;const nov=nx?Math.max(0,.15-.05*(G.y-nx.y0)):0;const site=nx?(NB_SITE[nx.site]||[])[4]||0:0;const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb'))*(mult||1)*(1+nov+site)*(nx&&nx.mode==='fert'?.96:1);const cold=stdCold()&&!(nx&&nx.pk.heiz);const awF=G.nb&&G.nb.away?Math.min(1,nbAwayCap()/Math.max(1,cl.cap)):1;
+ const nx=s.nbx;const nov=nx?Math.max(0,.15-.05*(G.y-nx.y0)):0;const site=nx?(NB_SITE[nx.site]||[])[4]||0:0;const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb')+.012*facE('fan','zone')+.015*facE('fan','park'))*(mult||1)*(1+nov+site)*(nx&&nx.mode==='fert'?.96:1);const cold=stdCold()&&!(nx&&nx.pk.heiz);const awF=G.nb&&G.nb.away?Math.min(1,nbAwayCap()/Math.max(1,cl.cap)):1;
  const out={by:{},tot:0,rev:0};
  for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
   const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?(.5+cl.ts/120)*(nx&&nx.pk.biz?1.2:1)*(1+site):1;
@@ -1707,7 +1770,7 @@ const YC_GR=[['U15',14,15,-15],['U17',16,17,-8],['U19',18,18,0]];
 function pois(l){let k=0,p=1;const L=Math.exp(-l);do{k++;p*=R()}while(p>L);return k-1}
 const ycAiStr=(cl,off)=>clamp(cl.ts*.62+off+(cl.ts>70?4:2)+gauss()*3,10,80);
 function ycUserStr(gr){const[k,a0,a1,off]=YC_GR.find(x=>x[0]===gr);const cl=UC();
- const base=cl.ts*.62+off+(facL('yc','pitch')*.8+facL('yc','gym')*.5+facL('yc','hall')*.5)*.6+(G.yl||0)+(typeof stf==='function'?stf('jt')*3:0);
+ const base=cl.ts*.62+off+(facE('yc','pitch')*.8+facE('yc','gym')*.5+facE('yc','hall')*.5)*.6+(G.yl||0)+(typeof stf==='function'?stf('jt')*3:0);
  const tal=Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1).map(p=>p.s).sort((a,b)=>b-a).slice(0,11);
  const v=tal.concat(Array(11-tal.length).fill(base));return v.reduce((s,x)=>s+x,0)/11}
 function ycSetup(){const cl=UC();const L=UL();const R0=L.fx.length;const n=clamp(Math.floor(R0/2)+1,6,12);
@@ -1755,7 +1818,8 @@ const STAFF=[
  ['mkt','Marketingleiter','Verwaltung','Bessere Sponsorenangebote, mehr Fanshop-Umsatz.',110000],
  ['fb','Fanbeauftragter','Verwaltung','Die Fans sind zufriedener, etwas mehr Zuschauer.',45000],
  ['tix','Ticketing-Leiter','Verwaltung','Mehr Zuschauer bei den Heimspielen.',60000],
- ['fin','Finanzchef','Verwaltung','Günstigere Kreditzinsen.',120000]];
+ ['fin','Finanzchef','Verwaltung','Günstigere Kreditzinsen.',120000],
+ ['bau','Bauleiter','Verwaltung','Eine zusätzliche Baustelle gleichzeitig und 10 % kürzere Bauzeiten.',90000]];
 const stf=k=>G.staff&&G.staff[k]&&G.staff[k].cl===G.uc?G.staff[k].q/100*(G.staff[k].crs?.5:1):0;
 const staffLf=()=>clamp(wageBill()/25e6,.12,3);// Mitarbeitergehälter orientieren sich am Gehaltsniveau des Kaders
 function staffWage(k,q){const r=STAFF.find(x=>x[0]===k);return niceRound(r[4]*(.2+Math.pow(q/100,2)*1.1)*staffLf())}
@@ -1886,7 +1950,7 @@ function staffNegEnd(kind,k,i,o){if(kind==='hire'){G.stm[k].splice(i,1);const nx
 // ---------- Scouting ----------
 function scInit(){if(!G.sc)G.sc={k:{},m:[],rep:[],n:0}}
 // Scouting-Abteilung: Chefscout (Hauptgewicht) + Scout. Je besser, desto genauer, schneller und mehr Aufträge gleichzeitig.
-const scPow=()=>clamp(stf('cs')*.75+stf('sc')*.35,0,1);
+const scPow=()=>clamp(stf('cs')*.75+stf('sc')*.35+.04*facE('ana','data'),0,1);
 const scQ=()=>Math.max(.15,scPow());
 const scSlots=()=>1+Math.round(stf('cs')*2.5)+Math.round(stf('sc')*1.5);
 const scWeeks=reg=>Math.max(1,Math.round((reg?3:5)*(1.35-scPow()*.85)));

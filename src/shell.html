@@ -460,6 +460,12 @@ nav.side button.cur{background:#fff;box-shadow:inset 3px 0 0 var(--acc),0 1px 3p
 .agrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.acard.on{border-color:#9fd6af;background:linear-gradient(180deg,#f2fbf5,#fff 60%)}
 @media(max-width:1200px){.agrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.agrid{grid-template-columns:minmax(0,1fr)}}
 .tag.b{background:#e6effc;color:#1d4f9a}
+
+/* ===== Lageplan Vereinsgelände ===== */
+.lmap{display:flex;height:120px;border-radius:12px;overflow:hidden;border:2px solid #1b2430;background:#a9d49c}
+.lblk{display:flex;align-items:flex-end;min-width:0;border-right:2px solid rgba(255,255,255,.7);padding:6px;color:#14202c;font-size:11.5px;line-height:1.2;overflow:hidden}
+.lblk span{overflow:hidden;text-overflow:ellipsis}.lblk.free{background:repeating-linear-gradient(45deg,#cfe8c4 0 8px,#bfe0b2 8px 16px)}.lblk.pend{background:repeating-linear-gradient(45deg,#f2e3a6 0 8px,#e8d27a 8px 16px)}
+@media(max-width:640px){.lmap{height:90px}.lblk{font-size:10px;padding:4px}}
 </style>
 </head>
 <body>
