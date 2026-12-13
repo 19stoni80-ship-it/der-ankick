@@ -501,6 +501,23 @@ nav.side button.cur{background:#fff;box-shadow:inset 3px 0 0 var(--acc),0 1px 3p
 .potmm{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;background:#1b2430;color:#fff;padding:2px 8px;border-radius:999px}
 @media(max-width:1100px){.awgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.potmg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.awgrid,.awgrid.sm{grid-template-columns:minmax(0,1fr)}.potmg{grid-template-columns:repeat(2,minmax(0,1fr))}.nemsc{font-size:38px}.nems b{font-size:19px}.awgala{padding:14px}}
+
+/* ===== Akademien-Weltkarte ===== */
+.amapwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.amap{background:radial-gradient(ellipse at 50% 30%,#16243a,#0b121c 75%);border-radius:16px;padding:14px 16px;color:#fff;overflow:hidden}
+.amaph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.amaph h3{margin:0;color:#fff;font-size:22px}
+.amapl{display:flex;gap:14px;font-size:12.5px;font-weight:600;color:#c9d2dc;flex-wrap:wrap}.amapl i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.amapl i.d{border:1.5px dashed #8a9ab0}
+.wmap{display:block;width:100%;height:auto}.wml{font:700 16px Barlow,sans-serif;fill:#fff;paint-order:stroke;stroke:#0b121c;stroke-width:3px}.wml.off{fill:#c9d2dc}.wml.home{fill:#fff;font-size:14px}.wms{font:500 13.5px Barlow,sans-serif;fill:#9fb0c4;paint-order:stroke;stroke:#0b121c;stroke-width:3px}.wmplus{font:700 12px Barlow,sans-serif;fill:#c9d2dc}
+.wmpin{cursor:pointer}.wmpin:hover .wml,.wmpin.sel .wml{fill:#7ee2a0}.wmpin:focus{outline:none}.wmpin:focus-visible .wml{text-decoration:underline}
+@keyframes wmpulse{0%{stroke-opacity:.9;stroke-width:2}100%{stroke-opacity:0;stroke-width:14}}@keyframes wmdash{to{stroke-dashoffset:-40}}
+.wmpulse{animation:wmpulse 2.2s ease-out infinite}.wmarc{animation:wmdash 1.6s linear infinite}
+@media(prefers-reduced-motion:reduce){.wmpulse,.wmarc{animation:none}}
+.amapf{font-size:12.5px;color:#9fb0c4;margin:4px 0 0}
+.appanel{position:sticky;top:12px}.aplbl{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ok)}.apname{font-family:'Saira Condensed',sans-serif;font-size:30px;font-weight:700;line-height:1}
+.approf{margin:12px 0;padding:10px 12px;border-radius:12px;background:#fff8e1;font-size:13px}
+.aprow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}.aprow:last-of-type{border-bottom:0}.apact{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+@media(max-width:1100px){.amapwrap{grid-template-columns:minmax(0,1fr)}.appanel{position:static}}
+@media(max-width:640px){.wmscroll{overflow-x:auto;margin:0 -12px;padding:0 12px}.wmscroll .wmap{min-width:780px}.amap{padding:12px}}
 </style>
 </head>
 <body>
