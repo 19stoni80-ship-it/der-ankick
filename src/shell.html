@@ -466,6 +466,18 @@ nav.side button.cur{background:#fff;box-shadow:inset 3px 0 0 var(--acc),0 1px 3p
 .lblk{display:flex;align-items:flex-end;min-width:0;border-right:2px solid rgba(255,255,255,.7);padding:6px;color:#14202c;font-size:11.5px;line-height:1.2;overflow:hidden}
 .lblk span{overflow:hidden;text-overflow:ellipsis}.lblk.free{background:repeating-linear-gradient(45deg,#cfe8c4 0 8px,#bfe0b2 8px 16px)}.lblk.pend{background:repeating-linear-gradient(45deg,#f2e3a6 0 8px,#e8d27a 8px 16px)}
 @media(max-width:640px){.lmap{height:90px}.lblk{font-size:10px;padding:4px}}
+
+/* ===== Deadline Day / Auszeichnungen ===== */
+.ddhead{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;background:linear-gradient(135deg,#0f1620,#2a1218);color:#fff;margin:-20px -20px 0;padding:18px 20px;border-radius:12px 12px 0 0}
+.ddhead .mu{color:#c9d2dc}.ddtag{display:inline-block;background:#e0262f;color:#fff;font-weight:800;letter-spacing:2px;font-size:12px;padding:3px 8px;border-radius:6px;animation:ddp 1.2s infinite}
+@keyframes ddp{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.ddtag{animation:none}}
+.ddclock{font-family:'Teko',monospace;font-size:46px;font-weight:700;line-height:1;background:#000;color:#ff5a5a;padding:6px 14px;border-radius:10px;font-variant-numeric:tabular-nums}
+.ddlist{max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.ddrow{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line,#e2e6ec);border-radius:10px;background:#fff}.ddrow.exp,.ddrow.no{opacity:.5}.ddrow.ok{background:#eef8f1;border-color:#a8dbb6}
+.ddt{font-variant-numeric:tabular-nums;font-weight:700;color:#c0392b;min-width:44px}
+.awrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#e7ebf0)}.awrow:last-of-type{border-bottom:0}.awrow.me{background:#f2fbf5;margin:0 -8px;padding:8px}
+.awic{font-size:22px;width:30px;text-align:center}
+@media(max-width:640px){.ddhead{flex-direction:column}.ddclock{font-size:36px}.ddrow{flex-wrap:wrap}.ddrow>div{flex:1 1 100%!important;order:3}.ddrow>.btn,.ddrow>.tag:last-child{order:2;margin-left:auto}}
 </style>
 </head>
 <body>
