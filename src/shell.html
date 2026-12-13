@@ -521,6 +521,20 @@ nav.side button.cur{background:#fff;box-shadow:inset 3px 0 0 var(--acc),0 1px 3p
 
 .apstaff{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}.qbar{height:6px;border-radius:3px;background:#eef1f5;margin:4px 0 2px;max-width:160px;overflow:hidden}.qbar i{display:block;height:100%;border-radius:3px}
 .apcand{background:#f6f8fb;border-radius:10px;padding:4px 10px;margin:4px 0 8px}.appanel .pips i{width:auto;flex:1;margin-right:3px}
+
+/* ===== Campus ===== */
+.cswrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.campus{display:block;width:100%;height:auto;border-radius:10px}.csscroll{overflow:hidden}
+.csb{cursor:pointer}.csb:hover circle,.csb:focus-visible circle{stroke:#18212c;stroke-width:3}.csb:focus{outline:none}
+.csbt{font:700 14px 'Saira Condensed',sans-serif;fill:#fff}.cslab{font:700 12px Barlow,sans-serif;fill:#fff}.cssale{font:800 11px Barlow,sans-serif;fill:#18212c}.cssale2{font:500 11px Barlow,sans-serif;fill:#5b6573}
+.csfree{font:700 12.5px Barlow,sans-serif;fill:#2d5a22}.cslot{font:700 10.5px Barlow,sans-serif;fill:#6b5a3a}
+.csbau{background:linear-gradient(135deg,#2a2410,#0f1620);color:#fff;border-radius:16px;padding:16px}.csbk{font-size:11px;font-weight:800;letter-spacing:.15em;color:#f2c94c}
+.csprog{height:12px;border-radius:6px;background:#33404f;margin:8px 0;overflow:hidden}.csprog i{display:block;height:100%;background:repeating-linear-gradient(45deg,#f2c94c 0 10px,#e0a800 10px 20px)}
+.csslot{flex:1;border:1.5px dashed #5b6b80;border-radius:10px;padding:9px;font-size:12.5px;font-weight:600;color:#9fb0c4;text-align:center}.csslot.lock{border-color:#3a4656;color:#5b6b80}
+.csland{display:flex;height:22px;border-radius:11px;overflow:hidden;margin:6px 0}.csland i.free{background:repeating-linear-gradient(45deg,#e6efd9 0 6px,#d6e3c4 6px 12px)}.csland i.pend{background:repeating-linear-gradient(45deg,#f2e3a6 0 6px,#e8d27a 6px 12px)}
+.csrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5;cursor:pointer}.csrow:hover b{color:var(--acc2)}.csic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:16px;flex:none}
+@media(max-width:1100px){.cswrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.csscroll{overflow-x:auto}.csscroll .campus{min-width:760px}}
 </style>
 </head>
 <body>

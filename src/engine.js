@@ -968,7 +968,7 @@ function startBuild(a,k){facMig();if(G.facB[a])return 'Im Bereich '+FACA[a].n+' 
  const c=facCost(a,k);if(UC().money<c)return 'Dafür fehlt das Geld.';const key=a+':'+k;
  if(facNeedsBoard(c)){if(G.facNo[key]&&G.facNo[key]>nowDay())return 'Der Vorstand hat dieses Projekt abgelehnt. Frühestens ab '+new Date(G.facNo[key]).toLocaleDateString('de-DE')+' kannst du erneut fragen.';
   const ch=clamp(.35+(G.conf-50)/60+(UC().money>c*4?.25:0),.1,.95);if(R()>ch){G.facNo[key]=nowDay()+8*7*864e5;return 'Der Vorstand lehnt das Projekt ('+fmtM(c)+') ab – zu teuer im Moment. In 8 Wochen kannst du es erneut vorlegen.'}}
- book('Vereinsgelände',-c);G.facB[a]={k,w:facWeeks(a,k)};return ''}
+ book('Vereinsgelände',-c);{const w=facWeeks(a,k);G.facB[a]={k,w,w0:w}};return ''}
 function facilityWeek(){facMig();const sc=facScale();const ns=52;const up=facUpkeep();if(up)book('Unterhalt Gelände',-Math.round(up/ns));
  const tv=facE('media','tv'),hm=facE('fan','heim'),pk=facE('fan','park');if(tv)book('Vereins-TV',Math.round(FACA.media.items.tv.b*.012*tv*sc));if(hm)book('Vereinsheim',Math.round(FACA.fan.items.heim.b*.012*hm*sc));if(pk)book('Parkhaus',Math.round(FACA.fan.items.park.b*.006*pk*sc));
  const fz=facE('fan','zone');if(fz)G.fan=clamp(G.fan+.02*fz,0,100);
