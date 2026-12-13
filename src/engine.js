@@ -392,7 +392,7 @@ function sponsorOffers(){
  const cl=UC(),L=UL();const base=Math.pow(1.2,cl.ts-50)*50000+L.tv*1e6*.15;
  return shuffle(SPONSORS.slice()).slice(0,3).map((n,i)=>{const f=[1,.8,.62][i]*(.9+R()*.2);return{n,fix:niceRound(base*f),win:niceRound(base*(1.25-f)*.06)}});
 }
-function startSeasonUser(){gbPay();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money;acadSeason();pcSeason()}
+function startSeasonUser(){gbPay();ownSeason();bilClose();ycFinish();nbSeason();if(G.fac)staffSeason();G.fin={};G.finY=G.y;G.finOpen=UC().money;acadSeason();pcSeason()}
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
@@ -500,7 +500,7 @@ function finishStep(userRes){
  if(!G.mp&&st.k==='L')coachWeek();
  if(G.conf<=20&&!G.warned){G.warned=1;news('ULTIMATUM: Der Vorstand verliert die Geduld. Ohne Besserung droht die Entlassung!','board')}
  if(G.conf>35)G.warned=0;
- if(G.conf<=6&&!G.mp)G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
+ if(G.conf<=6&&!G.mp&&!ownBoss())G.fired=true;if(G.mp)G.conf=Math.max(G.conf,7);
  if(!G.devS)devSnap();G.step++;CUR_COMP=null;try{if(!G.mh||G.mh.y!==G.y)G.mh={y:G.y,v:[]};G.mh.v[G.step]=Math.round(UC().money)}catch(e){}if(!G.jl)try{derbyPre()}catch(e){}{const nx=G.sched[G.step];if(nx&&nx.k==='W'&&nx.w===0)try{rep.dev=devMake('W')}catch(e){}}if(G.sched[G.step]&&G.sched[G.step].k==='L')tvLeagueLive(UL(),true);
  if(G.step>=G.sched.length)rep.seasonEnd=true;else execPending();
  tasksAfter();
@@ -537,7 +537,7 @@ function weeklyTraining(kind,mode){trInit();calInit();
  }
 }
 // ---- Transfers ----
-function askPrice(p){const v=askPrice0(p);return p.cl!==G.uc&&pcOf(p.cl)?niceRound(v*PC_DISC):v}
+function askPrice(p){const v=askPrice0(p);if(p.cl===G.uc||p.cl<0)return v;const o=ownPct(p.cl);if(o>=50)return niceRound(v*.8);if(o>=10||pcOf(p.cl))return niceRound(v*(o>=10?.9:PC_DISC));return v}
 function askPrice0(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
 function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1)*(cid===G.uc?1+(G.succ||0):1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
 // ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
@@ -934,6 +934,33 @@ function youthSeason(){
 function promoteYouth(id){const p=G.Y[id];if(!p)return 'Spieler nicht gefunden.';if(p.a<16)return 'Erst ab 16 Jahren darf ein Spieler in die Kampfmannschaft.';if(UC().sq.length>=32)return 'Der Kader ist voll (max. 32).';
  delete G.Y[id];delete p.y;p.cl=-1;p.c=G.y+3;p.w=Math.max(12000,niceRound(wageFor(p)*.6));p.mo=85;G.P[id]=p;moveP(p,G.uc,{t:'youth'});news(pname(p)+' wird aus der Jugend in die Kampfmannschaft geholt.','youth');return ''}
 function releaseYouth(id){delete G.Y[id]}
+// ================= Beteiligungen und Übernahme (privat gekauft) =================
+// G.own.h[cid]={p:Prozent,inv:investiert,div:erhaltene Ausschüttungen,m0:Kontostand zum Saisonstart,y0}
+function ownInit(){if(!G.own)G.own={h:{}};return G.own}
+const ownPct=cid=>(G.own&&G.own.h[cid]&&G.own.h[cid].p)||0;
+const ownBoss=()=>!G.jl&&G.uc!=null&&ownPct(G.uc)>=50;
+function clubVal(c){if(!c)return 0;const sq=c.sq.reduce((s,id)=>{const p=P(id);return s+(p?pval(p):0)},0);return niceRound(Math.max(5e5,sq*.25+(c.cap||5000)*120+Math.max(0,c.money)*.5+aiWB(c)*.5))}
+function ownPrice(cid,to){const c=C(cid);const cur=ownPct(cid);if(to<=cur)return 0;const v=clubVal(c);return niceRound(v*(to-cur)/100*(cur<50&&to>=50?1.25:1))}
+function ownBuy(cid,to){const O=ownInit();const c=C(cid);if(!c)return 'Verein nicht gefunden.';to=clamp(Math.round(+to||0),1,100);const cur=ownPct(cid);if(to<=cur)return 'Du besitzt schon '+cur+' %.';
+ const pr=ownPrice(cid,to);const V=pvEnsure();if(V.cash<pr)return 'Dafür reicht dein Privatvermögen nicht (Bargeld '+fmtM(V.cash)+', nötig '+fmtM(pr)+').';
+ pvOut(pr,'Anteile '+c.name+' ('+cur+' → '+to+' %)');const h=O.h[cid]||(O.h[cid]={p:0,inv:0,div:0,m0:c.money,y0:G.y});h.p=to;h.inv+=pr;
+ news(to===100?'Übernahme perfekt: Dir gehört '+c.name+' jetzt komplett ('+fmtM(pr)+').':cur<50&&to>=50?'Du bist jetzt Mehrheitseigentümer von '+c.name+' ('+to+' %, '+fmtM(pr)+').':'Du hast Anteile an '+c.name+' gekauft: jetzt '+to+' % ('+fmtM(pr)+').','board');return ''}
+function ownSell(cid){const O=ownInit();const h=O.h[cid];if(!h)return 0;const c=C(cid);const v=niceRound(clubVal(c)*h.p/100*.9);const V=pvEnsure();V.cash+=v;pvLog('Verkauf Anteile '+c.name+' ('+h.p+' %)',v);delete O.h[cid];news('Du hast deine '+h.p+' % an '+c.name+' für '+fmtM(v)+' verkauft.','board');return v}
+function ownInject(cid,v){const c=C(cid);const V=pvEnsure();v=Math.round(+v||0);if(ownPct(cid)<50)return 'Nur als Mehrheitseigentümer.';if(v<=0)return 'Betrag fehlt.';if(V.cash<v)return 'Nicht genug Bargeld.';
+ pvOut(v,'Zuschuss an '+c.name);if(cid===G.uc&&!G.jl)book('Zuschuss Eigentümer',v);else c.money+=v;news('Du schießt '+c.name+' '+fmtM(v)+' zu.','board');return ''}
+function ownTake(cid,v){const c=C(cid);v=Math.round(+v||0);if(ownPct(cid)<50)return 'Nur als Mehrheitseigentümer.';const mx=Math.max(0,Math.round(c.money*.5));if(v<=0||v>mx)return 'Höchstens die Hälfte des Kontostands ('+fmtM(mx)+') kann entnommen werden.';
+ if(cid===G.uc&&!G.jl)book('Entnahme Eigentümer',-v);else c.money-=v;const h=G.own.h[cid];h.div+=v;pvIn(v,'Entnahme '+c.name);news('Du entnimmst '+c.name+' '+fmtM(v)+'.','board');return ''}
+// Saisonende: Ausschüttung (40 % des Gewinns, anteilig); Gewinn des eigenen Vereins aus den Finanzen, sonst aus dem Kontostand
+function ownSeason(){const O=G.own;if(!O)return;for(const k in O.h){const cid=+k,h=O.h[k],c=C(cid);if(!c){delete O.h[k];continue}
+  const pr=cid===G.uc&&!G.jl?gbProfit(G.fin):c.money-(h.m0??c.money);h.lp=pr;if(pr>0){const d=Math.round(pr*.4*h.p/100);if(cid===G.uc&&!G.jl)book('Ausschüttung Eigentümer',-d);else c.money-=d;h.div+=d;pvIn(d,'Ausschüttung '+c.name);news('Ausschüttung von '+c.name+': '+fmtM(d)+' für deine '+h.p+' % (Gewinn '+fmtM(pr)+').','board')}
+  h.m0=c.money}}
+function ownVal(){const O=G.own;if(!O)return 0;let s=0;for(const k in O.h)s+=clubVal(C(+k))*O.h[k].p/100;return Math.round(s)}
+// Selbst als Trainer einsetzen (nur als Mehrheitseigentümer)
+function ownCoach(cid,wage){if(ownPct(cid)<50)return 'Nur als Mehrheitseigentümer.';if(G.uc===cid&&!G.jl)return 'Du bist hier schon Trainer.';if(G.mp)return 'Im Mehrspielermodus nicht möglich.';
+ const wasJl=!!G.jl,old=G.uc,oldName=wasJl||old==null?'':UC().name;if(!G.car)G.car=wasJl||old==null?[]:[{cid:old,club:oldName,y:G.y0||G.y,how:'Start'}];
+ G.jl=null;G.jlq=[];takeJob(cid);G.mc={y:G.y+3,w:Math.round(+wage||mcWage()),off:null,ask:0,bo:{}};G.conf=80;G.car.push({cid,club:UC().name,y:G.y,how:'als Eigentümer',from:oldName||undefined});
+ news('Als Mehrheitseigentümer setzt du dich selbst als Trainer von '+UC().name+' ein.','board');return ''}
+
 // ================= Jugendakademien weltweit =================
 // [Schlüssel, Region, Standort, Nationalitäten, Positionsgewichte, Talentbonus, Baukosten, Unterhalt/Jahr (Stufe 1), Merchandising/Jahr (Stufe 1), Profil]
 const ACAD=[
@@ -1119,6 +1146,8 @@ function euDraw(ids,nPots,q,NR){
  return roundRobin(ids,false).slice(0,NR);
 }
 function euSetup(lists){
+ try{if(G.own){const ks=['cl','el','ecl'];for(let i=0;i<ks.length;i++){const L=lists[ks[i]];if(!L)continue;const mine=L.slice(0,36).filter(id=>ownPct(id)>=50||(id===G.uc&&ownBoss()));if(mine.length<2)continue;
+  const keep=mine.sort((a,b)=>(b===G.uc)-(a===G.uc)||C(b).ts-C(a).ts)[0];for(const id of mine){if(id===keep)continue;lists[ks[i]]=lists[ks[i]].filter(x=>x!==id);if(i<2){lists[ks[i+1]]=[id,...lists[ks[i+1]]];news(C(id).name+' darf wegen der Mehrfachbeteiligungs-Regel nicht in der '+EU_NAMES[ks[i]]+' spielen und rückt in die '+EU_NAMES[ks[i+1]]+'.','cup')}else news(C(id).name+' darf wegen der Mehrfachbeteiligungs-Regel nicht in der '+EU_NAMES[ks[i]]+' starten.','cup')}}}}catch(e){}
  G.eu={y:G.y,ev:0,bg:true,cp:{},comps:{}};
  for(const k of['cl','el','ecl']){const ids=lists[k].slice(0,36);const nP=k==='ecl'?6:4,NR=k==='ecl'?6:8;
   const comp={k,n:EU_NAMES[k],ids,rounds:euDraw(ids,nP,k==='ecl'?1:2,NR),r:0,tbl:{},res:[],ko:[],win:null};ids.forEach(id=>comp.tbl[id]=[0,0,0,0,0,0,0]);G.eu.comps[k]=comp}
@@ -1817,7 +1846,7 @@ const mcWage=()=>niceRound(staffLf()*250000*(1+((G.mrep||30)-30)/200));
 function mcNew(yrs){G.mc={y:G.y+(yrs||ri(2,3))-1,w:mcWage(),off:null,ask:0}}
 function mcWeek(){if(G.jl)return;if(!G.mc)mcNew(2);const ns=G.sched.length;book('Trainergehalt',-Math.round(G.mc.w/ns));
  if(G.mc.y===G.y&&!G.mc.off&&G.step>ns*.6&&G.conf>=50){mcOffer();news('Der Vorstand bietet dir eine Vertragsverlängerung an – Details in den News.','board')}
- else if(!G.mc.off&&G.mc.y>G.y&&G.conf>=50&&G.mc.rn!==G.y&&G.step>ns*.3&&mcMarket()>G.mc.w*1.35){G.mc.rn=G.y;mcOffer();news('Andere Vereine sind an dir interessiert – der Vorstand will dich halten und bietet einen neuen, besser dotierten Vertrag an.','board')}}
+ else if(!ownBoss()&&!G.mc.off&&G.mc.y>G.y&&G.conf>=50&&G.mc.rn!==G.y&&G.step>ns*.3&&mcMarket()>G.mc.w*1.35){G.mc.rn=G.y;mcOffer();news('Andere Vereine sind an dir interessiert – der Vorstand will dich halten und bietet einen neuen, besser dotierten Vertrag an.','board')}}
 // Marktwert eines Trainers mit deinem Ruf bei einem Verein (wie bei Jobangeboten anderer Klubs)
 function coachMkt(id){const c=C(id);const wb=id===G.uc?wageBill():aiWB(c);return niceRound(clamp(wb/25e6,.12,3)*250000*(1+((G.mrep||30)-30)/200))}
 // Wie begehrt du gerade bist: Anfragen anderer Vereine in dieser und der letzten Saison
@@ -2377,7 +2406,7 @@ function trbSet(when){const v=trbCalc();const old=G.trb;
  if(when==='W'&&old&&old.y===G.y){const rest=trbLeft();const nv=Math.max(rest,niceRound(v*.5));delete old.pb;old.pn=0;old.v=old.used-old.sale+nv;old.ask=0;news('Winter-Transferbudget: Der Vorstand gibt '+fmtM(nv)+' frei.','board');return}
  G.trb={y:G.y,v,used:0,sale:0,ask:0};news('Transferbudget '+seasonLbl(G.y)+': Der Vorstand gibt '+fmtM(v)+' frei. Verkäufe erhöhen das Budget um die Hälfte der Ablöse.','board')}
 function trbPb(){const t=G.trb;if(!t||!t.pb)return null;const pb=t.pb,p=P(pb.pid);const alive=p&&p.cl!==G.uc&&(pb.exp>=G.step||p.pend||dealOf(pb.pid));if(alive)return pb;if(!(p&&p.cl===G.uc))t.v-=pb.v;delete t.pb;return null}
-function trbLeft(){if(!G.trb)return Infinity;const t=G.trb;const pb=trbPb();return Math.max(0,t.v+t.sale-t.used-(pb?pb.v:0))}
+function trbLeft(){if(ownBoss())return Math.max(0,UC().money);if(!G.trb)return Infinity;const t=G.trb;const pb=trbPb();return Math.max(0,t.v+t.sale-t.used-(pb?pb.v:0))}
 function trbLeftFor(pid){const pb=trbPb();return trbLeft()+(pb&&pb.pid===pid?pb.v:0)}
 function trbPlayer(pid,fee){const t=G.trb,p=P(pid),cl=UC();if(!t||!p||p.cl<0||p.cl===G.uc)return{ok:0,msg:'Nicht möglich.'};fee=Math.round(fee||0);if(fee<=0)return{ok:0,msg:'Gib zuerst die Ablöse ein, die du bieten willst.'};
  t.pa=t.pa||{};if(t.pa[pid]===G.step)return{ok:0,msg:'Der Vorstand hat heute schon über '+pname(p)+' entschieden.'};const pb=trbPb();if(pb&&pb.pid!==pid)return{ok:0,msg:'Der Vorstand hat schon Geld für '+pname(P(pb.pid))+' freigegeben. Erst wenn dieser Transfer erledigt oder geplatzt ist, gibt es eine weitere Freigabe.'};
@@ -2635,7 +2664,7 @@ function pvLog(t,v){const V=G.pv;V.led.unshift({y:G.y,w:G.step,t,v:Math.round(v)
 function pvIn(gross,t){const V=pvEnsure();const tax=pvCo()[1];const net=Math.round(gross*(1-tax));V.cash+=net;pvLog(t+' (brutto '+fmtM(gross)+', '+Math.round(tax*100)+' % Steuern)',net);return net}
 function pvOut(v,t){const V=pvEnsure();V.cash-=Math.round(v);pvLog(t,-v)}
 const pvPropVal=()=>G.pv.props.reduce((s,p)=>s+p.val,0),pvItemVal=()=>G.pv.items.reduce((s,i)=>s+i.val,0),pvFundVal=()=>Math.round(G.pv.fund.u*G.pv.fund.nav);
-function pvWorth(){const V=pvEnsure();return V.cash+V.sav+pvFundVal()+pvPropVal()+pvItemVal()}
+function pvWorth(){const V=pvEnsure();return V.cash+V.sav+pvFundVal()+pvPropVal()+pvItemVal()+ownVal()}
 function pvRec(){const V=G.pv;V.h.push([G.y,G.step,Math.round(pvWorth())]);if(V.h.length>400)V.h.splice(0,V.h.length-400)}
 const pvLux=()=>{const V=pvEnsure();let l=V.items.reduce((s,i)=>s+(PV_ITEMS.find(x=>x[0]===i.t)||[0,0,0,0,0])[4],0);if(V.home.k==='rent')l+=(PV_RENT.find(r=>r[0]===V.home.t)||[0,0,0,0])[3];else{const p=V.props.find(x=>x.id===V.home.id);if(p)l+=(PV_BUY.find(b=>b[0]===p.t)||[0,0,0,0])[3]}return l};
 // Wie passt ein Statussymbol zum Verein? -1 bodenständig, +1 glamourös, 0 neutral
