@@ -1746,7 +1746,7 @@ function jobOffers(better){
  const cur=UC();const ban=G.fireBan||{};const cand=G.C.filter(c=>c.id!==G.uc&&!c.guest&&c.lg!=null&&!isReserve(c)&&!(ban[c.id]>=G.y-1)&&(better?c.ts>cur.ts+2&&c.ts<cur.ts+12:c.ts<cur.ts-1&&c.ts>cur.ts-14));
  return shuffle(cand).slice(0,3).map(c=>c.id);
 }
-function takeJob(cid){G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;}
+function takeJob(cid){if(G.inv&&G.inv.cid==null&&G.uc!=null&&!G.jl)G.inv.cid=G.uc;G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;}
 
 // ---- Ereignisse im Anstoss-Stil ----
 const EVENTS=[
@@ -1797,7 +1797,7 @@ function teamMo(d){UC().sq.forEach(id=>{const p=P(id);p.mo=clamp(p.mo+d,0,100)})
 function teamFit(d){UC().sq.forEach(id=>{const p=P(id);p.fi=clamp(p.fi+d,0,100)})}
 const EV_HEAL=EVENTS.findIndex(f=>String(f).includes('Wunderheiler'));const EV_INV=EVENTS.length-1;
 function makeEvent(){const cl=UC();const ps=cl.sq.map(P).filter(p=>p.inj<=0);if(!ps.length)return null;const last=G.evLast||[];const inj=cl.sq.map(P).some(p=>p.inj>0);
- const w=EVENTS.map((f,i)=>last.includes(i)?0:i===EV_HEAL?(inj&&G.evHeal!==G.y?.15:0):i===EV_INV?(G.inv||ownBoss()||G.mp||G.invAsk===G.y||G.y-(G.invNo||-9)<2?0:.4):1);
+ const w=EVENTS.map((f,i)=>last.includes(i)?0:i===EV_HEAL?(inj&&G.evHeal!==G.y?.15:0):i===EV_INV?(invCur()||ownBoss()||G.mp||G.invAsk===G.y||G.y-(G.invNo||-9)<2?0:.4):1);
  const tot=w.reduce((a,b)=>a+b,0);if(!tot)return null;let x=R()*tot,i=0;for(;i<w.length;i++){x-=w[i];if(x<=0)break}i=Math.min(i,EVENTS.length-1);
  G.evLast=[i,...last].slice(0,8);if(i===EV_HEAL)G.evHeal=G.y;const ev={i,pid:pick(ps).id};if(i===EV_INV){G.invAsk=G.y;ev.inv=invMake()}return ev}
 function evalEvent(ev){const c={p:P(ev.pid),m:niceRound(Math.max(5000,Math.pow(1.15,UC().ts-50)*8000)),ev};return EVENTS[ev.i](c)}
@@ -2043,10 +2043,11 @@ function awardsSeason(champs,euw){const aw={y:G.y,coach:{},list:[]};const top=G.
 const INV_N=['Alpenländische Sportholding','Gulf Sports Capital','Nordic Football Ventures','Pacific Star Investments','Atlantic Sports Group','Rheinische Beteiligungs-AG','Iberia Capital Partners','Silver Lake Football'];
 function invMake(){const me=UC();const pct=pick([10,15,20,25,30,40,49]);const v=clubVal(me);const amt=niceRound(v*pct/100*(1.1+R()*.5));const cond=pick(['div','press','star']);return{n:pick(INV_N),pct,amt,cond,tried:0}}
 const INV_COND={div:'jedes Jahr '+40+' % des Gewinns anteilig als Ausschüttung',press:'ein ehrgeizigeres Saisonziel – verfehlst du es, ist der Vorstand doppelt verärgert',star:'Mitsprache bei Verkäufen: Verkaufst du einen der 3 besten Spieler, will er eine Entschädigung von 10 % der Ablöse'};
-function invAccept(o){book('Investor',o.amt);G.inv={n:o.n,pct:o.pct,y:G.y,cond:o.cond,amt:o.amt};news(o.n+' steigt mit '+o.pct+' % bei '+UC().name+' ein und zahlt '+fmtM(o.amt)+'.','board');G.conf=clamp(G.conf+4,0,100)}
-function invSeason(prof,ok){const I=G.inv;if(!I||G.jl)return;if(I.cond==='div'&&prof>0){const d=Math.round(prof*.4*I.pct/100);book('Ausschüttung Investor',-d);news('Ausschüttung an den Investor '+I.n+': '+fmtM(d)+'.','board')}
+const invCur=()=>G.inv&&(G.inv.cid==null||G.inv.cid===G.uc)&&!G.jl?G.inv:null;
+function invAccept(o){book('Investor',o.amt);G.inv={n:o.n,pct:o.pct,y:G.y,cond:o.cond,amt:o.amt,cid:G.uc};news(o.n+' steigt mit '+o.pct+' % bei '+UC().name+' ein und zahlt '+fmtM(o.amt)+'.','board');G.conf=clamp(G.conf+4,0,100)}
+function invSeason(prof,ok){const I=invCur();if(!I)return;if(I.cond==='div'&&prof>0){const d=Math.round(prof*.4*I.pct/100);book('Ausschüttung Investor',-d);news('Ausschüttung an den Investor '+I.n+': '+fmtM(d)+'.','board')}
  if(I.cond==='press'&&!ok){G.conf=clamp(G.conf-10,0,100);news('Der Investor '+I.n+' ist über das verfehlte Saisonziel verärgert und macht Druck beim Vorstand.','board')}}
-function invSale(p,fee){const I=G.inv;if(!I||I.cond!=='star'||G.jl)return;const top=UC().sq.map(P).concat([p]).filter(Boolean).sort((a,b)=>b.s-a.s).slice(0,3);if(!top.includes(p))return;const c=niceRound(fee*.1);book('Entschädigung Investor',-c);news('Der Investor '+I.n+' erhält für den Verkauf von '+pname(p)+' eine Entschädigung von '+fmtM(c)+'.','board')}
+function invSale(p,fee){const I=invCur();if(!I||I.cond!=='star')return;const top=UC().sq.map(P).concat([p]).filter(Boolean).sort((a,b)=>b.s-a.s).slice(0,3);if(!top.includes(p))return;const c=niceRound(fee*.1);book('Entschädigung Investor',-c);news('Der Investor '+I.n+' erhält für den Verkauf von '+pname(p)+' eine Entschädigung von '+fmtM(c)+'.','board')}
 
 // ================= Deadline Day =================
 function ddDue(){return !G.mp&&!G.jl&&!G.ended&&G.step+1<G.sched.length&&windowOpen(G.step)&&!windowOpen(G.step+1)&&G.ddY!==G.y+':'+G.step}
@@ -2055,11 +2056,11 @@ function ddMake(){const me=UC();const ev=[];const mine=me.sq.map(P).filter(p=>p&
  const sellers=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id)&&c.sq.length>18);
  const n=ri(9,13);let t=9*60;
  for(let i=0;i<n;i++){t+=ri(25,85);if(t>23*60+50)t=23*60+50;const r=R();
-  if(r<.45&&mine.length){const p=pick(mine.slice(0,16));const bs=buyers.filter(c=>c.ts>=p.s-6&&c.money>askPrice0(p)*.8);if(!bs.length)continue;const b=pick(bs);const fee=niceRound(askPrice0(p)*(.95+R()*.35));ev.push({k:'sell',t,pid:p.id,cid:b.id,fee})}
+  if(r<.45&&mine.length){const p=pick(mine.slice(0,16));const fee=niceRound(askPrice0(p)*(.95+R()*.35));const bs=buyers.filter(c=>c.ts>=p.s-6&&c.money>=fee);if(!bs.length)continue;const b=pick(bs);ev.push({k:'sell',t,pid:p.id,cid:b.id,fee})}
   else{const c=pick(sellers);if(!c)continue;const ps=c.sq.map(P).filter(p=>p&&!p.ln&&p.a<=31&&p.s>=me.ts-6&&p.s<=me.ts+10);if(!ps.length)continue;const p=pick(ps);const fee=niceRound(askPrice0(p)*(.5+R()*.3));ev.push({k:'buy',t,pid:p.id,cid:c.id,fee,w:niceRound(playerDemand(p,G.uc))})}}
  ev.sort((a,b)=>a.t-b.t);return ev}
 function ddSell(e){const p=P(e.pid);if(!p||p.cl!==G.uc)return 'Nicht mehr möglich.';if(C(e.cid).money<e.fee)return C(e.cid).name+' kann sich das nicht mehr leisten.';sellTo(p.id,e.cid,e.fee);news('Deadline Day: '+pname(p)+' wechselt für '+fmtM(e.fee)+' zu '+C(e.cid).name+'.','transfer');return ''}
-function ddBuy(e){const p=P(e.pid);const me=UC();if(!p||p.cl!==e.cid)return 'Nicht mehr möglich.';if(me.sq.length>=32)return 'Dein Kader ist voll.';if(me.money<e.fee)return 'Dafür reicht der Kontostand nicht.';
+function ddBuy(e){const p=P(e.pid);const me=UC();if(!p||p.cl!==e.cid)return 'Nicht mehr möglich.';if(me.sq.length>=32)return 'Dein Kader ist voll.';if(me.money<e.fee)return 'Dafür reicht der Kontostand nicht.';if(e.fee>trbLeft())return 'Das übersteigt dein freies Transferbudget ('+fmtM(trbLeft())+').';
  book('Transfers',-e.fee);C(e.cid).money+=e.fee;moveP(p,G.uc,{t:'buy',fee:e.fee});p.w=e.w;p.c=G.y+3;p.mo=80;p.tl=0;news('Deadline Day: '+pname(p)+' kommt für '+fmtM(e.fee)+' von '+C(e.cid).name+'.','transfer');return ''}
 
 // ================= Beteiligungen und Übernahme (privat gekauft) =================
@@ -2070,7 +2071,7 @@ const ownBoss=()=>!G.jl&&G.uc!=null&&ownPct(G.uc)>=50;
 function clubVal(c){if(!c)return 0;const sq=c.sq.reduce((s,id)=>{const p=P(id);return s+(p?pval(p):0)},0);return niceRound(Math.max(5e5,sq*.25+(c.cap||5000)*120+Math.max(0,c.money)*.5+aiWB(c)*.5))}
 function ownPrice(cid,to){const c=C(cid);const cur=ownPct(cid);if(to<=cur)return 0;const v=clubVal(c);return niceRound(v*(to-cur)/100*(cur<50&&to>=50?1.25:1))}
 function ownBuy(cid,to){const O=ownInit();const c=C(cid);if(!c)return 'Verein nicht gefunden.';to=clamp(Math.round(+to||0),1,100);const cur=ownPct(cid);if(to<=cur)return 'Du besitzt schon '+cur+' %.';
- if(cid===G.uc&&G.inv&&to>100-G.inv.pct)return 'Der Investor '+G.inv.n+' hält '+G.inv.pct+' % – mehr als '+(100-G.inv.pct)+' % kannst du nicht erwerben.';const pr=ownPrice(cid,to);const V=pvEnsure();if(V.cash<pr)return 'Dafür reicht dein Privatvermögen nicht (Bargeld '+fmtM(V.cash)+', nötig '+fmtM(pr)+').';
+ {const I=G.inv&&(G.inv.cid==null?G.uc:G.inv.cid)===cid?G.inv:null;if(I&&to>100-I.pct)return 'Der Investor '+I.n+' hält '+I.pct+' % – mehr als '+(100-I.pct)+' % kannst du nicht erwerben.'}const pr=ownPrice(cid,to);const V=pvEnsure();if(V.cash<pr)return 'Dafür reicht dein Privatvermögen nicht (Bargeld '+fmtM(V.cash)+', nötig '+fmtM(pr)+').';
  pvOut(pr,'Anteile '+c.name+' ('+cur+' → '+to+' %)');const h=O.h[cid]||(O.h[cid]={p:0,inv:0,div:0,m0:c.money,y0:G.y});h.p=to;h.inv+=pr;
  news(to===100?'Übernahme perfekt: Dir gehört '+c.name+' jetzt komplett ('+fmtM(pr)+').':cur<50&&to>=50?'Du bist jetzt Mehrheitseigentümer von '+c.name+' ('+to+' %, '+fmtM(pr)+').':'Du hast Anteile an '+c.name+' gekauft: jetzt '+to+' % ('+fmtM(pr)+').','board');return ''}
 function ownSell(cid){const O=ownInit();const h=O.h[cid];if(!h)return 0;const c=C(cid);const v=niceRound(clubVal(c)*h.p/100*.9);const V=pvEnsure();V.cash+=v;pvLog('Verkauf Anteile '+c.name+' ('+h.p+' %)',v);delete O.h[cid];news('Du hast deine '+h.p+' % an '+c.name+' für '+fmtM(v)+' verkauft.','board');return v}
@@ -2550,7 +2551,7 @@ function ntWindowLabel(w){const ph=ntPhase();const em=G.y+(ph===2?2:1),wm=G.y+(p
  if(ph===0)return 'WM '+wm+' – Qualifikation';return w==='mar'?'WM '+wm+' – Play-offs':'WM '+wm+' – Qualifikation'}
 function ntWindow(w){ntSelectAll();const ph=ntPhase();const called=ntCalled();natBonus(called);
  const nlW={sep:[1,2],oct:[3,4],nov:[5,6]}[w];
- if((ph===2||ph===0)&&nlW){if(!G.int.comp.nl||G.int.comp.nl.y!==G.y)nlCreate(G.y);nlW.forEach(nlMd);if(w==='nov')nlFinishGroups();ntFriendlies(new Set(ntConf('UEFA').map(t=>t.id)))}
+ if((ph===2||ph===0)&&nlW){if(!G.int.comp.nl||G.int.comp.nl.y!==G.y||!Object.keys(G.int.comp.nl.groups||{}).length)nlCreate(G.y);nlW.forEach(nlMd);if(w==='nov')nlFinishGroups();ntFriendlies(new Set(ntConf('UEFA').map(t=>t.id)))}
  if((ph===2||ph===0)&&w==='mar')nlMarch();
  if(ph===2){if(w==='mar')[1,2].forEach(ntEMQmd)}
  else if(ph===3){if(w==='sep')[5,6].forEach(ntEMQmd);else if(w==='oct')[7,8].forEach(ntEMQmd);else if(w==='nov'){[9,10].forEach(ntEMQmd);ntEMQfinish()}else ntEMPO()}
@@ -2682,7 +2683,8 @@ function nl6Group(ids){// ids: [p0a,p0b,p1a,p1b,p2a,p2b]
 function nlCreate(year){const n=G.int;const ed=year+'/'+String((year+1)%100).padStart(2,'0');
  const nl={y:year,ed,t:'Nations League '+ed,old:year===2026,groups:{},md:0,ko:null,po:null,fin:null,win:null,moves:null};
  if(year===2026){for(const L in NL26)nl.groups[L]=NL26[L].map(g=>ntGroup(g.map(c=>G.ntx[c]),true))}
- else{const next=n.nlNext||{A:[],B:[],C:[]};
+ else{let next=n.nlNext;if(!next||!['A','B','C'].some(L=>(next[L]||[]).length)){// Notfall: Ligen nach Stärke einteilen
+   const ue=ntConf('UEFA').slice().sort((a,b)=>b.ts-a.ts).map(t=>t.code);next={A:ue.slice(0,18),B:ue.slice(18,36),C:ue.slice(36)}}
   for(const L of['A','B','C']){const ids=(next[L]||[]).map(c=>G.ntx[c]).filter(x=>x!=null).sort(byTs);if(!ids.length)continue;
    const pots=[ids.slice(0,6),ids.slice(6,12),ids.slice(12)].map(shuffle);const gs=[0,1,2].map(gi=>[pots[0][gi*2],pots[0][gi*2+1],pots[1][gi*2],pots[1][gi*2+1],pots[2][gi*2],pots[2][gi*2+1]]);
    nl.groups[L]=gs.map(g=>nl6Group(g.filter(x=>x!=null)))}}
@@ -3899,7 +3901,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='378ad4f9a991';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='db1210efbcbf';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -4612,7 +4614,12 @@ function rebuildAfterJob(){
  const at=new Set();for(let j=0;j<cupLeft;j++)at.add(Math.floor((j+1)*left/(cupLeft+1))-1);let cr=G.cup.r;
  for(let k=0;k<left;k++){rem.push({k:'L',r:L.r+k});if(at.has(k)&&cr<G.cup.n)rem.push({k:'P',r:cr++})}
  while(cr<G.cup.n)rem.splice(rem.length-1,0,{k:'P',r:cr++});
- G.sched=past.concat(rem);seasonGoal();
+ // Länderspielpausen und Winterpause des alten Plans an gleicher relativer Stelle behalten
+ const old=G.sched.slice(G.step);const oL=old.filter(x=>x.k==='L').length;let sn=0;const keep=[];
+ old.forEach(x=>{if(x.k==='L')sn++;else if(x.k!=='P'&&x.k!=='E')keep.push({x,f:oL?sn/oL:1})});
+ const out=[];let nL=0,ki=0;const place=()=>{while(ki<keep.length&&Math.round(keep[ki].f*left)<=nL)out.push(keep[ki++].x)};
+ place();for(const x of rem){out.push(x);if(x.k==='L'){nL++;place()}}while(ki<keep.length)out.push(keep[ki++].x);
+ G.sched=past.concat(out);seasonGoal();
 }
 
 // ---------- Aktionen ----------
@@ -5439,7 +5446,7 @@ SCR.nat=()=>{const t=UI.ntab||'teams';const c=G.int.comp;
  return `<h2>Nationalteams</h2>${subnav(tabs,t,'ntab')}<div style="margin-top:14px">${body}</div>`};
 function nlHTML(){const nl=G.int.comp.nl;
  if(!nl)return '<div class="card"><p style="margin:0">Die Nations League 2026/27 beginnt in der Länderspielpause im September. Die Gruppen stehen schon fest (Auslosung vom 12. Februar 2026).</p></div>'+nlPreview();
- const L=UI.nll&&nl.groups[UI.nll]?UI.nll:'A';const lg=Object.keys(nl.groups);
+ const lg=Object.keys(nl.groups);if(!lg.length)return '<div class="card"><p style="margin:0">Die '+esc(nl.t)+' wird gerade ausgelost – die Gruppen stehen nach der nächsten Länderspielpause fest.</p></div>';const L=UI.nll&&nl.groups[UI.nll]?UI.nll:nl.groups.A?'A':lg[0];
  const mark=(gr,id)=>{const n=gr.ids.length;const p=table(gr).indexOf(id);if(L==='A')return p<2?'up':p===n-1&&!nl.old?'dn':'';if(L==='D')return 'up';return p===0?'up':p===n-1&&L!=='C'?'dn':'';};
  const tie=t=>`<tr><td style="text-align:right">${t.w===t.h?'<b>':''}${esc(C(t.h).name)}${t.w===t.h?'</b>':''}</td><td class="num" style="text-align:center">${t.s?t.s[0]+':'+t.s[1]+' · '+t.s2[1]+':'+t.s2[0]+(t.s2[2]?' <span class="small mu">i.E.</span>':''):'–'}</td><td>${t.w===t.a?'<b>':''}${esc(C(t.a).name)}${t.w===t.a?'</b>':''}</td></tr>`;
  const info=nl.old?'<b>Modus 2026/27:</b> Ligen A, B und C mit je vier Vierergruppen, Liga D mit zwei Dreiergruppen, Hin- und Rückspiel (6 Spieltage, September bis November). Gruppensieger und -zweite der Liga A spielen im März das Viertelfinale (Hin- und Rückspiel), im Juni folgt das Final Four. Weil ab 2028/29 nur noch drei Ligen zu je 18 Teams spielen, gibt es diesmal Sonderregeln: Die zwei besten Dritten der Liga A bleiben oben, die anderen Dritten und die zwei besten Vierten spielen gegen die Zweiten der Liga B um die Liga A. Die Gruppensieger aus B und C steigen auf, die Vierten aus B spielen gegen die Zweiten aus C, und alle Teams der Liga D steigen in Liga C auf.'

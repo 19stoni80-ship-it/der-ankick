@@ -737,7 +737,12 @@ function rebuildAfterJob(){
  const at=new Set();for(let j=0;j<cupLeft;j++)at.add(Math.floor((j+1)*left/(cupLeft+1))-1);let cr=G.cup.r;
  for(let k=0;k<left;k++){rem.push({k:'L',r:L.r+k});if(at.has(k)&&cr<G.cup.n)rem.push({k:'P',r:cr++})}
  while(cr<G.cup.n)rem.splice(rem.length-1,0,{k:'P',r:cr++});
- G.sched=past.concat(rem);seasonGoal();
+ // Länderspielpausen und Winterpause des alten Plans an gleicher relativer Stelle behalten
+ const old=G.sched.slice(G.step);const oL=old.filter(x=>x.k==='L').length;let sn=0;const keep=[];
+ old.forEach(x=>{if(x.k==='L')sn++;else if(x.k!=='P'&&x.k!=='E')keep.push({x,f:oL?sn/oL:1})});
+ const out=[];let nL=0,ki=0;const place=()=>{while(ki<keep.length&&Math.round(keep[ki].f*left)<=nL)out.push(keep[ki++].x)};
+ place();for(const x of rem){out.push(x);if(x.k==='L'){nL++;place()}}while(ki<keep.length)out.push(keep[ki++].x);
+ G.sched=past.concat(out);seasonGoal();
 }
 
 // ---------- Aktionen ----------
@@ -1564,7 +1569,7 @@ SCR.nat=()=>{const t=UI.ntab||'teams';const c=G.int.comp;
  return `<h2>Nationalteams</h2>${subnav(tabs,t,'ntab')}<div style="margin-top:14px">${body}</div>`};
 function nlHTML(){const nl=G.int.comp.nl;
  if(!nl)return '<div class="card"><p style="margin:0">Die Nations League 2026/27 beginnt in der Länderspielpause im September. Die Gruppen stehen schon fest (Auslosung vom 12. Februar 2026).</p></div>'+nlPreview();
- const L=UI.nll&&nl.groups[UI.nll]?UI.nll:'A';const lg=Object.keys(nl.groups);
+ const lg=Object.keys(nl.groups);if(!lg.length)return '<div class="card"><p style="margin:0">Die '+esc(nl.t)+' wird gerade ausgelost – die Gruppen stehen nach der nächsten Länderspielpause fest.</p></div>';const L=UI.nll&&nl.groups[UI.nll]?UI.nll:nl.groups.A?'A':lg[0];
  const mark=(gr,id)=>{const n=gr.ids.length;const p=table(gr).indexOf(id);if(L==='A')return p<2?'up':p===n-1&&!nl.old?'dn':'';if(L==='D')return 'up';return p===0?'up':p===n-1&&L!=='C'?'dn':'';};
  const tie=t=>`<tr><td style="text-align:right">${t.w===t.h?'<b>':''}${esc(C(t.h).name)}${t.w===t.h?'</b>':''}</td><td class="num" style="text-align:center">${t.s?t.s[0]+':'+t.s[1]+' · '+t.s2[1]+':'+t.s2[0]+(t.s2[2]?' <span class="small mu">i.E.</span>':''):'–'}</td><td>${t.w===t.a?'<b>':''}${esc(C(t.a).name)}${t.w===t.a?'</b>':''}</td></tr>`;
  const info=nl.old?'<b>Modus 2026/27:</b> Ligen A, B und C mit je vier Vierergruppen, Liga D mit zwei Dreiergruppen, Hin- und Rückspiel (6 Spieltage, September bis November). Gruppensieger und -zweite der Liga A spielen im März das Viertelfinale (Hin- und Rückspiel), im Juni folgt das Final Four. Weil ab 2028/29 nur noch drei Ligen zu je 18 Teams spielen, gibt es diesmal Sonderregeln: Die zwei besten Dritten der Liga A bleiben oben, die anderen Dritten und die zwei besten Vierten spielen gegen die Zweiten der Liga B um die Liga A. Die Gruppensieger aus B und C steigen auf, die Vierten aus B spielen gegen die Zweiten aus C, und alle Teams der Liga D steigen in Liga C auf.'
