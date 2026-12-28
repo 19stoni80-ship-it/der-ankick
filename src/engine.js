@@ -1911,8 +1911,8 @@ function ycPlayRound(k){const g=G.ycomp.lg[k];if(g.r>=g.fx.length)return;const o
  g.res.push(out);g.r++}
 function ycScorers(k,goals){const[,a0,a1]=YC_GR.find(x=>x[0]===k);const tal=Object.values(G.Y).filter(p=>p.a>=a0&&p.a<=a1);
  const W={ST:5,FL:3.5,OM:3,ZM:1.5,DM:.7,AV:.5,IV:.5,TW:0};
- tal.sort((a,b)=>b.s-a.s).slice(0,11).forEach(p=>{p.yst=p.yst||[0,0,G.y];if(p.yst[2]!==G.y)p.yst=[0,0,G.y];p.yst[0]++;if(p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.003)});
- for(let i=0;i<goals;i++){const ws=tal.map(p=>(W[p.p]||1)*Math.max(.2,p.s/40));const tot=ws.reduce((s,x)=>s+x,0);if(!tot||R()<.35)continue;let r=R()*tot,j=0;while(r>ws[j]){r-=ws[j];j++}const p=tal[j];p.yst[1]++;G.ycomp.top[p.id]=(G.ycomp.top[p.id]||0)+1}}
+ const xi=tal.sort((a,b)=>b.s-a.s).slice(0,11);xi.forEach(p=>{p.yst=p.yst||[0,0,G.y];if(p.yst[2]!==G.y)p.yst=[0,0,G.y];p.yst[0]++;if(p.s<p.pt)p.s=Math.min(p.pt,p.s+(p.pt-p.s)*.003)});
+ for(let i=0;i<goals;i++){const ws=xi.map(p=>(W[p.p]||1)*Math.max(.2,p.s/40));const tot=ws.reduce((s,x)=>s+x,0);if(!tot||R()<.35)continue;let r=R()*tot,j=0;while(j<ws.length-1&&r>ws[j]){r-=ws[j];j++}const p=xi[j];if(!p)continue;p.yst=p.yst&&p.yst[2]===G.y?p.yst:[0,0,G.y];p.yst[1]++;G.ycomp.top[p.id]=(G.ycomp.top[p.id]||0)+1}}
 function ycWeek(st){if(st.k!=='L')return;if(!G.ycomp||G.ycomp.y!==G.y||G.ycomp.lg.U15.ids[0]!==G.uc)ycSetup();const R0=UL().fx.length;
  for(const k in G.ycomp.lg){const g=G.ycomp.lg[k];const target=Math.min(g.fx.length,Math.floor((st.r+1)*g.fx.length/R0));while(g.r<target)ycPlayRound(k)}}
 function ycFinish(){const c=G.ycomp;if(!c||c.done)return;c.done=1;G.ychist=G.ychist||[];
