@@ -354,7 +354,7 @@ function buildCup(){
 function cupSwitch(){const old=G.cup;if(!old||old.c===UC().c)return false;const frac=old.n?old.r/old.n:0;buildCup();const cup=G.cup;const target=Math.min(cup.n-1,Math.round(frac*cup.n));
  while(cup.r<target&&cup.alive.length>1){drawCup0();const out=[];const nxt=(cup.bye||[]).slice();for(const[h,a]of cup.draw){const r=simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null}
  if(cup.alive.length>1)drawCup0();const co=COUNTRIES[UL().ci];news(cup.alive.includes(G.uc)?'Im '+co.cup+' ist dein neuer Verein noch dabei – nächste Runde: '+CUPRN(cup.n)(cup.r)+'.':'Dein neuer Verein ist im '+co.cup+' schon ausgeschieden.','cup');return true}
-function cupRepair(){if(!G||G.ended||G.jl||G.mp||!G.cup||G.uc==null||G.cup.c===UC().c||!G.sched)return;const past=G.sched.slice(0,G.step),rem=G.sched.slice(G.step);cupSwitch();
+function cupRepair(){if(!G||G.ended||G.jl||G.mp||!G.cup||G.uc==null||G.cup.c===UC().c||!G.sched)return;clubBoundReset(null);try{trbSet()}catch(e){};news('Korrigiert: Akademien, Partnervereine, Transferhistorie und Finanzen deines alten Vereins sind nicht mehr bei deinem neuen Verein.','board');const past=G.sched.slice(0,G.step),rem=G.sched.slice(G.step);cupSwitch();
  let need=G.cup.alive.length>1?G.cup.n-G.cup.r:0,cr=G.cup.r;const out=[];for(const x of rem){if(x.k==='P'){if(need>0){out.push({k:'P',r:cr++});need--}}else out.push(x)}
  while(need>0){out.splice(Math.max(0,out.length-1),0,{k:'P',r:cr++});need--}G.sched=past.concat(out)}
 const CUPRN=n=>{const names=['Finale','Halbfinale','Viertelfinale','Achtelfinale'];return k=>{const left=n-k;return left<=4?names[left-1]:(k+1)+'. Runde'}};
@@ -786,7 +786,11 @@ function jobOffers(better){
  const cur=UC();const ban=G.fireBan||{};const cand=G.C.filter(c=>c.id!==G.uc&&!c.guest&&c.lg!=null&&!isReserve(c)&&!(ban[c.id]>=G.y-1)&&(better?c.ts>cur.ts+2&&c.ts<cur.ts+12:c.ts<cur.ts-1&&c.ts>cur.ts-14));
  return shuffle(cand).slice(0,3).map(c=>c.id);
 }
-function takeJob(cid){if(G.inv&&G.inv.cid==null&&G.uc!=null&&!G.jl)G.inv.cid=G.uc;G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;}
+// Was zum Verein gehört (nicht zum Trainer), bleibt beim alten Verein
+function clubBoundReset(oldId){const na=G.acad&&G.acad.r?Object.keys(G.acad.r).length:0,np=G.pc&&G.pc.l?G.pc.l.length:0;
+ G.acad=null;G.pc=null;G.tlog=null;G.landO=null;G.landP=null;G.facNo=null;G.camp=0;if(G.sc)G.sc.m=[];G.sclP=[];G.bclP=[];G.nb=null;G.eco=null;G.attS=null;G.devS=null;G.devH=[];G.bil=[];G.fin={};G.pend=[];G.drb=null;G.ycomp=null;
+ if((na||np)&&oldId!=null&&C(oldId))news([na?na+(na===1?' Jugendakademie':' Jugendakademien'):'',np?np+(np===1?' Partnerverein':' Partnervereine'):''].filter(Boolean).join(' und ')+' bleiben bei '+C(oldId).name+'.','board')}
+function takeJob(cid){if(G.inv&&G.inv.cid==null&&G.uc!=null&&!G.jl)G.inv.cid=G.uc;const old=G.uc;clubBoundReset(old);G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;try{trbSet()}catch(e){}}
 
 // ---- Ereignisse im Anstoss-Stil ----
 const EVENTS=[
