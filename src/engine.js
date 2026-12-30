@@ -350,6 +350,13 @@ function buildCup(){
  let P2=1;while(P2<ids.length)P2*=2;const rounds=Math.round(Math.log2(P2));
  G.cup={c:UC().c,alive:ids,r:0,n:rounds,draw:null,rounds:[],win:null};
 }
+// Vereinswechsel in ein anderes Land während der Saison: Pokal des neuen Landes übernehmen, verpasste Runden automatisch nachspielen
+function cupSwitch(){const old=G.cup;if(!old||old.c===UC().c)return false;const frac=old.n?old.r/old.n:0;buildCup();const cup=G.cup;const target=Math.min(cup.n-1,Math.round(frac*cup.n));
+ while(cup.r<target&&cup.alive.length>1){drawCup0();const out=[];const nxt=(cup.bye||[]).slice();for(const[h,a]of cup.draw){const r=simMatch(h,a,{cup:true});const w=r.gh!==r.ga?(r.gh>r.ga?h:a):(r.pens[0]>r.pens[1]?h:a);nxt.push(w);out.push([h,a,r.gh,r.ga,r.pens])}cup.rounds.push({out,bye:cup.bye});cup.alive=nxt;cup.r++;cup.draw=null}
+ if(cup.alive.length>1)drawCup0();const co=COUNTRIES[UL().ci];news(cup.alive.includes(G.uc)?'Im '+co.cup+' ist dein neuer Verein noch dabei – nächste Runde: '+CUPRN(cup.n)(cup.r)+'.':'Dein neuer Verein ist im '+co.cup+' schon ausgeschieden.','cup');return true}
+function cupRepair(){if(!G||G.ended||G.jl||G.mp||!G.cup||G.uc==null||G.cup.c===UC().c||!G.sched)return;const past=G.sched.slice(0,G.step),rem=G.sched.slice(G.step);cupSwitch();
+ let need=G.cup.alive.length>1?G.cup.n-G.cup.r:0,cr=G.cup.r;const out=[];for(const x of rem){if(x.k==='P'){if(need>0){out.push({k:'P',r:cr++});need--}}else out.push(x)}
+ while(need>0){out.splice(Math.max(0,out.length-1),0,{k:'P',r:cr++});need--}G.sched=past.concat(out)}
 const CUPRN=n=>{const names=['Finale','Halbfinale','Viertelfinale','Achtelfinale'];return k=>{const left=n-k;return left<=4?names[left-1]:(k+1)+'. Runde'}};
 function drawCup(){try{return drawCup0()}finally{tvCupLive()}}
 function drawCup0(){

@@ -41,7 +41,7 @@ function save(){if(UI.duel||(G&&G.duelW))return true;if(G&&G.mp){mpAutosave();re
 async function readSave(){try{const v=await IDB.tx('readonly',st=>st.get(AKEY()));if(v)return v}catch(e){}try{return localStorage.getItem(SAVEKEY+(SRV.user?'_'+SRV.user.username:''))}catch(e){return null}}
 async function readSaveAt(){try{return +(await IDB.tx('readonly',st=>st.get(AKEY()+'_at')))||0}catch(e){return 0}}
 function hasSave(){return !!UI.hasSave}
-function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('kein Spielstand');if(!o.G.fac||!o.G.sp)throw new Error('alt');G=o.G;NEXTP=o.NEXTP;const s=G.sp;if(s.main&&s.main.eq&&s.main.fix>=5e5&&(s.main.win||0)<1000&&!s.main.winFix){s.main.winFix=1;s.main.win=niceRound(s.main.fix/.85*.012);news('Korrigiert: Die Siegprämie von '+s.main.n+' war durch einen Eingabefehler fast null und beträgt jetzt '+fmtM(s.main.win)+' je Pflichtspielsieg.','board')}if(!s.sx3){s.sx3=1;(s.so||[]).forEach(o=>{o.fix*=3;o.max*=3});if(s.stad)s.stad.fix*=3}}
+function loadStr(str){const o=JSON.parse(str);if(!o.G||!o.G.C)throw new Error('kein Spielstand');if(!o.G.fac||!o.G.sp)throw new Error('alt');G=o.G;NEXTP=o.NEXTP;const s=G.sp;if(s.main&&s.main.eq&&s.main.fix>=5e5&&(s.main.win||0)<1000&&!s.main.winFix){s.main.winFix=1;s.main.win=niceRound(s.main.fix/.85*.012);news('Korrigiert: Die Siegprämie von '+s.main.n+' war durch einen Eingabefehler fast null und beträgt jetzt '+fmtM(s.main.win)+' je Pflichtspielsieg.','board')}if(!s.sx3){s.sx3=1;(s.so||[]).forEach(o=>{o.fix*=3;o.max*=3});if(s.stad)s.stad.fix*=3};try{cupRepair()}catch(e){console.error(e)}}
 
 // ---------- Modal mit Warteschlange ----------
 function modal(html,wide){$('#modal').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="box ${wide?'wide':''}">${html}</div></div>`;const f=$('#modal [autofocus]')||$('#modal .btn');if(f)f.focus()}
@@ -731,7 +731,7 @@ function firedModal(){
  if(G.mp&&!o.length)return jobModal(shuffle(G.C.filter(c=>c.id!==G.uc&&c.lg!=null&&!c.guest&&!isReserve(c))).slice(0,3).map(c=>c.id),true);
  jobModal(o.map(c=>c.id),true);
 }
-function rebuildAfterJob(){
+function rebuildAfterJob(){try{cupSwitch()}catch(e){console.error(e)}
  if(G.eu)G.eu.bg=true;
  // Spielplan an neuen Verein anpassen (gleiches Land, ggf. andere Liga)
  const L=UL();const past=G.sched.slice(0,G.step);const rem=[];const cupLeft=G.cup.n-G.cup.r;const left=L.fx.length-L.r;
