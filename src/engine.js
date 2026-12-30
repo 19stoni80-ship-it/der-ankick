@@ -336,7 +336,7 @@ class Match{
   return this.res;
  }
 }
-function simMatch(h,a,o){return new Match(h,a,o).run().finalize()}
+function simMatch(h,a,o){const r=new Match(h,a,o).run().finalize();if(o&&o.nat&&G.ntj&&(h===G.ntj.id||a===G.ntj.id))(G.ntj.log=G.ntj.log||[]).push({h,a,gh:r.gh,ga:r.ga,p:r.pens&&r.pens[0]+r.pens[1]?[r.pens[0],r.pens[1]]:null,y:G.y});return r}
 
 // ---- Saisonablauf ----
 const UL=()=>G.L[UC().lg];
@@ -396,7 +396,7 @@ function startSeasonUser(){try{const h=(G.hist||[])[0];invSeason(gbProfit(G.fin)
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
- startSeasonUser();if(G.mp)mpEach(()=>startSeasonUser());G.ended=0;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}
+ startSeasonUser();if(G.mp)mpEach(()=>startSeasonUser());G.ended=0;if(G.NTA){ntSummerSetup();try{ntjSeason()}catch(e){console.error(e)}}G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}
  G.C.forEach(cl=>{cl.ts=teamStr(cl);if(!HU(cl.id))aiRescue(cl)});
  aiListPlayers();seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
@@ -1458,7 +1458,7 @@ function ntSelectAll(){
  for(const t of G.NTA){const pool=(by[t.code]||[]).filter(p=>p.inj<=0);const sq=[];
   for(const pos in NTQ){const need=NTQ[pos];const c=pool.filter(p=>p.p===pos);const good=c.filter(p=>p.s>=t.rt-10).length;
    for(let k=good;k<need;k++)c.push(mkNP(t.code,pos,t.rt));c.sort((a,b)=>b.s-a.s);sq.push(...c.slice(0,need).map(p=>p.id))}
-  t.sq=sq;t.ts=teamStr(t)}
+  t.sq=sq;if(G.ntj&&t.id===G.ntj.id)ntjApply(t);t.ts=teamStr(t)}
 }
 function ntCalled(){return UC().sq.map(P).filter(p=>G.NTA.some(t=>t.sq.includes(p.id)))}
 const ntConf=c=>G.NTA.filter(t=>t.conf===c);
@@ -1586,7 +1586,7 @@ function ntWindow(w){ntSelectAll();const ph=ntPhase();const called=ntCalled();na
  else if(ph===3){if(w==='sep')[5,6].forEach(ntEMQmd);else if(w==='oct')[7,8].forEach(ntEMQmd);else if(w==='nov'){[9,10].forEach(ntEMQmd);ntEMQfinish()}else ntEMPO()}
  else if(ph===0){const m={sep:[0,1],oct:[2,3],nov:[4,5],mar:[6,7]}[w];m.forEach(ntWMQslot)}
  else{if(w==='sep')[10,11].forEach(ntWMQslot);else if(w==='oct')[12,13].forEach(ntWMQslot);else if(w==='nov'){[14,15].forEach(ntWMQslot);ntWMQfinish()}else ntWMPO()}
- G.int.last={lbl:ntWindowLabel(w),called:called.map(p=>p.id)};
+ G.int.last={lbl:ntWindowLabel(w),called:called.map(p=>p.id)};ntjStamp(G.int.last.lbl);
  return G.int.last;
 }
 // Sommer (Vorbereitungswoche wk 0..5): Juni-Spieltage bzw. EM/WM-Endrunde
@@ -1601,8 +1601,50 @@ function ntSummerSetup(){const ph=ntPhase();G.int.summer=null;
 function ntSummerWeek(wk){const s=G.int.summer;if(!s||!s.plan[wk])return null;ntSelectAll();const called=ntCalled();natBonus(called);
  for(const e of s.plan[wk]){if(typeof e==='string'){nlFinals(e.split(':')[1]);continue}if(s.k==='emq')ntEMQmd(e);else if(s.k==='wmq')ntWMQslot(e);else{const T=G.int.comp[s.k];if(s.k==='wm'){if(e<3)ntTournEvent(T,e);else if(e===8){if(T.p3&&T.p3.w==null){const r=ntTie(T.p3.a,T.p3.b,{neutral:true});T.p3.s=r.s;T.p3.w=r.w}ntTournEvent(T,8)}else ntTournEvent(T,e)}else ntTournEvent(T,e)}}
  const nlE=s.plan[wk].find(e=>typeof e==='string');const lbl=nlE?(G.int.comp.nl?G.int.comp.nl.t:'Nations League')+(nlE==='nl:sf'?' – Halbfinale':' – Finale und Spiel um Platz 3'):s.k==='emq'?'EM-Qualifikation (Juni)':s.k==='wmq'?'WM-Qualifikation (Juni)':G.int.comp[s.k].t;
- G.int.last={lbl,called:called.map(p=>p.id)};return G.int.last}
+ G.int.last={lbl,called:called.map(p=>p.id)};ntjStamp(lbl);
+ if(G.ntj&&(s.k==='em'||s.k==='wm')){const T=G.int.comp[s.k];if(T&&T.win!=null&&!T.ntjDone&&G.ntj.until.k===s.k&&G.ntj.until.y===T.y){T.ntjDone=1;ntjEval(T)}}
+ return G.int.last}
 function ntSeasonEnd(){for(const id in G.NP){const p=G.NP[id];p.a++;if(p.a>=31)p.s-=ri(0,2);if(p.a>=35)delete G.NP[id]}}
+
+// ---------- Nationaltrainer (zusätzlich zum Verein; nur die 13 Länder mit Liga) ----------
+function ntjNeed(t){return Math.round(25+(t.rt-70)*2.4)}
+function ntjWage(t){return niceRound(1.5e5+(t.rt-70)*5e4)}
+function ntjNextT(t){for(let y=G.y+1;y<=G.y+5;y++){const ph=((y%4)+4)%4;if(ph===0&&t.conf==='UEFA')return{k:'em',y};if(ph===2)return{k:'wm',y}}return{k:'wm',y:G.y+4}}
+function ntjGoal(t,k){const rk=G.NTA.filter(x=>x.conf===t.conf).sort((a,b)=>b.ts-a.ts).findIndex(x=>x.id===t.id);const r=t.conf==='UEFA'?rk:rk*1.6;
+ if(r<=1)return 4;if(r<=4)return 8;if(r<=9)return k==='wm'?32:16;return 0}
+function ntjGoalTxt(g,k){if(!g)return 'Qualifikation schaffen';if((k==='em'&&g===16)||(k==='wm'&&g===32))return 'Gruppenphase überstehen';return {16:'Achtelfinale erreichen',8:'Viertelfinale erreichen',4:'Halbfinale erreichen',2:'Finale erreichen'}[g]||'Turnier spielen'}
+function ntjTName(u){return (u.k==='em'?'EM ':'WM ')+u.y}
+function ntjEligible(){const J=G.ntj;if(!J)return[];const out=[];for(const id in G.P){const p=G.P[id];if(p.n===J.code&&p.cl>=0)out.push(p)}for(const id in G.NP){const p=G.NP[id];if(p.n===J.code)out.push(p)}return out.sort((a,b)=>b.s-a.s)}
+function ntjValid(p,code){return p&&p.n===code&&(G.NP[p.id]||p.cl>=0)}
+function ntjApply(t){const J=G.ntj;if(J.form&&FORM[J.form])t.form=J.form;if(J.tac)t.tac=Object.assign({},J.tac);
+ if(!J.sq)return;const auto=t.sq.slice();const ok=J.sq.filter(id=>{const p=P(id);return ntjValid(p,t.code)&&!(p.inj>0)}).slice(0,26);
+ for(const id of auto){if(ok.length>=18)break;if(!ok.includes(id))ok.push(id)}t.sq=ok}
+function ntjStamp(lbl){const J=G.ntj;if(!J||!J.log)return;const nw=J.log.filter(x=>!x.l);if(!nw.length)return;const me=J.id;
+ nw.forEach(x=>{x.l=lbl;const my=x.h===me?x.gh:x.ga,ot=x.h===me?x.ga:x.gh;const o=C(x.h===me?x.a:x.h);
+  news('Länderspiel ('+lbl+'): '+C(me).name+' – '+o.name+' '+my+':'+ot+(x.p?' i.E. '+(x.h===me?x.p[0]+':'+x.p[1]:x.p[1]+':'+x.p[0]):'')+(my>ot||(x.p&&(x.h===me?x.p[0]>x.p[1]:x.p[1]>x.p[0]))?' – Sieg!':my===ot?'':' – Niederlage.'),'nat')});
+ if(J.log.length>60)J.log=J.log.slice(-60);
+ const t=C(me);for(const id of t.sq){const p=P(id);if(p&&p.cl===G.uc&&!G.jl)p.mo=clamp((p.mo||70)+2,0,100)}}
+function ntjSeason(){if(G.mp||!G.NTA)return;const J=G.ntj;
+ if(J&&J.until.y===G.y){const T=G.int.comp[J.until.k];if(!T||T.y!==G.y||!T.groups.some(g=>g.ids.includes(J.id))){G.mrep=clamp((G.mrep||30)-5,0,100);ntjEnd('Die '+ntjTName(J.until)+' findet ohne '+C(J.id).name+' statt – der Verband trennt sich von dir.','Qualifikation verpasst')}}
+ if(G.ntj||(G.ntjo&&G.ntjo.y===G.y))return;G.ntjo=null;
+ const cand=COUNTRIES.map(c=>G.ntx[c.c]!=null?C(G.ntx[c.c]):null).filter(t=>t&&ntjNeed(t)<=(G.mrep||30)&&!(G.ntjNo&&G.ntjNo[t.code]>=G.y-1));
+ if(!cand.length||R()>.45)return;cand.sort((a,b)=>b.rt-a.rt);const t=R()<.6?cand[0]:pick(cand);const u=ntjNextT(t);
+ G.ntjo={y:G.y,code:t.code,id:t.id,w:ntjWage(t),until:u,goal:ntjGoal(t,u.k)};
+ news('Der Verband von '+t.name+' bietet dir den Posten als Nationaltrainer an – zusätzlich zu deinem Job im Verein. Details unter Nationalteams.','board')}
+function ntjAccept(){const o=G.ntjo;if(!o)return 'Das Angebot gilt nicht mehr.';if(G.mp)return 'In der gemeinsamen Karriere nicht möglich.';
+ G.ntj={code:o.code,id:o.id,w:o.w,until:o.until,goal:o.goal,y0:G.y,sq:null,form:null,tac:null,log:[]};G.ntjo=null;G.mrep=clamp((G.mrep||30)+2,0,100);
+ news('Du bist neuer Nationaltrainer von '+C(o.id).name+' – Vertrag bis zur '+ntjTName(o.until)+'. Ziel: '+ntjGoalTxt(o.goal,o.until.k)+'.','board');return ''}
+function ntjDecline(){const o=G.ntjo;if(!o)return;(G.ntjNo=G.ntjNo||{})[o.code]=G.y;news('Du sagst dem Verband von '+C(o.id).name+' ab.','board');G.ntjo=null}
+function ntjEnd(msg,res){const J=G.ntj;if(!J)return;(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res});const t=C(J.id);t.form=t.form||'4-4-2';G.ntj=null;news(msg,'board')}
+function ntjQuit(){if(!G.ntj)return;G.mrep=clamp((G.mrep||30)-3,0,100);ntjEnd('Du trittst als Nationaltrainer von '+C(G.ntj.id).name+' zurück.','Rücktritt')}
+function ntjLvl(T,id){let lvl=T.groups.reduce((s,g)=>s+g.ids.length,0);T.ko.forEach(st=>{if(st.ties.some(x=>x.a===id||x.b===id))lvl=st.ties.length*2});if(T.win===id)lvl=1;return lvl}
+function ntjEval(T){const J=G.ntj;const id=J.id,t=C(id);const lvl=ntjLvl(T,id);const g=J.goal;const ok=!g||lvl<=g;
+ const res=lvl===1?(T.k==='wm'?'Weltmeister':'Europameister'):lvl===2?'Finale':lvl===4?'Halbfinale':lvl===8?'Viertelfinale':lvl===16?'Achtelfinale':lvl===32?'Sechzehntelfinale':'Vorrunde';
+ G.mrep=clamp((G.mrep||30)+(lvl===1?15:lvl<=4?7:ok?4:-3),0,100);
+ if(lvl===1){const b=niceRound(J.w*.75);try{pvIn(b,'Titelprämie Verband')}catch(e){}news('🏆 '+t.name+' ist '+res+' – mit dir als Nationaltrainer! Der Verband zahlt dir '+fmtM(b)+' Prämie.','cup')}
+ if(ok){(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res:T.t+': '+res,ok:1});const u=ntjNextT(t);J.until=u;J.goal=ntjGoal(t,u.k);J.w=niceRound(J.w*1.1);J.y0=G.y;
+  news('Ziel erreicht ('+T.t+': '+res+'). Der Verband verlängert mit dir bis zur '+ntjTName(u)+' – neues Ziel: '+ntjGoalTxt(J.goal,u.k)+'.','board')}
+ else ntjEnd('Bei der '+T.t+' war im '+res+' Schluss – Ziel verfehlt ('+ntjGoalTxt(g,T.k)+'). Der Verband verlängert deinen Vertrag nicht.',T.t+': '+res)}
 
 if(typeof module!=='undefined')module.exports={};
 
@@ -2869,6 +2911,7 @@ function pvJobStart(){const V=pvEnsure();if(pvLux()===0&&pvClubStyle()<0){G.conf
 function pvWeek(st,rep){const V=pvEnsure();const n=Math.max(40,G.sched.length||60);const co=pvCo();
  if(G.step===0&&(V.inW||V.outW)){if(V.inW)pvLog('Gehalt und Mieteinnahmen '+seasonLbl(G.y-1)+' (netto)',V.inW);if(V.outW)pvLog('Lebenshaltung, Miete und Unterhalt '+seasonLbl(G.y-1),-V.outW);V.inW=0;V.outW=0}
  if(G.mc&&G.mc.w){const net=Math.round(G.mc.w/n*(1-co[1]));V.cash+=net;V.inW=(V.inW||0)+net}
+ if(G.ntj&&G.ntj.w){const net=Math.round(G.ntj.w/n*(1-co[1]));V.cash+=net;V.inW=(V.inW||0)+net}
  let cost=0;if(V.home.k==='rent'){const r=PV_RENT.find(x=>x[0]===V.home.t)||PV_RENT[0];cost+=r[2]*co[0]/n}
  V.props.forEach(p=>{cost+=p.val*.01/n;if(p.use==='rent'){const inc=p.val*.04/n*(1-(PV_C[p.c]||[1,.4])[1]*.5);V.cash+=inc;V.inW=(V.inW||0)+inc}p.val=Math.max(1000,Math.round(p.val*(1+(.025+(R()+R()+R()-1.5)*.05)/n)))});
  V.items.forEach(i=>{const d=PV_ITEMS.find(x=>x[0]===i.t);if(!d)return;cost+=d[3]*d[5]/n;i.val=Math.max(Math.round(d[3]*.1),Math.round(i.val*(1+d[6]/n)))});

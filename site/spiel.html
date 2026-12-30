@@ -1307,7 +1307,7 @@ class Match{
   return this.res;
  }
 }
-function simMatch(h,a,o){return new Match(h,a,o).run().finalize()}
+function simMatch(h,a,o){const r=new Match(h,a,o).run().finalize();if(o&&o.nat&&G.ntj&&(h===G.ntj.id||a===G.ntj.id))(G.ntj.log=G.ntj.log||[]).push({h,a,gh:r.gh,ga:r.ga,p:r.pens&&r.pens[0]+r.pens[1]?[r.pens[0],r.pens[1]]:null,y:G.y});return r}
 
 // ---- Saisonablauf ----
 const UL=()=>G.L[UC().lg];
@@ -1367,7 +1367,7 @@ function startSeasonUser(){try{const h=(G.hist||[])[0];invSeason(gbProfit(G.fin)
 function startSeasonUser2(){{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');execPending();devSnap()}
 function startSeason(){
- startSeasonUser();if(G.mp)mpEach(()=>startSeasonUser());G.ended=0;if(G.NTA)ntSummerSetup();G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}
+ startSeasonUser();if(G.mp)mpEach(()=>startSeasonUser());G.ended=0;if(G.NTA){ntSummerSetup();try{ntjSeason()}catch(e){console.error(e)}}G.L.forEach(initLeague);buildCup();euSetup(G.euQ||euInitialLists());G.euQ=null;buildSchedule();{const uk=euUserComp();if(uk)bclEuro();if(uk&&G.sp){spPay('eq',uk);bonusSeason('int');stBonusPay('int')}}
  G.C.forEach(cl=>{cl.ts=teamStr(cl);if(!HU(cl.id))aiRescue(cl)});
  aiListPlayers();seasonGoal();trbSet('S');ratesPay();G.camp=0;G.tb=0;G.tkn=0;G.cal={y:G.y,b:{},ev:[],n:0,auto:G.cal?G.cal.auto!==false:true};sponsorSeason();
  news('Saison '+seasonLbl(G.y)+' beginnt. Der Vorstand erwartet: '+G.goal.t+'.','board');
@@ -2429,7 +2429,7 @@ function ntSelectAll(){
  for(const t of G.NTA){const pool=(by[t.code]||[]).filter(p=>p.inj<=0);const sq=[];
   for(const pos in NTQ){const need=NTQ[pos];const c=pool.filter(p=>p.p===pos);const good=c.filter(p=>p.s>=t.rt-10).length;
    for(let k=good;k<need;k++)c.push(mkNP(t.code,pos,t.rt));c.sort((a,b)=>b.s-a.s);sq.push(...c.slice(0,need).map(p=>p.id))}
-  t.sq=sq;t.ts=teamStr(t)}
+  t.sq=sq;if(G.ntj&&t.id===G.ntj.id)ntjApply(t);t.ts=teamStr(t)}
 }
 function ntCalled(){return UC().sq.map(P).filter(p=>G.NTA.some(t=>t.sq.includes(p.id)))}
 const ntConf=c=>G.NTA.filter(t=>t.conf===c);
@@ -2557,7 +2557,7 @@ function ntWindow(w){ntSelectAll();const ph=ntPhase();const called=ntCalled();na
  else if(ph===3){if(w==='sep')[5,6].forEach(ntEMQmd);else if(w==='oct')[7,8].forEach(ntEMQmd);else if(w==='nov'){[9,10].forEach(ntEMQmd);ntEMQfinish()}else ntEMPO()}
  else if(ph===0){const m={sep:[0,1],oct:[2,3],nov:[4,5],mar:[6,7]}[w];m.forEach(ntWMQslot)}
  else{if(w==='sep')[10,11].forEach(ntWMQslot);else if(w==='oct')[12,13].forEach(ntWMQslot);else if(w==='nov'){[14,15].forEach(ntWMQslot);ntWMQfinish()}else ntWMPO()}
- G.int.last={lbl:ntWindowLabel(w),called:called.map(p=>p.id)};
+ G.int.last={lbl:ntWindowLabel(w),called:called.map(p=>p.id)};ntjStamp(G.int.last.lbl);
  return G.int.last;
 }
 // Sommer (Vorbereitungswoche wk 0..5): Juni-Spieltage bzw. EM/WM-Endrunde
@@ -2572,8 +2572,50 @@ function ntSummerSetup(){const ph=ntPhase();G.int.summer=null;
 function ntSummerWeek(wk){const s=G.int.summer;if(!s||!s.plan[wk])return null;ntSelectAll();const called=ntCalled();natBonus(called);
  for(const e of s.plan[wk]){if(typeof e==='string'){nlFinals(e.split(':')[1]);continue}if(s.k==='emq')ntEMQmd(e);else if(s.k==='wmq')ntWMQslot(e);else{const T=G.int.comp[s.k];if(s.k==='wm'){if(e<3)ntTournEvent(T,e);else if(e===8){if(T.p3&&T.p3.w==null){const r=ntTie(T.p3.a,T.p3.b,{neutral:true});T.p3.s=r.s;T.p3.w=r.w}ntTournEvent(T,8)}else ntTournEvent(T,e)}else ntTournEvent(T,e)}}
  const nlE=s.plan[wk].find(e=>typeof e==='string');const lbl=nlE?(G.int.comp.nl?G.int.comp.nl.t:'Nations League')+(nlE==='nl:sf'?' – Halbfinale':' – Finale und Spiel um Platz 3'):s.k==='emq'?'EM-Qualifikation (Juni)':s.k==='wmq'?'WM-Qualifikation (Juni)':G.int.comp[s.k].t;
- G.int.last={lbl,called:called.map(p=>p.id)};return G.int.last}
+ G.int.last={lbl,called:called.map(p=>p.id)};ntjStamp(lbl);
+ if(G.ntj&&(s.k==='em'||s.k==='wm')){const T=G.int.comp[s.k];if(T&&T.win!=null&&!T.ntjDone&&G.ntj.until.k===s.k&&G.ntj.until.y===T.y){T.ntjDone=1;ntjEval(T)}}
+ return G.int.last}
 function ntSeasonEnd(){for(const id in G.NP){const p=G.NP[id];p.a++;if(p.a>=31)p.s-=ri(0,2);if(p.a>=35)delete G.NP[id]}}
+
+// ---------- Nationaltrainer (zusätzlich zum Verein; nur die 13 Länder mit Liga) ----------
+function ntjNeed(t){return Math.round(25+(t.rt-70)*2.4)}
+function ntjWage(t){return niceRound(1.5e5+(t.rt-70)*5e4)}
+function ntjNextT(t){for(let y=G.y+1;y<=G.y+5;y++){const ph=((y%4)+4)%4;if(ph===0&&t.conf==='UEFA')return{k:'em',y};if(ph===2)return{k:'wm',y}}return{k:'wm',y:G.y+4}}
+function ntjGoal(t,k){const rk=G.NTA.filter(x=>x.conf===t.conf).sort((a,b)=>b.ts-a.ts).findIndex(x=>x.id===t.id);const r=t.conf==='UEFA'?rk:rk*1.6;
+ if(r<=1)return 4;if(r<=4)return 8;if(r<=9)return k==='wm'?32:16;return 0}
+function ntjGoalTxt(g,k){if(!g)return 'Qualifikation schaffen';if((k==='em'&&g===16)||(k==='wm'&&g===32))return 'Gruppenphase überstehen';return {16:'Achtelfinale erreichen',8:'Viertelfinale erreichen',4:'Halbfinale erreichen',2:'Finale erreichen'}[g]||'Turnier spielen'}
+function ntjTName(u){return (u.k==='em'?'EM ':'WM ')+u.y}
+function ntjEligible(){const J=G.ntj;if(!J)return[];const out=[];for(const id in G.P){const p=G.P[id];if(p.n===J.code&&p.cl>=0)out.push(p)}for(const id in G.NP){const p=G.NP[id];if(p.n===J.code)out.push(p)}return out.sort((a,b)=>b.s-a.s)}
+function ntjValid(p,code){return p&&p.n===code&&(G.NP[p.id]||p.cl>=0)}
+function ntjApply(t){const J=G.ntj;if(J.form&&FORM[J.form])t.form=J.form;if(J.tac)t.tac=Object.assign({},J.tac);
+ if(!J.sq)return;const auto=t.sq.slice();const ok=J.sq.filter(id=>{const p=P(id);return ntjValid(p,t.code)&&!(p.inj>0)}).slice(0,26);
+ for(const id of auto){if(ok.length>=18)break;if(!ok.includes(id))ok.push(id)}t.sq=ok}
+function ntjStamp(lbl){const J=G.ntj;if(!J||!J.log)return;const nw=J.log.filter(x=>!x.l);if(!nw.length)return;const me=J.id;
+ nw.forEach(x=>{x.l=lbl;const my=x.h===me?x.gh:x.ga,ot=x.h===me?x.ga:x.gh;const o=C(x.h===me?x.a:x.h);
+  news('Länderspiel ('+lbl+'): '+C(me).name+' – '+o.name+' '+my+':'+ot+(x.p?' i.E. '+(x.h===me?x.p[0]+':'+x.p[1]:x.p[1]+':'+x.p[0]):'')+(my>ot||(x.p&&(x.h===me?x.p[0]>x.p[1]:x.p[1]>x.p[0]))?' – Sieg!':my===ot?'':' – Niederlage.'),'nat')});
+ if(J.log.length>60)J.log=J.log.slice(-60);
+ const t=C(me);for(const id of t.sq){const p=P(id);if(p&&p.cl===G.uc&&!G.jl)p.mo=clamp((p.mo||70)+2,0,100)}}
+function ntjSeason(){if(G.mp||!G.NTA)return;const J=G.ntj;
+ if(J&&J.until.y===G.y){const T=G.int.comp[J.until.k];if(!T||T.y!==G.y||!T.groups.some(g=>g.ids.includes(J.id))){G.mrep=clamp((G.mrep||30)-5,0,100);ntjEnd('Die '+ntjTName(J.until)+' findet ohne '+C(J.id).name+' statt – der Verband trennt sich von dir.','Qualifikation verpasst')}}
+ if(G.ntj||(G.ntjo&&G.ntjo.y===G.y))return;G.ntjo=null;
+ const cand=COUNTRIES.map(c=>G.ntx[c.c]!=null?C(G.ntx[c.c]):null).filter(t=>t&&ntjNeed(t)<=(G.mrep||30)&&!(G.ntjNo&&G.ntjNo[t.code]>=G.y-1));
+ if(!cand.length||R()>.45)return;cand.sort((a,b)=>b.rt-a.rt);const t=R()<.6?cand[0]:pick(cand);const u=ntjNextT(t);
+ G.ntjo={y:G.y,code:t.code,id:t.id,w:ntjWage(t),until:u,goal:ntjGoal(t,u.k)};
+ news('Der Verband von '+t.name+' bietet dir den Posten als Nationaltrainer an – zusätzlich zu deinem Job im Verein. Details unter Nationalteams.','board')}
+function ntjAccept(){const o=G.ntjo;if(!o)return 'Das Angebot gilt nicht mehr.';if(G.mp)return 'In der gemeinsamen Karriere nicht möglich.';
+ G.ntj={code:o.code,id:o.id,w:o.w,until:o.until,goal:o.goal,y0:G.y,sq:null,form:null,tac:null,log:[]};G.ntjo=null;G.mrep=clamp((G.mrep||30)+2,0,100);
+ news('Du bist neuer Nationaltrainer von '+C(o.id).name+' – Vertrag bis zur '+ntjTName(o.until)+'. Ziel: '+ntjGoalTxt(o.goal,o.until.k)+'.','board');return ''}
+function ntjDecline(){const o=G.ntjo;if(!o)return;(G.ntjNo=G.ntjNo||{})[o.code]=G.y;news('Du sagst dem Verband von '+C(o.id).name+' ab.','board');G.ntjo=null}
+function ntjEnd(msg,res){const J=G.ntj;if(!J)return;(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res});const t=C(J.id);t.form=t.form||'4-4-2';G.ntj=null;news(msg,'board')}
+function ntjQuit(){if(!G.ntj)return;G.mrep=clamp((G.mrep||30)-3,0,100);ntjEnd('Du trittst als Nationaltrainer von '+C(G.ntj.id).name+' zurück.','Rücktritt')}
+function ntjLvl(T,id){let lvl=T.groups.reduce((s,g)=>s+g.ids.length,0);T.ko.forEach(st=>{if(st.ties.some(x=>x.a===id||x.b===id))lvl=st.ties.length*2});if(T.win===id)lvl=1;return lvl}
+function ntjEval(T){const J=G.ntj;const id=J.id,t=C(id);const lvl=ntjLvl(T,id);const g=J.goal;const ok=!g||lvl<=g;
+ const res=lvl===1?(T.k==='wm'?'Weltmeister':'Europameister'):lvl===2?'Finale':lvl===4?'Halbfinale':lvl===8?'Viertelfinale':lvl===16?'Achtelfinale':lvl===32?'Sechzehntelfinale':'Vorrunde';
+ G.mrep=clamp((G.mrep||30)+(lvl===1?15:lvl<=4?7:ok?4:-3),0,100);
+ if(lvl===1){const b=niceRound(J.w*.75);try{pvIn(b,'Titelprämie Verband')}catch(e){}news('🏆 '+t.name+' ist '+res+' – mit dir als Nationaltrainer! Der Verband zahlt dir '+fmtM(b)+' Prämie.','cup')}
+ if(ok){(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res:T.t+': '+res,ok:1});const u=ntjNextT(t);J.until=u;J.goal=ntjGoal(t,u.k);J.w=niceRound(J.w*1.1);J.y0=G.y;
+  news('Ziel erreicht ('+T.t+': '+res+'). Der Verband verlängert mit dir bis zur '+ntjTName(u)+' – neues Ziel: '+ntjGoalTxt(J.goal,u.k)+'.','board')}
+ else ntjEnd('Bei der '+T.t+' war im '+res+' Schluss – Ziel verfehlt ('+ntjGoalTxt(g,T.k)+'). Der Verband verlängert deinen Vertrag nicht.',T.t+': '+res)}
 
 if(typeof module!=='undefined')module.exports={};
 
@@ -3840,6 +3882,7 @@ function pvJobStart(){const V=pvEnsure();if(pvLux()===0&&pvClubStyle()<0){G.conf
 function pvWeek(st,rep){const V=pvEnsure();const n=Math.max(40,G.sched.length||60);const co=pvCo();
  if(G.step===0&&(V.inW||V.outW)){if(V.inW)pvLog('Gehalt und Mieteinnahmen '+seasonLbl(G.y-1)+' (netto)',V.inW);if(V.outW)pvLog('Lebenshaltung, Miete und Unterhalt '+seasonLbl(G.y-1),-V.outW);V.inW=0;V.outW=0}
  if(G.mc&&G.mc.w){const net=Math.round(G.mc.w/n*(1-co[1]));V.cash+=net;V.inW=(V.inW||0)+net}
+ if(G.ntj&&G.ntj.w){const net=Math.round(G.ntj.w/n*(1-co[1]));V.cash+=net;V.inW=(V.inW||0)+net}
  let cost=0;if(V.home.k==='rent'){const r=PV_RENT.find(x=>x[0]===V.home.t)||PV_RENT[0];cost+=r[2]*co[0]/n}
  V.props.forEach(p=>{cost+=p.val*.01/n;if(p.use==='rent'){const inc=p.val*.04/n*(1-(PV_C[p.c]||[1,.4])[1]*.5);V.cash+=inc;V.inW=(V.inW||0)+inc}p.val=Math.max(1000,Math.round(p.val*(1+(.025+(R()+R()+R()-1.5)*.05)/n)))});
  V.items.forEach(i=>{const d=PV_ITEMS.find(x=>x[0]===i.t);if(!d)return;cost+=d[3]*d[5]/n;i.val=Math.max(Math.round(d[3]*.1),Math.round(i.val*(1+d[6]/n)))});
@@ -3901,7 +3944,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='547c0f78340e';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='f56c743d060f';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -3998,7 +4041,7 @@ function posHist(L){if(!L||!L.res)return {};const t={};L.ids.forEach(id=>t[id]=[
   const ord=L.ids.slice().sort((x,y)=>t[y][0]-t[x][0]||t[y][1]-t[x][1]||t[y][2]-t[x][2]);ord.forEach((id,i)=>H[id].push(i+1))}return H}
 const FCOL={S:'#1f8a3b',U:'#6b7787',N:'#c0392b'};
 const formPills=(id,dark)=>{const f=formRes(id);return f.length?`<div class="fpills">${f.map(x=>`<span style="background:${FCOL[x]}" title="${x==='S'?'Sieg':x==='N'?'Niederlage':'Unentschieden'}">${x}</span>`).join('')}</div>`:''};
-function newsCat(n){const k=n.k;return k==='board'?['Vorstand','#d62828']:k==='transfer'||k==='offer'?['Transfer','#2563eb']:k==='inj'?['Verletzung','#b7791f']:k==='jl'?['Karriere','#7c3aed']:['Info','#8a95a3']}
+function newsCat(n){const k=n.k;return k==='board'?['Vorstand','#d62828']:k==='transfer'||k==='offer'?['Transfer','#2563eb']:k==='inj'?['Verletzung','#b7791f']:k==='jl'?['Karriere','#7c3aed']:k==='nat'?['Nationalteam','#0f766e']:['Info','#8a95a3']}
 SCR.buero=()=>{
  const cl=UC(),L=UL();const f=userFixture();const opp=f?(f.h===G.uc?f.a:f.h):null;const rv=opp!=null?rivalType(G.uc,opp):'';
  // ---- Hero: nächstes Spiel
@@ -4386,7 +4429,7 @@ function weiter(){
  if(G.jl)return jlWeiter();
  if(!G.mp&&!G.ended&&G.step<G.sched.length){const ce=campDue();if(ce)return campPickModal(ce)}
  if(ddDue())return ddStart();
- if(G.ended){startSeason();save();if(!G.sp.main){UI.scr='sponsoren'}return renderAll()}
+ if(G.ended){startSeason();save();if(!G.sp.main){UI.scr='sponsoren'}renderAll();return ntjPop()}
  if(G.step>=G.sched.length)return seasonEndFlow();
  if(!G.sp.main){UI.scr='sponsoren';renderAll();return toast('Ohne Hauptsponsor geht es nicht weiter – verhandle zuerst einen Vertrag.')}
  if(UI.mainRes&&UI.mainResStep===G.step){UI.frq=pendingFriendlies();return UI.frq.length?nextFriendly():doFinish(UI.mainRes)}
@@ -4700,7 +4743,7 @@ const ACT={
  evc:v=>{const e=UI.evo;const r=e.ch[+v][1]();G.ev=null;save();modal(`<h2>Entscheidung gefragt</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  job:v=>{const fired=UI.jobFired;takeJob(+v);if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');ensureXI();save();closeModal()}
 };
-const CH={
+const CH={ntjForm:v=>{if(!G.ntj)return;G.ntj.form=v;save();renderAll()},
  spy:()=>{},
  startC:v=>{UI.start.c=+v;UI.start.l=0;UI.start.cid=null;UI.start.name=$('#mname').value;renderStart()},
  startL:v=>{UI.start.l=+v;UI.start.cid=null;UI.start.name=$('#mname').value;renderStart()},
@@ -4751,7 +4794,7 @@ SCR.gelaende=()=>{
   ${f[k]>=5?'<span class="tag g">Höchste Stufe erreicht</span>':`<button class="btn ${b?'':'red'}" data-a="fac" data-v="${k}" ${b?'disabled':''}>${f[k]===0?'Bauen':'Ausbauen auf Stufe '+(f[k]+1)} · ${fmtM(facCost(k))} · ${facWeeks(k)} Wochen</button>`}</div>`).join('')}</div>
  <p class="small mu">Jede Ausbaustufe erhöht auch die laufenden Unterhaltskosten. Es kann immer nur eine Baustelle gleichzeitig laufen.</p>`;
 };
-const newSeasonUI=()=>{startSeason();save();if(G.jl){UI.scr='jl';return renderAll()}UI.scr=G.sp.main?'buero':'sponsoren';renderAll();if(!G.sp.main)toast('Neue Saison: Verhandle einen Hauptsponsor.')};
+const newSeasonUI=()=>{startSeason();save();if(G.jl){UI.scr='jl';renderAll();return ntjPop()}UI.scr=G.sp.main?'buero':'sponsoren';renderAll();if(!G.sp.main)toast('Neue Saison: Verhandle einen Hauptsponsor.');ntjPop()};
 function afterSp(r){if(r&&r.ok){save();toast('Vertrag unterschrieben!')}else if(r&&r.gone)toast(r.msg);
  const s=G.sp;if(!s.main&&!s.offers.length){s.offers=shuffle(SPONSORS.slice()).slice(0,2).map(n=>{const o=mkMain(n);o.fix=niceRound(o.fix*.8);o.win=niceRound(o.win*.8);o.max=niceRound(o.max*.8);return o});news('Neue Interessenten für den Hauptsponsor – allerdings zu schlechteren Konditionen.','board')}
  renderAll()}
@@ -5450,10 +5493,40 @@ function ntTeamsHTML(){const conf=UI.ntc||'UEFA';const list=ntConf(conf).sort((a
  return `${subnav(['UEFA','CONMEBOL','CAF','AFC','CONCACAF','OFC'].map(c=>[c,c]),conf,'ntc')}<div class="grid g2" style="margin-top:14px"><div class="card scroll"><h3>Stärke</h3><table><tbody>${list.map((t,i)=>{const n=t.sq.filter(id=>mine.has(id)).length;return `<tr class="click ${t.code===UC().c?'me':''}" data-a="ntsq" data-v="${t.code}"><td class="num">${i+1}</td><td>${ntRow(t.id)}</td><td>${sbar(t.ts)}</td><td class="small">${n?'<span class="tag y">'+n+' von uns</span>':''}</td></tr>`}).join('')}</tbody></table></div>
  <div class="card"><h3>Titel</h3>${G.int.hist.map(h=>`<div style="padding:4px 0"><b>${esc(h.t)}</b>: ${esc(C(h.w).name)} <span class="small mu">(Finale gegen ${esc(C(h.f).name)}, ${esc(h.s)})</span></div>`).join('')}
  <h3 style="margin-top:14px">Abstellungen aus deinem Kader</h3>${ntCalled().map(p=>`<div>${posTag(p.p)} ${esc(pname(p))} <span class="small mu">${esc(G.NTA.find(t=>t.sq.includes(p.id)).name)}</span></div>`).join('')||'<p class="small mu">Aktuell niemand nominiert.</p>'}</div></div>`}
+// ---------- Nationaltrainer ----------
+function ntjOfferCard(){const o=G.ntjo;if(!o||o.y!==G.y)return '<div class="card"><p class="mu" style="margin:0">Kein Angebot.</p></div>';const t=C(o.id);
+ return `<div class="card" style="border:2px solid var(--acc)"><div class="row" style="gap:12px;align-items:center">${ntRow(o.id)}<div><h3 style="margin:0">Angebot: Nationaltrainer von ${esc(t.name)}</h3><div class="small mu">Zusätzlich zu deinem Job im Verein · Stärke ${Math.round(t.ts)} · ${esc(t.conf)}</div></div></div>
+  <div class="grid g3" style="margin-top:12px;gap:10px"><div><div class="small mu">Gehalt</div><b>${fmtM(o.w)} / Jahr</b></div><div><div class="small mu">Vertrag bis</div><b>${ntjTName(o.until)}</b></div><div><div class="small mu">Ziel des Verbands</div><b>${ntjGoalTxt(o.goal,o.until.k)}</b></div></div>
+  <p class="small mu" style="margin:10px 0 0">Du nominierst in jeder Länderspielpause den Kader und bestimmst Formation und Spielidee. Erreichst du das Ziel, verlängert der Verband bis zum nächsten Turnier. Verpasst du die Qualifikation oder das Ziel, ist der Job weg – das kostet Ruf.</p>
+  <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-a="ntjDec">Absagen</button><button class="btn red" data-a="ntjAcc">Annehmen</button></div></div>`}
+function ntjHTML(){const J=G.ntj;if(!J)return ntjOfferCard();const t=C(J.id);const auto=!J.sq;const sel=new Set(J.sq||t.sq);
+ const el=ntjEligible();const list=el.filter(p=>sel.has(p.id)).concat(el.filter(p=>!sel.has(p.id)).slice(0,45));const POSO=['TW','IV','AV','DM','ZM','OM','FL','ST'];list.sort((a,b)=>POSO.indexOf(a.p)-POSO.indexOf(b.p)||b.s-a.s);
+ const cl=p=>G.NP[p.id]?'<span class="mu">Ausland</span>':esc(C(p.cl).name);const idea=J.tac?TIDEAS.findIndex(x=>JSON.stringify(x[2])===JSON.stringify(J.tac)):-1;
+ const res=(J.log||[]).slice().reverse().slice(0,12).map(x=>{const me=J.id;const my=x.h===me?x.gh:x.ga,ot=x.h===me?x.ga:x.gh;const o=C(x.h===me?x.a:x.h);const w=my>ot||(x.p&&(x.h===me?x.p[0]>x.p[1]:x.p[1]>x.p[0]));const d=my===ot&&!x.p;
+  return `<tr><td class="small mu">${esc(x.l||'')}</td><td>${x.h===me?'':'@ '}${esc(o.name)}</td><td class="num"><span class="tag ${w?'g':d?'':'r'}">${my}:${ot}${x.p?' i.E.':''}</span></td></tr>`}).join('');
+ const hist=(G.ntjh||[]).map(h=>`<div class="small" style="padding:3px 0"><b>${esc(C(G.ntx[h.code]).name)}</b> ${h.y0}–${h.y1}: ${esc(h.res)}</div>`).join('');
+ return `<div class="grid g2" style="gap:14px"><div class="card"><div class="row" style="gap:12px;align-items:center">${ntRow(J.id)}<div><h3 style="margin:0">Nationaltrainer von ${esc(t.name)}</h3><div class="small mu">seit ${J.y0} · Stärke ${Math.round(t.ts)}</div></div></div>
+  <div class="grid g3" style="margin-top:12px;gap:10px"><div><div class="small mu">Vertrag bis</div><b>${ntjTName(J.until)}</b></div><div><div class="small mu">Ziel</div><b>${ntjGoalTxt(J.goal,J.until.k)}</b></div><div><div class="small mu">Gehalt</div><b>${fmtM(J.w)} / Jahr</b></div></div>
+  <h3 style="margin-top:16px">Formation und Spielidee</h3><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select id="ntjForm" data-ch="ntjForm" aria-label="Formation">${Object.keys(FORM).map(f=>`<option ${f===(J.form||t.form)?'selected':''}>${f}</option>`).join('')}</select>
+  ${TIDEAS.map((x,i)=>`<button class="btn sm ${i===idea||(idea<0&&i===0&&!J.tac)?'on':''}" data-a="ntjIdea" data-v="${i}" title="${esc(x[1])}">${esc(x[0])}</button>`).join('')}</div>
+  <h3 style="margin-top:16px">Letzte Länderspiele</h3>${res?`<table><tbody>${res}</tbody></table>`:'<p class="small mu">Noch keine Spiele – die nächsten stehen in der kommenden Länderspielpause an.</p>'}
+  ${hist?`<h3 style="margin-top:16px">Deine Stationen</h3>${hist}`:''}
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-a="ntjQuit">Zurücktreten</button></div></div>
+  <div class="card scroll" style="max-height:720px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Kader <span class="small mu">${sel.size} nominiert${auto?' · automatisch':''}</span></h3><span class="row" style="gap:6px"><button class="btn sm" data-a="ntjAuto">Automatisch</button></span></div>
+  <p class="small mu" style="margin:4px 0 8px">18 bis 26 Spieler. Verletzte und fehlende Plätze füllt der Co-Trainer auf. Spieler deines Vereins freuen sich über die Nominierung.</p>
+  <table><tbody>${list.map(p=>`<tr class="${sel.has(p.id)?'me':''}"><td><input type="checkbox" data-a="ntjTg" data-v="${p.id}" ${sel.has(p.id)?'checked':''} aria-label="nominieren"></td><td>${posTag(p.p)}</td><td>${G.NP[p.id]?esc(pname(p)):`<a href="#" data-a="player" data-v="${p.id}">${esc(pname(p))}</a>`}${p.inj>0?' <span class="tag r">verletzt</span>':''}</td><td class="small">${cl(p)}</td><td class="num small">${p.a} J.</td><td class="num"><b>${Math.round(p.s)}</b></td></tr>`).join('')}</tbody></table></div></div>`}
+function ntjPop(){if(G.ntjo&&G.ntjo.y===G.y&&!G.ntjo.seen){G.ntjo.seen=1;modal(ntjOfferCard()+'<p class="small mu" style="margin:8px 0 0">Du findest das Angebot auch unter Nationalteams.</p>')}}
+Object.assign(ACT,{ntjAcc:()=>{const e=ntjAccept();save();closeModal();if(e)toast(e);UI.scr='nat';UI.ntab='job';renderAll()},
+ ntjDec:()=>{ntjDecline();save();closeModal();UI.ntab='teams';renderAll()},
+ ntjIdea:v=>{if(!G.ntj)return;const x=TIDEAS[+v];G.ntj.tac=tacSync(Object.assign({},x[2]));save();renderAll()},
+ ntjTg:v=>{const J=G.ntj;if(!J)return;const t=C(J.id);if(!J.sq)J.sq=t.sq.slice();const id=+v;const i=J.sq.indexOf(id);if(i>=0){if(J.sq.length<=18){toast('Mindestens 18 Spieler.');return renderAll()}J.sq.splice(i,1)}else{if(J.sq.length>=26){toast('Höchstens 26 Spieler.');return renderAll()}J.sq.push(id)}save();renderAll()},
+ ntjAuto:()=>{if(!G.ntj)return;G.ntj.sq=null;ntSelectAll();save();renderAll()},
+ ntjQuit:()=>modal(`<h2>Als Nationaltrainer zurücktreten?</h2><p>Du gibst den Posten bei ${esc(C(G.ntj.id).name)} auf. Das kostet etwas Ruf.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-a="close">Abbrechen</button><button class="btn red" data-a="ntjQuitOk">Zurücktreten</button></div>`),
+ ntjQuitOk:()=>{ntjQuit();save();closeModal();UI.ntab='teams';renderAll()}});
 SCR.nat=()=>{const t=UI.ntab||'teams';const c=G.int.comp;
  const emy=c.emq?c.emq.y:'',wmy=c.wmq?c.wmq.y:'';
- const tabs=[['teams','Übersicht'],['nl','Nations League'],['emq','EM '+(emy||'')+' Quali'],['em','EM '+((c.em&&c.em.y)||emy||'')],['wmq','WM '+(wmy||'')+' Quali'],['wm','WM '+((c.wm&&c.wm.y)||wmy||'')]];
- const body=t==='teams'?ntTeamsHTML():t==='nl'?nlHTML():t==='emq'?ntQualiHTML(c.emq,'emq'):t==='wmq'?ntQualiHTML(c.wmq,'wmq'):t==='em'?ntTournHTML(c.em):ntTournHTML(c.wm);
+ const tabs=[...(G.ntj||(G.ntjo&&G.ntjo.y===G.y)?[['job',G.ntj?'Mein Nationalteam':'Angebot ✉']]:[]),['teams','Übersicht'],['nl','Nations League'],['emq','EM '+(emy||'')+' Quali'],['em','EM '+((c.em&&c.em.y)||emy||'')],['wmq','WM '+(wmy||'')+' Quali'],['wm','WM '+((c.wm&&c.wm.y)||wmy||'')]];
+ const body=t==='job'?ntjHTML():t==='teams'?ntTeamsHTML():t==='nl'?nlHTML():t==='emq'?ntQualiHTML(c.emq,'emq'):t==='wmq'?ntQualiHTML(c.wmq,'wmq'):t==='em'?ntTournHTML(c.em):ntTournHTML(c.wm);
  return `<h2>Nationalteams</h2>${subnav(tabs,t,'ntab')}<div style="margin-top:14px">${body}</div>`};
 function nlHTML(){const nl=G.int.comp.nl;
  if(!nl)return '<div class="card"><p style="margin:0">Die Nations League 2026/27 beginnt in der Länderspielpause im September. Die Gruppen stehen schon fest (Auslosung vom 12. Februar 2026).</p></div>'+nlPreview();
@@ -6327,7 +6400,7 @@ function jlGo(msg){const K=UI.car;UI.car=null;
   return modal(`<h2>Ohne Verein in die Saison</h2>${msg?`<div class="card" style="margin-bottom:10px"><i>${esc(msg)}</i></div>`:''}<p>Kein Verein ist mehr im Rennen. Du startest ohne Job in die Saison ${seasonLbl(G.y)}.</p><p class="small mu">Woche für Woche verfolgst du die Ligen. Muss in ${esc(COUNTRIES[UL().ci].n)} ein Trainer gehen, kann sich der Verein bei dir melden. Am Saisonende kommen außerdem Angebote für die neue Spielzeit. Ein Gehalt gibt es so lange nicht.</p><div class="row" style="margin-top:12px"><button class="btn red" data-a="close" autofocus>Verstanden</button></div>`)}
  if(K.mode==='fired'){if(UI.firedWhy!=='vertrag'){G.fireBan=G.fireBan||{};G.fireBan[G.uc]=G.y}jlBegin(UI.firedWhy==='vertrag'?'vertrag':'fired');UI.firedWhy=null;UI.scr='jl';save();closeModal();return toast((msg?msg+' ':'')+'Kein Verein mehr im Rennen – du bist jetzt ohne Verein.')}
  UI.scr='jl';save();closeModal();toast((msg?msg+' ':'')+'Du bleibst vorerst ohne Verein.')}
-function jlWeiter(){if(G.ended){startSeason();save();UI.scr='jl';return renderAll()}
+function jlWeiter(){if(G.ended){startSeason();save();UI.scr='jl';renderAll();return ntjPop()}
  if(G.step>=G.sched.length)return jlSeasonEnd();
  finishStep(null);save();if(G.jlq&&G.jlq.length)return appModal();renderAll()}
 function jlSkip(){if(G.ended||G.step>=G.sched.length)return jlWeiter();toast('Du wartest ab …');
