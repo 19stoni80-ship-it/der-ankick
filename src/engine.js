@@ -37,7 +37,8 @@ function altClub(name){
 }
 
 // ---- Hilfen ----
-let G=null;
+let G=null;let NTJ_LIVE=null,NTJ_REC=null;const myCid=()=>NTJ_LIVE!=null?NTJ_LIVE:G.uc;
+const mulb=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const C=id=>id>=1e5?G.NTA[id-1e5]:G.C[id],P=id=>G.P[id]||(G.NP&&G.NP[id]);
 const UC=()=>G.C[G.uc];
 // ---------- Gemeinsame Karriere: mehrere Manager in einem Spielstand ----------
@@ -179,13 +180,13 @@ const SW={TW:0,AV:.6,IV:.7,DM:.8,ZM:1.6,OM:3.2,FL:3.4,ST:6},AW={TW:.05,AV:1.4,IV
 function mkSide(cid,home){
  const cl=C(cid);let xi,bench;
  if((HU(cid)||cl.hum)&&cl.xi&&cl.xi.length===11){
-  const ok=id=>id!=null&&P(id)&&P(id).cl===cid&&avail(P(id));
+  const ok=id=>id!=null&&P(id)&&(cl.nat?cl.sq.includes(id):P(id).cl===cid)&&avail(P(id));
   xi=cl.xi.map(id=>ok(id)?id:null);const slots=formOf(cl);
   xi.forEach((id,i)=>{if(id!=null)return;let best=null,bv=-1;for(const q of cl.sq){if(xi.includes(q)||!ok(q))continue;const v=peff(P(q),slots[i][0]);if(v>bv){bv=v;best=q}}xi[i]=best});
   bench=(cl.bench||[]).filter(id=>ok(id)&&!xi.includes(id));
   if(!bench.length)bench=autoLineup(cl).bench.filter(id=>!xi.includes(id));
  }else{const a=autoLineup(cl);xi=a.xi;bench=a.bench}
- return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:(HU(cid)||cl.hum)?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc};
+ return{cid,home,form:cl.form,lay:formOf(cl),slots:formOf(cl).map(s=>s[0]),xi,bench,tac:tacN({...cl.tac},cl),tk:(HU(cid)||cl.hum)?cl.tk||null:null,subs:0,played:new Set(xi.filter(x=>x!=null)),yc:{},red:[],inj:[],gl:{},as:{},shots:0,onT:0,auto:cid!==G.uc&&cid!==NTJ_LIVE};
 }
 function rateSide(S,O,m){
  let d=0,mm=0,a=0,nd=0,nm=0,na=0,g=25,ld=0,ft=0,fs=0;
@@ -315,7 +316,7 @@ class Match{
      p.fi=clamp(p.fi-ri(5,10),20,100);p.fo=clamp(p.fo*.85+(3.5-g),-10,10)}});
    this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:this.sc.map(x=>[x[0],x[1],x[2],x[3]]),gr,fr:1};return this.res}
   if(this.nat){this.s.forEach(S=>{S.inj.forEach(id=>{P(id).inj=ri(1,4)});for(const id of S.played){const p=P(id);p.fi=clamp(p.fi-ri(6,11),20,100)}});
-   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:[],gr};if(G.int&&G.int.wl&&this.s[0].cid>=1e5)G.int.wl.push([this.s[0].cid,this.s[1].cid,this.g[0],this.g[1],this.pens]);return this.res}
+   this.res={h:this.s[0].cid,a:this.s[1].cid,gh:this.g[0],ga:this.g[1],pens:this.pens,sc:this.sc.map(x=>[x[0],x[1],x[2],x[3]]),gr};if(G.int&&G.int.wl&&this.s[0].cid>=1e5)G.int.wl.push([this.s[0].cid,this.s[1].cid,this.g[0],this.g[1],this.pens]);return this.res}
   this.s.forEach((S,i)=>{
    const gf=this.g[i],ga=this.g[1-i],res=Math.sign(gf-ga);const cl=C(S.cid);
    const newSus=new Set();
@@ -336,7 +337,10 @@ class Match{
   return this.res;
  }
 }
-function simMatch(h,a,o){const r=new Match(h,a,o).run().finalize();if(o&&o.nat&&G.ntj&&(h===G.ntj.id||a===G.ntj.id))(G.ntj.log=G.ntj.log||[]).push({h,a,gh:r.gh,ga:r.ga,p:r.pens&&r.pens[0]+r.pens[1]?[r.pens[0],r.pens[1]]:null,y:G.y});return r}
+function simMatch(h,a,o){const J=G.ntj;const mine=o&&o.nat&&J&&(h===J.id||a===J.id);
+ if(mine&&NTJ_REC){NTJ_REC.push({h,a,cup:!!o.cup,agg:o.agg||null,neutral:!!o.neutral,fr:!!o.fr})}
+ if(mine&&!NTJ_REC&&G.ntjPre&&G.ntjPre.st===G.step){const i=G.ntjPre.res.findIndex(x=>!x.used&&x.h===h&&x.a===a);if(i>=0){const x=G.ntjPre.res[i];x.used=1;new Match(h,a,o).run();const r=x.r;(J.log=J.log||[]).push({h,a,gh:r.gh,ga:r.ga,p:r.pens&&r.pens[0]+r.pens[1]?[r.pens[0],r.pens[1]]:null,y:G.y,me:1});return r}}
+ const r=new Match(h,a,o).run().finalize();if(o&&o.nat&&G.ntj&&(h===G.ntj.id||a===G.ntj.id))(G.ntj.log=G.ntj.log||[]).push({h,a,gh:r.gh,ga:r.ga,p:r.pens&&r.pens[0]+r.pens[1]?[r.pens[0],r.pens[1]]:null,y:G.y});return r}
 
 // ---- Saisonablauf ----
 const UL=()=>G.L[UC().lg];
@@ -484,7 +488,7 @@ function finishStep(userRes){
    if(cup.alive.length===1){cup.win=cup.alive[0];news(C(cup.win).name+' gewinnt den '+COUNTRIES[L.ci].cup+'!','cup')}
    if(userRes&&!nxt.includes(G.uc)&&(userRes.h===G.uc||userRes.a===G.uc))news('Pokal-Aus! Wir sind ausgeschieden.','cup');
   }
- }else if(st.k==='N'){G.int.wl=[];rep.nt=ntWindow(st.w);rep.wl=G.int.wl}else{G.int.wl=[];rep.fr=friendlyWeek(st);if(st.k==='V'){rep.nt=ntSummerWeek(st.w);rep.wl=G.int.wl}}
+ }else{const R0=R;if(G.ntjPre&&G.ntjPre.st===G.step)R=mulb(G.ntjPre.seed);try{if(st.k==='N'){G.int.wl=[];rep.nt=ntWindow(st.w);rep.wl=G.int.wl}else{G.int.wl=[];rep.fr=friendlyWeek(st);if(st.k==='V'){rep.nt=ntSummerWeek(st.w);rep.wl=G.int.wl}}}finally{R=R0;G.ntjPre=null}}
  userWeek(st,userRes,rep,L,ns,tvLive,euFx);if(st.k==='W'&&st.w===0)aiListPlayers();
  if(G.mp)mpWeekOthers(st,ns);
  // Training & Erholung
@@ -1606,6 +1610,15 @@ function ntSummerWeek(wk){const s=G.int.summer;if(!s||!s.plan[wk])return null;nt
  return G.int.last}
 function ntSeasonEnd(){for(const id in G.NP){const p=G.NP[id];p.a++;if(p.a>=31)p.s-=ri(0,2);if(p.a>=35)delete G.NP[id]}}
 
+// Probelauf: welche Länderspiele hat das eigene Nationalteam in diesem Schritt? (Zustand wird danach zurückgesetzt)
+function ntjStepFn(){const st=G.sched[G.step];if(!G.ntj||G.mp||!st)return null;if(st.k==='N')return()=>ntWindow(st.w);if(st.k==='V'&&G.int.summer&&G.int.summer.plan[st.w])return()=>{friendlyWeek(st);ntSummerWeek(st.w)};return null}
+function ntjPeek(){const fn=ntjStepFn();if(!fn)return null;const snap=JSON.stringify({G,NEXTP});const R0=R;const seed=(Math.random()*2147483647)|0;let rec=[];
+ R=mulb(seed);NTJ_REC=[];try{G.int.wl=[];fn();rec=NTJ_REC}catch(e){console.error(e);rec=[]}finally{NTJ_REC=null;R=R0;const o=JSON.parse(snap);G=o.G;NEXTP=o.NEXTP}
+ return{st:G.step,seed,fx:rec,res:[]}}
+function ntjXI(t){const lay=formOf(t);const pool=t.sq.map(P).filter(p=>p&&avail(p));const xi=Array(11).fill(null),used=new Set();
+ const cur=(t.hum&&t.xi&&t.xi.length===11)?t.xi:null;if(cur)cur.forEach((id,i)=>{const p=P(id);if(p&&t.sq.includes(id)&&avail(p)&&!used.has(id)){xi[i]=id;used.add(id)}});
+ lay.forEach((sl,i)=>{if(xi[i]!=null)return;let b=null,bv=-1;for(const p of pool){if(used.has(p.id))continue;const v=peff(p,sl[0]);if(v>bv){bv=v;b=p.id}}xi[i]=b;if(b!=null)used.add(b)});
+ return xi}
 // ---------- Nationaltrainer (zusätzlich zum Verein; nur die 13 Länder mit Liga) ----------
 function ntjNeed(t){return Math.round(25+(t.rt-70)*2.4)}
 function ntjWage(t){return niceRound(1.5e5+(t.rt-70)*5e4)}
@@ -1635,7 +1648,7 @@ function ntjAccept(){const o=G.ntjo;if(!o)return 'Das Angebot gilt nicht mehr.';
  G.ntj={code:o.code,id:o.id,w:o.w,until:o.until,goal:o.goal,y0:G.y,sq:null,form:null,tac:null,log:[]};G.ntjo=null;G.mrep=clamp((G.mrep||30)+2,0,100);
  news('Du bist neuer Nationaltrainer von '+C(o.id).name+' – Vertrag bis zur '+ntjTName(o.until)+'. Ziel: '+ntjGoalTxt(o.goal,o.until.k)+'.','board');return ''}
 function ntjDecline(){const o=G.ntjo;if(!o)return;(G.ntjNo=G.ntjNo||{})[o.code]=G.y;news('Du sagst dem Verband von '+C(o.id).name+' ab.','board');G.ntjo=null}
-function ntjEnd(msg,res){const J=G.ntj;if(!J)return;(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res});const t=C(J.id);t.form=t.form||'4-4-2';G.ntj=null;news(msg,'board')}
+function ntjEnd(msg,res){const J=G.ntj;if(!J)return;(G.ntjh=G.ntjh||[]).unshift({code:J.code,y0:J.y0,y1:G.y,res});const t=C(J.id);t.form=t.form||'4-4-2';delete t.hum;t.xi=null;t.bench=null;G.ntj=null;G.ntjPre=null;news(msg,'board')}
 function ntjQuit(){if(!G.ntj)return;G.mrep=clamp((G.mrep||30)-3,0,100);ntjEnd('Du trittst als Nationaltrainer von '+C(G.ntj.id).name+' zurück.','Rücktritt')}
 function ntjLvl(T,id){let lvl=T.groups.reduce((s,g)=>s+g.ids.length,0);T.ko.forEach(st=>{if(st.ties.some(x=>x.a===id||x.b===id))lvl=st.ties.length*2});if(T.win===id)lvl=1;return lvl}
 function ntjEval(T){const J=G.ntj;const id=J.id,t=C(id);const lvl=ntjLvl(T,id);const g=J.goal;const ok=!g||lvl<=g;

@@ -512,6 +512,7 @@ function weiter(){
  if(G.ended){startSeason();save();if(!G.sp.main){UI.scr='sponsoren'}renderAll();return ntjPop()}
  if(G.step>=G.sched.length)return seasonEndFlow();
  if(!G.sp.main){UI.scr='sponsoren';renderAll();return toast('Ohne Hauptsponsor geht es nicht weiter – verhandle zuerst einen Vertrag.')}
+ if(G.ntj&&!G.mp&&!(G.ntjPre&&G.ntjPre.st===G.step)&&ntjStepFn()){const pk=ntjPeek();if(pk){G.ntjPre=pk;if(pk.fx.length)return ntjNext()}}
  if(UI.mainRes&&UI.mainResStep===G.step){UI.frq=pendingFriendlies();return UI.frq.length?nextFriendly():doFinish(UI.mainRes)}
  if(G.mp){const f0=userFixture();const pr=mpPlayed(f0);if(pr){UI.frq=pendingFriendlies();UI.mainRes=null;UI.mainResStep=null;toast('Das Spiel '+C(pr.h).name+' – '+C(pr.a).name+' hat dein Mitspieler schon gespielt: '+pr.gh+':'+pr.ga+'.');return UI.frq.length?nextFriendly():doFinish(null)}}
  UI.frq=pendingFriendlies();UI.mainRes=null;
@@ -618,11 +619,11 @@ function vzFlowSVG(m,LC){const fl=m.vz.fl;const end=Math.max(90,fl[fl.length-1][
  s+=line(0)+line(1);m.vz.sh.filter(e=>e.r==='goal').forEach(e=>{const r=fl.find(x=>x[0]>=e.m)||fl[fl.length-1];s+=`<circle cx="${X(e.m)}" cy="${Y(r[e.t+1])}" r="6" fill="${LC[e.t]==='#ffffff'?'#94a3b8':LC[e.t]}" stroke="#fff" stroke-width="2"><title>${e.m}' Tor ${esc(pname(P(e.p)))}</title></circle>`});return s+'</svg>'}
 const VZCAP={shots:'Torschüsse: Kreisgröße = Torwahrscheinlichkeit (xG), ausgefüllt = Tor. Mit der Maus über einen Kreis fahren für Details.',heat:'Heatmap: Wo die Mannschaft am Ball war – je röter, desto mehr Ballkontakte.',flow:'Spielverlauf: gesammelte Torgefahr (xG) über die Spielzeit, Punkte = Tore.'};
 function lvView(soft){const m=UI.m;if(!m.vz)return;const v=UI.lv;const LC=liveCols(m);const box=$('#lview');if(!box)return;
- if(v==='flow'){box.innerHTML=vzFlowSVG(m,LC)}else{if(!$('#lp')){box.innerHTML=lvPitch(m);lvInit(m)}const z=$('#lvz');const ui=m.s[0].cid===G.uc?0:1;
+ if(v==='flow'){box.innerHTML=vzFlowSVG(m,LC)}else{if(!$('#lp')){box.innerHTML=lvPitch(m);lvInit(m)}const z=$('#lvz');const ui=m.s[0].cid===myCid()?0:1;
   z.innerHTML=v==='shots'?vzShotsSVG(m,pitchCols(m)):v==='heat'?vzHeatSVG(m,ui,null):'';$('#lpl').style.opacity=v==='live'?1:.12;$('#lball').style.opacity=v==='live'?1:0}
- if(v!=='live')$('#lcap').textContent=VZCAP[v]+(v==='heat'?' ('+C(m.s[m.s[0].cid===G.uc?0:1].cid).name+')':'');}
+ if(v!=='live')$('#lcap').textContent=VZCAP[v]+(v==='heat'?' ('+C(m.s[m.s[0].cid===myCid()?0:1].cid).name+')':'');}
 function tacPanel(){
- const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const el=$('#ltac');if(!el)return;
+ const m=UI.m;const ui=m.s[0].cid===myCid()?0:1;const S=m.s[ui];const el=$('#ltac');if(!el)return;
  if(!UI.paused||m.done){el.innerHTML='';return}
  el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3>Taktik &amp; Wechsel <span class="small mu">${S.subs}/${m.maxSubs()} Wechsel</span></h3>
  <div class="ltgrid"><label class="small">Spielidee<select data-ch="ltI"><option value="">eigene Mischung</option>${TIDEAS.map(([n],i)=>`<option value="${i}" ${tIdea(tacN(S.tac))===i?'selected':''}>${n}</option>`).join('')}</select></label>${TACF.map(([k,l,opts])=>`<label class="small">${l}<select data-ch="ltX" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(tacN(S.tac)[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div>
@@ -630,7 +631,7 @@ function tacPanel(){
 }
 function endLiveUI(){const el=$('#ltac');if(el)el.innerHTML=`<button class="btn red" data-a="report" style="margin-bottom:10px">Spielbericht ▸</button>`}
 function reportModal(){
- const m=UI.m;const res=m.finalize();const ui=m.s[0].cid===G.uc?0:1;const S=m.s[ui];const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
+ const m=UI.m;const res=m.finalize();const ui=m.s[0].cid===myCid()?0:1;const S=m.s[ui];const[h,a]=[C(m.s[0].cid),C(m.s[1].cid)];
  const sc=res.sc.map(([mi,pid,i,k])=>`<div class="rgl"><b>${mi}'</b> ${esc(pname(P(pid)))}${k?' <span class="mu">(Elfm.)</span>':''} <span class="mu">${esc(C(m.s[i].cid).name)}</span></div>`).join('')||'<div class="small mu">Keine Tore.</div>';
  const sw=S.sw||[];const sin=S.sin||new Set();const starters=[...S.played].filter(id=>!sin.has(id)).map(P).sort((x,y)=>POSORD[x.p]-POSORD[y.p]);
  const injSet=new Set(S.inj||[]);
@@ -809,21 +810,21 @@ const ACT={
  dealX:v=>{dealCancel(+v);save();playerModal(+v,'Die Verhandlung mit dem Verein ist beendet.')},
  liveText:()=>{UI.lmodeF='text';ACT.live()},
  live:()=>{UI.lmode=UI.lmodeF||PREF().vm||'2d';UI.lmodeF=null;UI.tvm=null;UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true,live:true}:{cup:UI.fx.cup,txt:true,live:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;liveModal()},
- instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();UI.tvm=null;const P0=PREF();if(P0.tv&&P0.tvInst){const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;const gl=m.sc.map((x,i)=>[x,i]).filter(([x])=>P0.tvAll||x[2]===ui);if(gl.length){tvSeq(m,gl.map(([,i])=>i),reportModal);return}}reportModal()},
+ instant:()=>{UI.m=new Match(UI.fx.h,UI.fx.a,UI.fx.fr?{nat:1,fr:1,txt:true}:{cup:UI.fx.cup,txt:true,agg:UI.fx.agg,neutral:UI.fx.neutral});UI.m.fr=UI.fx.fr;UI.m.isFr=!!UI.fx.fr;UI.m.run();UI.tvm=null;const P0=PREF();if(P0.tv&&P0.tvInst){const m=UI.m;const ui=m.s[0].cid===myCid()?0:1;const gl=m.sc.map((x,i)=>[x,i]).filter(([x])=>P0.tvAll||x[2]===ui);if(gl.length){tvSeq(m,gl.map(([,i])=>i),reportModal);return}}reportModal()},
  toAufst:()=>{UI.scr='aufst';closeModal()},
  lpause:()=>{UI.paused=!UI.paused;drawLive();tacPanel();if(!UI.paused)loop()},
  lsp:v=>{UI.sp=+v;document.querySelectorAll('[data-a=lsp]').forEach(b=>b.classList.toggle('on',+b.dataset.v===UI.sp))},
  lend:()=>{if(UI.duel)return toast('Im Duell läuft die Uhr für beide gleich.');clearTimeout(UI.timer);UI.m.s.forEach(S=>S.auto=true);UI.m.run();UI.paused=false;if(UI.TX){UI.TX.q=[];UI.TX.run=false;UI.TX.hold=null;if(UI.lmode==='text')txLine(UI.m.min,'big','Abpfiff! Endstand '+UI.m.g[0]+':'+UI.m.g[1]+'.')}if(UI.LV){UI.LV.q=[];UI.LV.busy=false;UI.LV.hold=null;UI.LV.focus=null}drawLive();endLiveUI();if(UI.lv==='live')ACT.lvv('shots')},
- lsub:()=>{const m=UI.m;const ui=m.s[0].cid===G.uc?0:1;if(UI.duel){duelCmd('sub',{o:+$('#lout').value,n:+$('#lin').value});UI.paused=false;drawLive();tacPanel();loop();return}const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
+ lsub:()=>{const m=UI.m;const ui=m.s[0].cid===myCid()?0:1;if(UI.duel){duelCmd('sub',{o:+$('#lout').value,n:+$('#lin').value});UI.paused=false;drawLive();tacPanel();loop();return}const ok=m.sub(ui,+$('#lout').value,+$('#lin').value);drawLive();tacPanel();if(!ok)toast('Wechsel nicht möglich.')},
  report:()=>reportModal(),
- afterMatch:()=>{if(UI.duel)return duelEnd();const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
+ afterMatch:()=>{if(UI.duel)return duelEnd();if(UI.ntjM)return ntjAfter();const m=UI.m;const res=m.finalize();UI.m=null;$('#modal').innerHTML='';
   if(m.fr){const e=m.fr;e.played=1;e.res=[res.gh,res.ga];book('Testspiele',e.inc-e.gage);news('Testspiel: '+C(res.h).name+' '+res.gh+':'+res.ga+' '+C(res.a).name+'.','info');save()}else{UI.mainRes=res;UI.mainResStep=G.step}
   if(UI.frq&&UI.frq.length)return nextFriendly();doFinish(UI.mainRes)},
  tkc:v=>{const t=G.talk;if(!t||!UI.tko)return closeModal();const p=P(t.pid);const r=UI.tko[+v][1]();G.talk=null;save();modal(`<h2>Spielergespräch</h2><p>${esc(talkText(t))}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  evc:v=>{const e=UI.evo;const r=e.ch[+v][1]();G.ev=null;save();modal(`<h2>Entscheidung gefragt</h2><p>${esc(e.t)}</p><p><b>${esc(r)}</b></p><button class="btn red" data-a="close" autofocus>OK</button>`)},
  job:v=>{const fired=UI.jobFired;takeJob(+v);if(fired){if(!G.ended)rebuildAfterJob();news('Neuer Job: Du trainierst ab sofort '+UC().name+'.','board')}else news('Wechsel! Du trainierst ab der neuen Saison '+UC().name+'.','board');ensureXI();save();closeModal()}
 };
-const CH={ntjForm:v=>{if(!G.ntj)return;G.ntj.form=v;save();renderAll()},
+const CH={ntjF2:v=>{const t=C(G.ntj.id);G.ntj.form=v;t.form=v;t.xi=null;delete t.hum;t.xi=ntjXI(t);t.hum=1;ntjNext()},ntjSlot:(v,el)=>{const t=C(G.ntj.id);const i=+el.dataset.k,id=+v;const j=t.xi.indexOf(id);if(j>=0&&j!==i)t.xi[j]=t.xi[i];t.xi[i]=id;ntjNext()},ntjForm:v=>{if(!G.ntj)return;G.ntj.form=v;save();renderAll()},
  spy:()=>{},
  startC:v=>{UI.start.c=+v;UI.start.l=0;UI.start.cid=null;UI.start.name=$('#mname').value;renderStart()},
  startL:v=>{UI.start.l=+v;UI.start.cid=null;UI.start.name=$('#mname').value;renderStart()},
@@ -834,7 +835,7 @@ const CH={ntjForm:v=>{if(!G.ntj)return;G.ntj.form=v;save();renderAll()},
  tfpos:v=>{UI.tf.pos=v;renderAll()},tfland:v=>{UI.tf.land=v;renderAll()},tfmin:v=>{UI.tf.min=+v||0;renderAll()},tfage:v=>{UI.tf.age=+v||45;renderAll()},tfprice:v=>{UI.tf.price=+v;renderAll()},
  stp:(v,el)=>{const PR=stdPr(UI.spc||'L');PR[el.dataset.k]=clamp(Math.round(+v)||1,1,3000);stdSync();save();renderAll()},sbk:v=>{UI.sbk=v;renderAll()},
  lgsel:v=>{UI.lg=+v;UI.rd=null;renderAll()},
- ltA:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.a=+v;m.rate()},ltE:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.e=+v;m.rate()},ltS:v=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;m.s[i].tac.s=v;m.rate()}
+ ltA:v=>{const m=UI.m,i=m.s[0].cid===myCid()?0:1;m.s[i].tac.a=+v;m.rate()},ltE:v=>{const m=UI.m,i=m.s[0].cid===myCid()?0:1;m.s[i].tac.e=+v;m.rate()},ltS:v=>{const m=UI.m,i=m.s[0].cid===myCid()?0:1;m.s[i].tac.s=v;m.rate()}
 };
 // Kontostand in der Kopfzeile immer aktuell halten (auch wenn nur ein Fenster neu gezeichnet wird)
 function cashSync(){try{if(!G||G.uc==null)return;const el=document.querySelector('header .cash');if(!el)return;const m=G.jl?pvEnsure().cash:UC().money;const t=fmtM(m);if(el.textContent!==t){el.textContent=t;el.classList.toggle('neg',m<0);el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}catch(e){}}
@@ -1573,6 +1574,25 @@ function ntTeamsHTML(){const conf=UI.ntc||'UEFA';const list=ntConf(conf).sort((a
  return `${subnav(['UEFA','CONMEBOL','CAF','AFC','CONCACAF','OFC'].map(c=>[c,c]),conf,'ntc')}<div class="grid g2" style="margin-top:14px"><div class="card scroll"><h3>Stärke</h3><table><tbody>${list.map((t,i)=>{const n=t.sq.filter(id=>mine.has(id)).length;return `<tr class="click ${t.code===UC().c?'me':''}" data-a="ntsq" data-v="${t.code}"><td class="num">${i+1}</td><td>${ntRow(t.id)}</td><td>${sbar(t.ts)}</td><td class="small">${n?'<span class="tag y">'+n+' von uns</span>':''}</td></tr>`}).join('')}</tbody></table></div>
  <div class="card"><h3>Titel</h3>${G.int.hist.map(h=>`<div style="padding:4px 0"><b>${esc(h.t)}</b>: ${esc(C(h.w).name)} <span class="small mu">(Finale gegen ${esc(C(h.f).name)}, ${esc(h.s)})</span></div>`).join('')}
  <h3 style="margin-top:14px">Abstellungen aus deinem Kader</h3>${ntCalled().map(p=>`<div>${posTag(p.p)} ${esc(pname(p))} <span class="small mu">${esc(G.NTA.find(t=>t.sq.includes(p.id)).name)}</span></div>`).join('')||'<p class="small mu">Aktuell niemand nominiert.</p>'}</div></div>`}
+// ---------- Länderspiele selbst coachen ----------
+function ntjCurFx(){const pk=G.ntjPre;if(!pk||pk.st!==G.step)return null;const i=pk.res.length;const f=pk.fx[i];if(!f)return null;const o=Object.assign({},f);
+ if(f.agg){const pr=pk.res[i-1];if(pr&&pr.h===f.a&&pr.a===f.h)o.agg=[pr.r.ga,pr.r.gh]}return o}
+function ntjNext(){const f=ntjCurFx();if(!f){closeModal();save();return weiter()}const J=G.ntj,t=C(J.id);t.hum=1;if(J.form)t.form=J.form;t.xi=ntjXI(t);t.bench=t.sq.filter(id=>!t.xi.includes(id));UI.fx=null;
+ const h=C(f.h),a=C(f.a);const me=J.id;const pk=G.ntjPre;const lay=formOf(t);
+ const opts=i=>t.sq.map(P).filter(p=>p&&avail(p)).sort((x,y)=>peff(y,lay[i][0])-peff(x,lay[i][0])).map(p=>`<option value="${p.id}" ${t.xi[i]===p.id?'selected':''}>${esc(pname(p))} · ${p.p} · ${Math.round(peff(p,lay[i][0]))}</option>`).join('');
+ const str=Math.round(lay.reduce((s,sl,i)=>s+(t.xi[i]!=null?peff(P(t.xi[i]),sl[0]):0),0)/11);
+ modal(`<h2>Länderspiel · ${esc(stepLbl(G.step))}</h2><p class="small mu" style="margin:2px 0 0">Spiel ${pk.res.length+1} von ${pk.fx.length} · Du bist Nationaltrainer von ${esc(t.name)}</p>
+ <div class="board" style="margin:12px 0"><div class="tm">${badge(h,40)}<span>${esc(h.name)}<div class="small mu">Stärke ${Math.round(h.ts)}</div></span></div><div class="score">– : –</div><div class="tm r"><span>${esc(a.name)}<div class="small mu">Stärke ${Math.round(a.ts)}</div></span>${badge(a,40)}</div></div>
+ <p class="mu small">${f.agg?'Rückspiel – Hinspiel aus deiner Sicht '+(f.h===me?f.agg[0]+':'+f.agg[1]:f.agg[1]+':'+f.agg[0])+'. ':''}${f.neutral?'Neutraler Platz. ':f.h===me?'Heimspiel. ':'Auswärtsspiel. '}${f.cup?'K.-o.-Spiel – bei Gleichstand Verlängerung und Elfmeterschießen.':''}</p>
+ <div class="card" style="margin:10px 0"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Startelf <span class="small mu">Stärke ${str}</span></h3><span class="row" style="gap:6px;align-items:center"><select data-ch="ntjF2" aria-label="Formation">${Object.keys(FORM).map(x=>`<option ${x===t.form?'selected':''}>${x}</option>`).join('')}</select><button class="btn sm" data-a="ntjXIauto">Beste Elf</button></span></div>
+ <div class="grid g2" style="gap:6px 14px;margin-top:8px">${lay.map((sl,i)=>`<label class="row" style="gap:8px;align-items:center"><span style="width:34px">${posTag(sl[0])}</span><select data-ch="ntjSlot" data-k="${i}" style="flex:1;min-width:0">${opts(i)}</select></label>`).join('')}</div>
+ <p class="small mu" style="margin:8px 0 0">Bank: ${t.bench.map(id=>esc(P(id).l||pname(P(id)))).join(', ')||'–'}</p></div>
+ <div class="row"><button class="btn red" data-a="ntjPlay" data-v="live" autofocus>Live ansehen</button><button class="btn" data-a="ntjPlay" data-v="text">Text-Live</button><button class="btn" data-a="ntjPlay" data-v="inst">Sofortergebnis</button></div>`)}
+function ntjAfter(){const m=UI.m;const r=m.finalize();UI.m=null;NTJ_LIVE=null;UI.ntjM=null;$('#modal').innerHTML='';if(G.ntjPre)G.ntjPre.res.push({h:r.h,a:r.a,r});save();ntjNext()}
+Object.assign(ACT,{ntjXIauto:()=>{const t=C(G.ntj.id);t.xi=null;delete t.hum;t.xi=ntjXI(t);t.hum=1;ntjNext()},
+ ntjPlay:v=>{const f=ntjCurFx();if(!f)return ntjNext();const t=C(G.ntj.id);t.bench=t.sq.filter(id=>!t.xi.includes(id));NTJ_LIVE=v==='inst'?null:G.ntj.id;UI.ntjM=1;UI.fx=null;
+  UI.m=new Match(f.h,f.a,{nat:1,cup:f.cup,agg:f.agg,neutral:f.neutral,txt:true,live:v!=='inst'});UI.m.isFr=false;
+  if(v==='inst'){UI.m.run();UI.tvm=null;return reportModal()}UI.lmode=v==='text'?'text':(PREF().vm||'2d');UI.tvm=null;liveModal()}});
 // ---------- Nationaltrainer ----------
 function ntjOfferCard(){const o=G.ntjo;if(!o||o.y!==G.y)return '<div class="card"><p class="mu" style="margin:0">Kein Angebot.</p></div>';const t=C(o.id);
  return `<div class="card" style="border:2px solid var(--acc)"><div class="row" style="gap:12px;align-items:center">${ntRow(o.id)}<div><h3 style="margin:0">Angebot: Nationaltrainer von ${esc(t.name)}</h3><div class="small mu">Zusätzlich zu deinem Job im Verein · Stärke ${Math.round(t.ts)} · ${esc(t.conf)}</div></div></div>
@@ -2090,7 +2110,7 @@ function sdProfHTML(on){const p=sdProf();const st=on?'':'opacity:.55;pointer-eve
  <select data-ch="sdmax" ${sel}>${[1,2,3,4].map(v=>`<option value="${v}" ${p.max===v?'selected':''}>max. ${v} je Fenster</option>`).join('')}</select></div>`}
 Object.assign(ACT,{sqU23:()=>{UI.scr='kader';UI.kt='u23';renderAll()},trbAsk:()=>{const r=trbAsk();save();renderAll();toast(r.msg)}});
 Object.assign(CH,{sdpos:v=>{sdProf().pos=v;save()},sdage:v=>{sdProf().age=+v;save()},sdmin:v=>{sdProf().min=+v;save()},sdshare:v=>{sdProf().share=+v;save()},sdmax:v=>{sdProf().max=+v;save()}});
-function rvHTML(m){const v=UI.rv||'shots';const LC=liveCols(m);const ui=m.s[0].cid===G.uc?0:1;
+function rvHTML(m){const v=UI.rv||'shots';const LC=liveCols(m);const ui=m.s[0].cid===myCid()?0:1;
  if(v==='flow')return vzFlowSVG(m,LC)+`<p class="small mu" style="margin:6px 0 0">${VZCAP.flow}</p>`;
  const pid=v==='heat'&&UI.rvp?+UI.rvp:null;const inner=v==='shots'?vzShotsSVG(m,pitchCols(m)):vzHeatSVG(m,ui,pid);
  return `<div class="mpitch2" style="max-width:640px;margin:0 auto"><svg viewBox="-3 -3 111 74">${PITCH_SVG}${inner}</svg></div><p class="small mu" style="margin:6px 0 0">${VZCAP[v]}${v==='heat'?' – '+(pid!=null?esc(pname(P(pid))):'ganze Mannschaft'):''}${v==='shots'?' '+esc(C(m.s[0].cid).name)+' spielt nach rechts.':''}</p>`}
@@ -2161,8 +2181,8 @@ function skHTML(p){if(talentHidden(p))return '<span class="mu">? · ? · ? <span
 Object.assign(ACT,{spTab:v=>{UI.sptk=v;renderAll()},tkUp:v=>{const[k,i]=v.split(':');const l=tkGet(UC())[k];const j=+i;if(j>0)[l[j-1],l[j]]=[l[j],l[j-1]];save();renderAll()},tkDel:v=>{const[k,i]=v.split(':');const l=tkGet(UC())[k];if(l.length>1)l.splice(+i,1);save();renderAll()},tkAdd:v=>{const[k,id]=v.split(':');const l=tkGet(UC())[k];const max=SPT[k][2];if(l.length>=max)l.pop();l.push(+id);save();renderAll()},tacTab:v=>{UI.tt=v;renderAll()},tacIdea:v=>{const cl=UC();const t=tacN(cl.tac,cl);Object.assign(t,TIDEAS[+v][2]);tacSync(t);save();renderAll()},piSel:v=>{UI.pis=+v;renderAll()},piBtn:v=>{const[id,k,x]=v.split(':');const cl=UC();cl.pi=cl.pi||{};const o=cl.pi[id]||(cl.pi[id]={});o[k]=+x;save();renderAll()},piReset:()=>{UC().pi={};save();renderAll()},tacSet:v=>{const[k,x]=v.split(':');const t=tacN(UC().tac,UC());t[k]=k==='s'?x:+x;tacSync(t);save();renderAll()}});
 Object.assign(CH,{piSet:(v,el)=>{const[id,k]=el.dataset.k.split(':');const cl=UC();cl.pi=cl.pi||{};const o=cl.pi[id]||(cl.pi[id]={});o[k]=+v;save();renderAll()},
  tkSet:(v,el)=>{const[k,i]=el.dataset.k.split(':');const tk=tkGet(UC());const id=+v;const j=tk[k].indexOf(id);if(j>=0&&j!==+i)tk[k][j]=tk[k][+i];tk[k][+i]=id;save();renderAll()},
- ltI:v=>{if(v==='')return;const m=UI.m,i=m.s[0].cid===G.uc?0:1;if(UI.duel){duelCmd('tac',{f:'idea',v:+v});return}Object.assign(m.s[i].tac,TIDEAS[+v][2]);tacSync(m.s[i].tac);m.rate();tacPanel()},
- ltX:(v,el)=>{const m=UI.m,i=m.s[0].cid===G.uc?0:1;const k=el.dataset.k;if(UI.duel){duelCmd('tac',{f:k,v:k==='s'?v:+v});return}m.s[i].tac[k]=k==='s'?v:+v;tacSync(m.s[i].tac);m.rate()}});
+ ltI:v=>{if(v==='')return;const m=UI.m,i=m.s[0].cid===myCid()?0:1;if(UI.duel){duelCmd('tac',{f:'idea',v:+v});return}Object.assign(m.s[i].tac,TIDEAS[+v][2]);tacSync(m.s[i].tac);m.rate();tacPanel()},
+ ltX:(v,el)=>{const m=UI.m,i=m.s[0].cid===myCid()?0:1;const k=el.dataset.k;if(UI.duel){duelCmd('tac',{f:k,v:k==='s'?v:+v});return}m.s[i].tac[k]=k==='s'?v:+v;tacSync(m.s[i].tac);m.rate()}});
 function trIcons(p){if(talentHidden(p))return '';const t=ptraits(p);const b=(k,n)=>{const d=TRAITS[k];return `<span class="trb ${n?'n':''}" title="${d[1]}: ${d[2]}">${d[0]}</span>`};const h=t.pos.map(k=>b(k)).concat(t.neg.map(k=>b(k,1)));return h.length?`<span class="trset">${h.join('')}</span>`:''}
 function trCard(p){if(talentHidden(p))return `<div class="small mu" style="margin-top:10px">Stärken und Schwächen: unbekannt – Spieler scouten lassen.</div>`;const t=ptraits(p);if(!t.pos.length&&!t.neg.length)return `<div class="small mu" style="margin-top:10px">Keine besonderen Stärken oder Schwächen.</div>`;
  const c=(k,n)=>{const d=TRAITS[k];return `<span class="trc ${n?'n':''}" title="${d[2]}">${d[0]} ${d[1]}</span>`};return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${t.pos.map(k=>c(k)).join('')}${t.neg.map(k=>c(k,1)).join('')}</div>`}
@@ -2174,7 +2194,7 @@ function prefCardHTML(){const p=PREF();const sg=(k,opts)=>`<span class="sg">${op
 const tvOn=()=>UI.tvm!=null?UI.tvm:!!PREF().tv;
 const trEmo=p=>{if(talentHidden(p))return '';const t=ptraits(p);return t.pos.slice(0,2).map(k=>TRAITS[k][0]).join('')+(t.neg.length?' '+t.neg.slice(0,1).map(k=>TRAITS[k][0]).join(''):'')};
 // ---------- Torvideo ----------
-function goalShown(m){const i=UI.vg||0;const x=m.sc[i];UI.vg=i+1;if(!x||!tvOn())return;const ui=m.s[0].cid===G.uc?0:1;if(!PREF().tvAll&&x[2]!==ui)return;UI.vidOn=true;tvPlay(m,i,()=>{UI.vidOn=false})}
+function goalShown(m){const i=UI.vg||0;const x=m.sc[i];UI.vg=i+1;if(!x||!tvOn())return;const ui=m.s[0].cid===myCid()?0:1;if(!PREF().tvAll&&x[2]!==ui)return;UI.vidOn=true;tvPlay(m,i,()=>{UI.vidOn=false})}
 function tvSeq(m,list,done){const n=list.shift();if(n==null)return done();tvPlay(m,n,()=>tvSeq(m,list,done),true)}
 function tvPlay(m,i,done,multi){const x=m.sc[i];const g=[0,0];for(let k=0;k<=i;k++)g[m.sc[k][2]]++;const h=C(m.s[0].cid),a=C(m.s[1].cid);const sc=x[1]!=null?P(x[1]):null;const team=C(m.s[x[2]].cid);const anon=!sc||!team||team.guest||team.lg==null||team.lg<0||team.cid>=1e5||!(team.sq||[]).includes(x[1]);
  const old=document.getElementById('tvov');if(old)old.remove();const ov=document.createElement('div');ov.id='tvov';ov.className='tvov';
@@ -2197,7 +2217,7 @@ function confDraw(m,flash){const el=$('#lconf');if(!el)return;const c=UI.TX&&UI.
  const sc=r=>{const g=[0,0];(r.sc||[]).forEach(x=>{if(x[0]<=mn)g[x[2]]++});return g};
  el.innerHTML=`<div class="card" style="margin-bottom:10px"><h3 style="margin-bottom:6px">Konferenz <span class="small mu">andere Plätze</span></h3>${c.map((x,i)=>{const g=sc(x.r);return `<div class="cfrow ${flash===i?'flash':''}"><span>${esc(C(x.h).name)} – ${esc(C(x.a).name)}</span><b>${g[0]}:${g[1]}</b></div>`}).join('')}</div>`}
 function txPush(cls,t,delay,extra){UI.TX.q.push([cls,t,delay,extra])}
-function txMinute(m){const T=UI.TX;if(!T)return;const mn=m.min;const ui=m.s[0].cid===G.uc?0:1;
+function txMinute(m){const T=UI.TX;if(!T)return;const mn=m.min;const ui=m.s[0].cid===myCid()?0:1;
  if(!T.started){T.started=1}
  const ev=m.log.slice(T.last);T.last=m.log.length;const shots=m.vz?m.vz.sh.filter(e=>e.m===mn):[];let si=0;
  const goalsNow=[];
