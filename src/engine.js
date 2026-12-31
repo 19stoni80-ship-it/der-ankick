@@ -1452,13 +1452,26 @@ function clubNow(id){const c=C(id);const L=G.L[c.lg];if(!L||!G.sched||G.uc==null
 function euDropSteps(){G.eu.bg=true;for(let s=G.sched.length-1;s>=G.step;s--)if(G.sched[s].k==='E')G.sched.splice(s,1)}
 function euBackground(frac){if(!G.eu||!G.eu.bg)return;while(G.eu.ev<EU_EV&&EU_POS[G.eu.ev]<=frac+1e-9)euEvent(G.eu.ev,null)}
 function euFinish(){while(G.eu&&G.eu.ev<EU_EV)euEvent(G.eu.ev,null)}
+// ---------- UEFA-5-Jahres-Wertung ----------
+// Startwerte für 2021/22–2025/26: angelehnt an die echte Länderwertung (gerundete Näherung)
+const EU_COEF0={ENG:[21.7,23.0,29.6,25.4,25.0],ITA:[15.7,22.4,21.0,21.9,20.0],ESP:[18.4,17.6,16.6,19.2,18.6],GER:[18.6,17.6,19.4,17.5,17.0],FRA:[18.3,13.1,19.1,13.6,16.0],NED:[19.1,12.5,13.6,13.3,12.5],BEL:[8.2,15.6,12.6,8.6,10.0],AUT:[9.6,8.2,9.5,7.3,8.5],SUI:[8.0,7.0,6.0,7.5,7.0]};
+// Startplätze nach Rang (alle Meister der Top 10 starten direkt in der Ligaphase)
+const EU_ACCESS=[['CL','CL','CL','CL','EL','cup:EL','ECLQ'],['CL','CL','CL','CL','EL','cup:EL','ECLQ'],['CL','CL','CL','CL','EL','cup:EL','ECLQ'],['CL','CL','CL','CL','EL','cup:EL','ECLQ'],
+ ['CL','CL','CL','CLQ','EL','cup:ELQ','ECLQ'],['CL','CL','CLQ','cup:EL','ELQ','ECLQ'],['CL','CLQ','cup:EL','ELQ','ECLQ'],['CL','CLQ','cup:ELQ','ECLQ','ECLQ'],['CL','cup:ELQ','ECLQ','ECLQ']];
+function coefInit(){if(!G.coefH){G.coefH={};for(let i=0;i<5;i++){const y=2021+i;G.coefH[y]={};for(const c in EU_COEF0)G.coefH[y][c]=EU_COEF0[c][i]}}return G.coefH}
+function coefSeason(){const comps=G.eu?G.eu.comps:{};const cp=G.eu?G.eu.cp:{};const o={};for(const c in EU_ALLOC){const n=Object.values(comps).reduce((s,x)=>s+x.ids.filter(id=>C(id).c===c).length,0);o[c]=n?Math.round((cp[c]||0)/n*1.6*1000)/1000:0}return o}
+function coefYears(){const H=coefInit();return Object.keys(H).map(Number).sort((a,b)=>b-a).slice(0,5)}
+function coefRank(){const H=coefInit();const ys=coefYears();return Object.keys(EU_ALLOC).map(c=>({c,tot:Math.round(ys.reduce((s,y)=>s+((H[y]||{})[c]||0),0)*1000)/1000})).sort((a,b)=>b.tot-a.tot)}
+function coefClose(){const H=coefInit();if(H[G.y])return;const mine=UC()&&UC().c;const r0=coefRank().findIndex(x=>x.c===mine);H[G.y]=coefSeason();
+ const ks=Object.keys(H).map(Number).sort((a,b)=>b-a);ks.slice(8).forEach(y=>delete H[y]);
+ const rk=coefRank();const r1=rk.findIndex(x=>x.c===mine);if(r1>=0&&mine){const co=COUNTRIES.find(x=>x.c===mine);news('UEFA-5-Jahres-Wertung: '+(co?co.n:mine)+' steht auf Platz '+(r1+1)+(r0>=0&&r0!==r1?(r1<r0?' (+'+(r0-r1)+')':' ('+(r0-r1)+')'):'')+(n=>' – '+n+(n===1?' direkter Startplatz':' direkte Startplätze')+' in der Champions League.')(EU_ACCESS[Math.min(r1,EU_ACCESS.length-1)].filter(x=>x==='CL').length),'cup')}}
 // Qualifikation für die nächste Saison nach der aktuellen Zugangsliste (inkl. zwei Zusatzplätzen für die besten Verbände)
 function euQualify(){
  const taken=new Set(),L={cl:[],el:[],ecl:[]},Q=[];const put=(k,id)=>{if(id==null||taken.has(id))return;taken.add(id);L[k].push(id)};
  const comps=G.eu?G.eu.comps:{};if(comps.cl&&comps.cl.win!=null)put('cl',comps.cl.win);if(comps.el&&comps.el.win!=null)put('cl',comps.el.win);if(comps.ecl&&comps.ecl.win!=null)put('el',comps.ecl.win);
  const cp=G.eu?G.eu.cp:{};const nClubs=c=>Math.max(1,Object.values(comps).reduce((s,x)=>s+x.ids.filter(id=>C(id).c===c).length,0));
- const eps=Object.keys(EU_ALLOC).sort((a,b)=>(cp[b]||0)/nClubs(b)-(cp[a]||0)/nClubs(a)).slice(0,2);
- for(const c in EU_ALLOC){const L1=G.L.find(X=>X.c===c&&X.t===1);if(!L1)continue;let tb=table(L1);if(L1.split){autPlayoff(L1);if(L1.po){const w=L1.po.w;tb=tb.filter(id=>id!==w);tb.splice(2,0,w)}}let slots=EU_ALLOC[c].slice();
+ const eps=Object.keys(EU_ALLOC).sort((a,b)=>(cp[b]||0)/nClubs(b)-(cp[a]||0)/nClubs(a)).slice(0,2);try{coefClose()}catch(e){console.error(e)}const rank=coefRank().map(x=>x.c);
+ for(const c in EU_ALLOC){const L1=G.L.find(X=>X.c===c&&X.t===1);if(!L1)continue;let tb=table(L1);if(L1.split){autPlayoff(L1);if(L1.po){const w=L1.po.w;tb=tb.filter(id=>id!==w);tb.splice(2,0,w)}}let slots=(EU_ACCESS[Math.min(Math.max(0,rank.indexOf(c)),EU_ACCESS.length-1)]||EU_ALLOC[c]).slice();
   if(eps.includes(c)){const n=slots.filter(s=>s==='CL').length;slots.splice(n,0,'CL')}
   let pi=0;const next=()=>{while(pi<tb.length&&taken.has(tb[pi]))pi++;return tb[pi++]};
   for(const s of slots){let id;if(s.startsWith('cup:')){const cw=(G.cup&&G.cup.c===c&&G.cup.win!=null&&!taken.has(G.cup.win))?G.cup.win:null;id=cw!=null?cw:next();

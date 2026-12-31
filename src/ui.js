@@ -1545,8 +1545,15 @@ SCR.gelaende=()=>{
  <p class="small mu">Jede Ausbaustufe erhöht die laufenden Unterhaltskosten, braucht Fläche und nutzt sich mit der Zeit ab. Pro Bereich läuft höchstens eine Baustelle; insgesamt so viele, wie deine Baukapazität erlaubt.</p>`;
 };
 // ---------- Pokale ----------
+function coefHTML(){const H=coefInit();const ys=coefYears().slice().reverse();const cur=G.eu&&!H[G.y]?coefSeason():null;const rk=coefRank();const mine=UC()&&UC().c;
+ const sl=a=>{const n=k=>a.filter(x=>x===k).length;const t=[];if(n('CL'))t.push(n('CL')+'× CL');if(n('CLQ'))t.push(n('CLQ')+'× CL-Quali');const el=a.filter(x=>x==='EL'||x==='cup:EL').length,elq=a.filter(x=>x==='ELQ'||x==='cup:ELQ').length,ec=a.filter(x=>x==='ECLQ').length;if(el)t.push(el+'× EL');if(elq)t.push(elq+'× EL-Quali');if(ec)t.push(ec+'× ECL-Quali');return t.join(' · ')};
+ const sy=y=>String(y).slice(2)+'/'+String(y+1).slice(2);
+ return `<div class="card"><h3 style="margin-top:0">UEFA-5-Jahres-Wertung</h3><p class="small mu" style="margin:0 0 10px">Punkte je Verein aus den letzten fünf Europapokal-Saisons. Der Rang am Saisonende bestimmt die Startplätze der nächsten Saison: Die Meister aller Länder starten direkt in der Champions League, die Top 4 haben vier direkte Plätze. Die zwei stärksten Länder der laufenden Saison bekommen zusätzlich einen Leistungsplatz. Werte bis 2025/26 sind an die echte Wertung angelehnt.</p>
+ <div class="scroll"><table><thead><tr><th>#</th><th class="name">Land</th>${ys.map(y=>`<th class="num">${sy(y)}</th>`).join('')}${cur?`<th class="num">${sy(G.y)} <span class="mu">läuft</span></th>`:''}<th class="num">Summe</th><th>Startplätze</th></tr></thead><tbody>
+ ${rk.map((x,i)=>{const co=COUNTRIES.find(c=>c.c===x.c);return `<tr class="${x.c===mine?'me':''}"><td class="num">${i+1}</td><td class="name"><b>${esc(co?co.n:x.c)}</b></td>${ys.map(y=>`<td class="num">${((H[y]||{})[x.c]||0).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</td>`).join('')}${cur?`<td class="num mu">${(cur[x.c]||0).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</td>`:''}<td class="num"><b>${x.tot.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</b></td><td class="small">${sl(EU_ACCESS[Math.min(i,EU_ACCESS.length-1)])}</td></tr>`}).join('')}</tbody></table></div></div>`}
 SCR.pokale=()=>{const pk=UI.pk||'land';const co=COUNTRIES[UL().ci];
- const tabs=[['land',co.cup],['cl','Champions League'],['el','Europa League'],['ecl','Conference League']];
+ const tabs=[['land',co.cup],['cl','Champions League'],['el','Europa League'],['ecl','Conference League'],['uefa','5-Jahres-Wertung']];
+ if(pk==='uefa')return `<h2>Pokale</h2>${pokStrip()}${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${coefHTML()}</div>`;
  let body;if(pk==='land')body=SCR.pokal();else{UI.euk=pk;body=SCR.euro()}
  return `<h2>Pokale</h2>${pokStrip()}${subnav(tabs,pk,'pk')}<div style="margin-top:14px">${body.replace(/<h2>[^<]*<\/h2>/,'')}<div style="margin-top:14px">${statsCard(pk==='land'?'P':pk)}</div></div>`};
 // ---------- Ranglisten je Bewerb: Tore, Assists, Scorer ----------
