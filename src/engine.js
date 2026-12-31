@@ -501,7 +501,7 @@ function finishStep(userRes){
  // Training & Erholung
  if(G.mp){weeklyTraining(st.k,'user');weeklyTraining(st.k,'world')}else weeklyTraining(st.k);
  // KI-Transfers, Angebote
- if(windowOpen())aiTransfers();
+ if(windowOpen())aiTransfers();try{aiFreeAgents()}catch(e){console.error(e)}
  aiOffers();
  G.tb=0;if(G.tw){G.tb=.02*G.tw.sh.takt*Math.min(1,G.tw.vol*1.3)+.015*G.tw.sh.schuss*Math.min(1,G.tw.vol*1.3)}
  G.C.forEach(c=>c.ts=teamStr(c));
@@ -551,7 +551,21 @@ function weeklyTraining(kind,mode){trInit();calInit();
 // ---- Transfers ----
 function askPrice(p){const v=askPrice0(p);if(p.cl===G.uc||p.cl<0)return v;const o=ownPct(p.cl);if(o>=50)return niceRound(v*.8);if(o>=10||pcOf(p.cl))return niceRound(v*(o>=10?.9:PC_DISC));return v}
 function askPrice0(p){if(p.tl&&p.tp&&p.cl!==G.uc&&p.cl>=0)return niceRound(p.tp*(1-.08*stf('sd')-.04*stf('cs')));const cl=C(p.cl);const key=cl&&cl.sq.map(P).sort((a,b)=>b.s-a.s).slice(0,5).includes(p);return niceRound(pval(p)*(key?1.25:1)*(p.tl?.85:1)*(p.c<=G.y?.5:1)*(p.cl!==G.uc?1-.08*stf('sd')-.04*stf('cs'):1))}
-function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04)*(p.a>=30?1.05:1)*(cid===G.uc?1+(G.succ||0):1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));return d}
+// Vereinslose Spieler werden mit der Zeit bescheidener: nach ~20 Wochen reicht ein für den Verein übliches Spitzengehalt
+const absWk=()=>G.y*60+G.step;
+function faWeeks(p){return p.cl<0&&p.fas!=null?Math.max(0,absWk()-p.fas):0}
+function faFactor(p){return p.cl<0?clamp(1-faWeeks(p)/36,.45,1):1}
+function clubTopWage(cl){let m=0;for(const id of cl.sq){const q=P(id);if(q&&q.w>m)m=q.w}return m||wageFor({s:cl.ts||60,a:26,pt:cl.ts||60,p:'ZM'})}
+function playerDemand(p,cid){const cl=C(cid);const gap=p.s-cl.ts;const f=faFactor(p);let d=niceRound(wageFor(p)*(1+Math.max(0,gap)*.04*f)*(p.a>=30?1.05:1)*(cid===G.uc?1+(G.succ||0):1));if(p.cl===cid)d=Math.max(d,niceRound(p.w*(p.mo>70?1.03:1.1)));
+ if(p.cl<0){d=niceRound(d*f);const w=faWeeks(p);if(w>=10){const cap=niceRound(clubTopWage(cl)*(1.35-Math.min(.25,(w-10)*.01)));d=Math.max(12000,Math.min(d,cap))}}return d}
+// Vereinslose suchen sich das ganze Jahr über einen Verein – je länger ohne Klub, desto eher
+function aiFreeAgents(){const fa=Object.values(G.P).filter(p=>p.cl<0&&!p.y&&p.a<=34);if(!fa.length)return;const now=absWk();fa.forEach(p=>{if(p.fas==null)p.fas=now});
+ fa.sort((a,b)=>b.s-a.s);for(const p of fa.slice(0,40)){const w=faWeeks(p);if(w<2)continue;if(R()>Math.min(.6,.04+w*.02))continue;
+  const cs=G.C.filter(c=>!HU(c.id)&&c.lg!=null&&!c.guest&&!c.nat&&c.sq.length<30&&c.ts>=p.s-9-Math.min(8,w/3)&&c.ts<=p.s+12);if(!cs.length)continue;
+  const c=cs.sort((a,b)=>b.ts-a.ts+gauss()*4)[0];const wage=Math.max(12000,Math.min(niceRound(wageFor(p)*faFactor(p)),niceRound(clubTopWage(c)*1.3)));if(c.money<wage)continue;
+  moveP(p,c.id,{t:'free'});p.c=G.y+ri(1,3);p.w=wage;delete p.fas;
+  if(p.s>=78||c.lg===UC().lg)news('Ablösefrei: '+pname(p)+' (Stärke '+Math.round(p.s)+') unterschreibt nach '+w+' Wochen ohne Verein bei '+c.name+'.','transfer')}}
+
 // ---- Schritt 1: Ablöse mit dem abgebenden Verein verhandeln ----
 function dealOf(pid){const d=G.deals&&G.deals[pid];const p=P(pid);if(!d||!p)return null;if(p.cl!==d.from||d.exp<G.step){delete G.deals[pid];return null}return d}
 // ---- Ratenzahlung und Spielertausch beim Kauf ----
@@ -604,7 +618,7 @@ function tryBuy(pid,fee,wage,yrs,bo){
  moveP(p,G.uc,{t:free?'free':'buy',fee:free?0:fee+sv});if(!free)bclAttach(p,from,cls);p.w=wage;p.c=G.y+yrs;p.mo=80;p.tl=0;signBonus(p,bo);news('Neuzugang: '+pname(p)+' ('+p.p+', '+Math.round(p.s)+')'+(free?' kommt ablösefrei.':' für '+fmtM(fee)+'.'),'transfer');
  return{ok:1,msg:pname(p)+' unterschreibt bis '+seasonLbl(p.c).slice(0,4)+'! Willkommen im Team.'+(pay?' Weitere Raten: '+payParts(fee,pay).slice(1).map(fmtM).join(' und ')+'.':'')};
 }
-function moveP(p,cid,info){const from=p.cl;if(p.res&&G.res){G.res.sq=G.res.sq.filter(x=>x!==p.id);G.res.xi=(G.res.xi||[]).filter(x=>x!==p.id);delete p.res}if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0;if(from!==cid){thAdd(p,from,cid,info);if(p.scl)sclMove(p,from,cid,info);if(p.bcl)bclMove(p,from,cid,info)}}
+function moveP(p,cid,info){const from=p.cl;if(cid<0&&from>=0&&G)p.fas=G.y*60+G.step;else if(cid>=0)delete p.fas;if(p.res&&G.res){G.res.sq=G.res.sq.filter(x=>x!==p.id);G.res.xi=(G.res.xi||[]).filter(x=>x!==p.id);delete p.res}if(p.cl>=0){const o=C(p.cl);o.sq=o.sq.filter(x=>x!==p.id);if(o.xi)o.xi=o.xi.map(x=>x===p.id?null:x);if(o.bench)o.bench=o.bench.filter(x=>x!==p.id)}p.cl=cid;if(cid>=0)C(cid).sq.push(p.id);p.tl=0;p.tp=0;if(from!==cid){thAdd(p,from,cid,info);if(p.scl)sclMove(p,from,cid,info);if(p.bcl)bclMove(p,from,cid,info)}}
 // ---- Transferhistorie ----
 function nowDay(){try{calInit();return G.cal.dates[Math.min(G.step,G.sched.length-1)]}catch(e){return day0(Date.now())}}
 function startDay(){if(!G.startD){const y0=Math.min(G.y,...(G.hist||[]).map(h=>h.y));const t=new Date(y0,6,1).getTime();G.startD=addD(t,-wday(t))}return G.startD}
