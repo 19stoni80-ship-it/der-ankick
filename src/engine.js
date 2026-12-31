@@ -684,19 +684,26 @@ function counterOffer(i,amt){const o=G.offers[i];if(!o)return 'Das Angebot ist n
  if(amt<=o.max){o.fee=niceRound(amt);o.cnt=(o.cnt||0)+1;return c.name+' akzeptiert '+fmtM(o.fee)+'. Du kannst jetzt annehmen.'}
  if(amt<=o.max*1.25&&!(o.cnt>=2)){o.cnt=(o.cnt||0)+1;if(o.max-o.fee<10000)return c.name+': „Mehr als '+fmtM(o.fee)+' zahlen wir nicht.“';o.fee=niceRound(o.fee+(o.max-o.fee)*.6);return c.name+' bessert nach: '+fmtM(o.fee)+'.'}
  G.offers.splice(i,1);return c.name+' zieht das Angebot für '+pname(p)+' zurück.'}
+// Bietergefecht um einen eigenen Spieler (mindestens zwei Angebote, einmal je Spieler)
+function offerAuction(pid){const os=G.offers.filter(o=>o.pid===pid&&!o.loan);if(os.length<2)return null;if(os.some(o=>o.auc))return ['Das Bietergefecht ist schon gelaufen.'];const log=[];
+ os.forEach(o=>{o.auc=1;o.top=niceRound(Math.min(C(o.cid).money,Math.max(o.fee,o.max||o.fee)))});os.sort((a,b)=>b.top-a.top);const w=os[0],sec=os[1];
+ os.slice(2).forEach(o=>{log.push(C(o.cid).name+' steigt bei '+fmtM(o.top)+' aus.');G.offers.splice(G.offers.indexOf(o),1)});
+ sec.fee=Math.max(sec.fee,sec.top);log.push(C(sec.cid).name+' geht bis '+fmtM(sec.fee)+'.');
+ let price=Math.max(w.fee,Math.min(w.top,niceRound(sec.top*1.04)));if(price<=sec.fee)price=niceRound(sec.fee*1.03+1);w.fee=price;w.max=Math.max(w.max||0,price);sec.max=sec.fee;
+ log.push(C(w.cid).name+' überbietet mit '+fmtM(price)+'.');news('Bietergefecht um '+pname(P(pid))+': '+log.join(' '),'offer');return log}
 function aiOffers(){
  const cl=UC();const open=windowOpen();if(open)promSprung();
- for(const id of cl.sq.concat(resSq())){const p=P(id);if(p.ln||p.pend||G.offers.some(o=>o.pid===id))continue;if(!open&&R()>.4)continue;
+ for(const id of cl.sq.concat(resSq())){const p=P(id);const ex=G.offers.filter(o=>o.pid===id);if(p.ln||p.pend||ex.some(o=>o.loan))continue;if(ex.length&&(p.lo||ex.length>=3||!(p.tl||p.s>cl.ts+2)||ex.some(o=>o.auc)))continue;if(!open&&R()>.4)continue;
   if(p.lo){// Leihe mit eigener Forderung (Gebühr + Gehaltsanteil des Leihvereins)
    const ref=loanRef(p),ask=p.lf||ref,ws=p.lws||.75;const r=(ask/ref)*(1+(ws-.75));const pr=clamp(.32*(1.7-r),.02,.45);
    if(R()<pr){const b=pick(G.C.filter(c=>!HU(c.id)&&c.ts>p.s-10&&c.ts<p.s+3)||[]);if(b){const meet=R()<clamp(1.6-r,.1,.9);const fee=meet?ask:niceRound(Math.min(ask,ref*(.6+R()*.5)));const o={pid:id,cid:b.id,fee,ws,loan:1,y:G.y,w:G.step,max:niceRound(Math.max(fee,ref*(1+R()*.6)))};G.offers.push(o);news(b.name+' möchte '+pname(p)+' ausleihen ('+fmtM(fee)+' Leihgebühr'+(meet?', erfüllt die Forderung':'')+').','offer')}}continue}
   const v=pval(p);const ask=p.tl?(p.tp||niceRound(v)):0;const r=ask?ask/v:1;
-  const pr=p.tl?clamp(.28*(1.8-r),.01,.4):(p.s>cl.ts+2?.025:.006);if(R()>pr)continue;
-  const buyers=G.C.filter(c=>!HU(c.id)&&c.money>Math.min(v,ask||v)&&c.ts>p.s-8&&c.ts<p.s+12);if(!buyers.length)continue;
+  const pr=(p.tl?clamp(.28*(1.8-r),.01,.4):(p.s>cl.ts+2?.025:.006))*(ex.length?.7:1);if(R()>pr)continue;
+  const buyers=G.C.filter(c=>!HU(c.id)&&c.money>Math.min(v,ask||v)&&c.ts>p.s-8&&c.ts<p.s+12&&!ex.some(o=>o.cid===c.id));if(!buyers.length)continue;
   const b=pick(buyers);const top=Math.min(b.money,v*(1.05+R()*.55)*(1+.1*stf('sd')));// Höchstgebot des Käufers
   let fee;if(p.tl){fee=ask<=top?(R()<.6?ask:niceRound(Math.max(v*.7,ask*(.85+R()*.1)))):niceRound(Math.min(top,v*(.8+R()*.3)))}else fee=niceRound(v*(1.1+R()*.4));
   G.offers.push({pid:id,cid:b.id,fee,y:G.y,w:G.step,max:niceRound(Math.max(fee,top))});
-  news(b.name+' bietet '+fmtM(fee)+' für '+pname(p)+(p.tl&&fee>=ask?' und erfüllt die Ablöseforderung':'')+'.','offer');
+  news((ex.length?'Auch ':'')+b.name+' bietet '+fmtM(fee)+' für '+pname(p)+(p.tl&&fee>=ask?' und erfüllt die Ablöseforderung':'')+(ex.length?' – jetzt gibt es '+(ex.length+1)+' Interessenten.':'.'),'offer');
  }
  G.offers=G.offers.filter(o=>G.step-o.w<4&&P(o.pid).cl===G.uc);
 }
