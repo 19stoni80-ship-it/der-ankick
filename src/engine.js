@@ -1098,12 +1098,25 @@ function ddDue(){return !G.mp&&!G.jl&&!G.ended&&G.step+1<G.sched.length&&windowO
 function ddMake(){const me=UC();const ev=[];const mine=me.sq.map(P).filter(p=>p&&!p.ln&&!p.pend&&!(G.pend||[]).some(x=>x.pid===p.id)).sort((a,b)=>b.s-a.s);
  const buyers=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id)&&c.money>5e5);
  const sellers=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id)&&c.sq.length>18);
- const n=ri(9,13);let t=9*60;
+ const n=ri(10,15);let t=9*60;
  for(let i=0;i<n;i++){t+=ri(25,85);if(t>23*60+50)t=23*60+50;const r=R();
   if(r<.45&&mine.length){const p=pick(mine.slice(0,16));const fee=niceRound(askPrice0(p)*(.95+R()*.35));const bs=buyers.filter(c=>c.ts>=p.s-6&&c.money>=fee);if(!bs.length)continue;const b=pick(bs);ev.push({k:'sell',t,pid:p.id,cid:b.id,fee})}
   else{const c=pick(sellers);if(!c)continue;const ps=c.sq.map(P).filter(p=>p&&!p.ln&&p.a<=31&&p.s>=me.ts-6&&p.s<=me.ts+10);if(!ps.length)continue;const p=pick(ps);const fee=niceRound(askPrice0(p)*(.5+R()*.3));ev.push({k:'buy',t,pid:p.id,cid:c.id,fee,w:niceRound(playerDemand(p,G.uc))})}}
- ev.sort((a,b)=>a.t-b.t);return ev}
-function ddSell(e){const p=P(e.pid);if(!p||p.cl!==G.uc)return 'Nicht mehr möglich.';if(C(e.cid).money<e.fee)return C(e.cid).name+' kann sich das nicht mehr leisten.';sellTo(p.id,e.cid,e.fee);news('Deadline Day: '+pname(p)+' wechselt für '+fmtM(e.fee)+' zu '+C(e.cid).name+'.','transfer');return ''}
+ // Pro Spieler nur ein Ereignis: mehrere Interessenten werden zu einem Bieterfeld zusammengefasst
+ const out=[],seen={};for(const e of ev){const key=e.k+e.pid;if(e.k==='buy'){if(seen[key])continue;seen[key]=e;out.push(e);continue}
+  const f=seen[key];if(f){if(!f.bids.some(b=>b.cid===e.cid))f.bids.push({cid:e.cid,fee:e.fee});continue}e.bids=[{cid:e.cid,fee:e.fee}];seen[key]=e;out.push(e)}
+ for(const e of out){if(e.k!=='sell')continue;const p=P(e.pid);if(R()<(p.s>=me.ts?.55:.25)){const extra=buyers.filter(c=>c.ts>=p.s-6&&c.money>=e.fee&&!e.bids.some(b=>b.cid===c.id));for(let k=ri(1,2);k>0&&extra.length;k--){const c=extra.splice(ri(0,extra.length-1),1)[0];e.bids.push({cid:c.id,fee:niceRound(askPrice0(p)*(.95+R()*.35))})}}
+  e.bids.sort((a,b)=>b.fee-a.fee);e.cid=e.bids[0].cid;e.fee=e.bids[0].fee}
+ out.sort((a,b)=>a.t-b.t);return out}
+function ddValid(e){const p=P(e.pid);return !!p&&(e.k==='sell'?p.cl===G.uc:p.cl===e.cid)}
+// Bietergefecht (mehrere Interessenten) bzw. Nachverhandeln (ein Interessent) – einmal pro Angebot
+function ddAuction(e){if(e.k!=='sell'||e.auc)return null;e.auc=1;const p=P(e.pid);const log=[];const bs=(e.bids||[{cid:e.cid,fee:e.fee}]).filter(b=>!b.out);
+ bs.forEach(b=>{b.max=niceRound(Math.min(C(b.cid).money,b.fee*(1.06+R()*.36)))});
+ if(bs.length===1){const b=bs[0];if(R()<.25){b.out=1;log.push(C(b.cid).name+' ist das zu viel – das Angebot ist vom Tisch.')}else{const nf=niceRound(b.fee+(b.max-b.fee)*(.45+R()*.55));log.push(C(b.cid).name+' legt nach: '+fmtM(b.fee)+' → '+fmtM(nf)+'.');b.fee=Math.max(b.fee,nf)}}
+ else{bs.sort((a,b)=>b.max-a.max);const w=bs[0],sec=bs[1];const price=Math.max(w.fee,Math.min(w.max,niceRound(sec.max*1.04)));
+  bs.slice(2).forEach(b=>{b.out=1;log.push(C(b.cid).name+' steigt bei '+fmtM(b.max)+' aus.')});sec.fee=Math.max(sec.fee,sec.max);const pr2=price<=sec.fee?niceRound(sec.fee*1.03+1):price;w.fee=pr2;log.push(C(sec.cid).name+' geht bis '+fmtM(sec.fee)+'.');log.push(C(w.cid).name+' überbietet mit '+fmtM(w.fee)+'.')}
+ if(e.bids)e.bids.sort((a,b)=>(a.out?1:0)-(b.out?1:0)||b.fee-a.fee);const top=(e.bids||[]).find(b=>!b.out);if(top){e.cid=top.cid;e.fee=top.fee}return log}
+function ddSell(e,j){const p=P(e.pid);if(!p||p.cl!==G.uc)return 'Nicht mehr möglich – der Spieler ist nicht mehr bei dir.';const b=e.bids?e.bids[j||0]:e;if(!b||b.out)return 'Dieses Angebot gilt nicht mehr.';e.cid=b.cid;e.fee=b.fee;if(C(e.cid).money<e.fee)return C(e.cid).name+' kann sich das nicht mehr leisten.';sellTo(p.id,e.cid,e.fee);news('Deadline Day: '+pname(p)+' wechselt für '+fmtM(e.fee)+' zu '+C(e.cid).name+'.','transfer');return ''}
 function ddBuy(e){const p=P(e.pid);const me=UC();if(!p||p.cl!==e.cid)return 'Nicht mehr möglich.';if(me.sq.length>=32)return 'Dein Kader ist voll.';if(me.money<e.fee)return 'Dafür reicht der Kontostand nicht.';if(e.fee>trbLeft())return 'Das übersteigt dein freies Transferbudget ('+fmtM(trbLeft())+').';
  book('Transfers',-e.fee);C(e.cid).money+=e.fee;moveP(p,G.uc,{t:'buy',fee:e.fee});p.w=e.w;p.c=G.y+3;p.mo=80;p.tl=0;news('Deadline Day: '+pname(p)+' kommt für '+fmtM(e.fee)+' von '+C(e.cid).name+'.','transfer');return ''}
 

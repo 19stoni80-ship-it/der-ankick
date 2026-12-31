@@ -2069,12 +2069,25 @@ function ddDue(){return !G.mp&&!G.jl&&!G.ended&&G.step+1<G.sched.length&&windowO
 function ddMake(){const me=UC();const ev=[];const mine=me.sq.map(P).filter(p=>p&&!p.ln&&!p.pend&&!(G.pend||[]).some(x=>x.pid===p.id)).sort((a,b)=>b.s-a.s);
  const buyers=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id)&&c.money>5e5);
  const sellers=G.C.filter(c=>c.lg!=null&&!c.guest&&!c.nat&&c.id!==G.uc&&!HU(c.id)&&c.sq.length>18);
- const n=ri(9,13);let t=9*60;
+ const n=ri(10,15);let t=9*60;
  for(let i=0;i<n;i++){t+=ri(25,85);if(t>23*60+50)t=23*60+50;const r=R();
   if(r<.45&&mine.length){const p=pick(mine.slice(0,16));const fee=niceRound(askPrice0(p)*(.95+R()*.35));const bs=buyers.filter(c=>c.ts>=p.s-6&&c.money>=fee);if(!bs.length)continue;const b=pick(bs);ev.push({k:'sell',t,pid:p.id,cid:b.id,fee})}
   else{const c=pick(sellers);if(!c)continue;const ps=c.sq.map(P).filter(p=>p&&!p.ln&&p.a<=31&&p.s>=me.ts-6&&p.s<=me.ts+10);if(!ps.length)continue;const p=pick(ps);const fee=niceRound(askPrice0(p)*(.5+R()*.3));ev.push({k:'buy',t,pid:p.id,cid:c.id,fee,w:niceRound(playerDemand(p,G.uc))})}}
- ev.sort((a,b)=>a.t-b.t);return ev}
-function ddSell(e){const p=P(e.pid);if(!p||p.cl!==G.uc)return 'Nicht mehr möglich.';if(C(e.cid).money<e.fee)return C(e.cid).name+' kann sich das nicht mehr leisten.';sellTo(p.id,e.cid,e.fee);news('Deadline Day: '+pname(p)+' wechselt für '+fmtM(e.fee)+' zu '+C(e.cid).name+'.','transfer');return ''}
+ // Pro Spieler nur ein Ereignis: mehrere Interessenten werden zu einem Bieterfeld zusammengefasst
+ const out=[],seen={};for(const e of ev){const key=e.k+e.pid;if(e.k==='buy'){if(seen[key])continue;seen[key]=e;out.push(e);continue}
+  const f=seen[key];if(f){if(!f.bids.some(b=>b.cid===e.cid))f.bids.push({cid:e.cid,fee:e.fee});continue}e.bids=[{cid:e.cid,fee:e.fee}];seen[key]=e;out.push(e)}
+ for(const e of out){if(e.k!=='sell')continue;const p=P(e.pid);if(R()<(p.s>=me.ts?.55:.25)){const extra=buyers.filter(c=>c.ts>=p.s-6&&c.money>=e.fee&&!e.bids.some(b=>b.cid===c.id));for(let k=ri(1,2);k>0&&extra.length;k--){const c=extra.splice(ri(0,extra.length-1),1)[0];e.bids.push({cid:c.id,fee:niceRound(askPrice0(p)*(.95+R()*.35))})}}
+  e.bids.sort((a,b)=>b.fee-a.fee);e.cid=e.bids[0].cid;e.fee=e.bids[0].fee}
+ out.sort((a,b)=>a.t-b.t);return out}
+function ddValid(e){const p=P(e.pid);return !!p&&(e.k==='sell'?p.cl===G.uc:p.cl===e.cid)}
+// Bietergefecht (mehrere Interessenten) bzw. Nachverhandeln (ein Interessent) – einmal pro Angebot
+function ddAuction(e){if(e.k!=='sell'||e.auc)return null;e.auc=1;const p=P(e.pid);const log=[];const bs=(e.bids||[{cid:e.cid,fee:e.fee}]).filter(b=>!b.out);
+ bs.forEach(b=>{b.max=niceRound(Math.min(C(b.cid).money,b.fee*(1.06+R()*.36)))});
+ if(bs.length===1){const b=bs[0];if(R()<.25){b.out=1;log.push(C(b.cid).name+' ist das zu viel – das Angebot ist vom Tisch.')}else{const nf=niceRound(b.fee+(b.max-b.fee)*(.45+R()*.55));log.push(C(b.cid).name+' legt nach: '+fmtM(b.fee)+' → '+fmtM(nf)+'.');b.fee=Math.max(b.fee,nf)}}
+ else{bs.sort((a,b)=>b.max-a.max);const w=bs[0],sec=bs[1];const price=Math.max(w.fee,Math.min(w.max,niceRound(sec.max*1.04)));
+  bs.slice(2).forEach(b=>{b.out=1;log.push(C(b.cid).name+' steigt bei '+fmtM(b.max)+' aus.')});sec.fee=Math.max(sec.fee,sec.max);const pr2=price<=sec.fee?niceRound(sec.fee*1.03+1):price;w.fee=pr2;log.push(C(sec.cid).name+' geht bis '+fmtM(sec.fee)+'.');log.push(C(w.cid).name+' überbietet mit '+fmtM(w.fee)+'.')}
+ if(e.bids)e.bids.sort((a,b)=>(a.out?1:0)-(b.out?1:0)||b.fee-a.fee);const top=(e.bids||[]).find(b=>!b.out);if(top){e.cid=top.cid;e.fee=top.fee}return log}
+function ddSell(e,j){const p=P(e.pid);if(!p||p.cl!==G.uc)return 'Nicht mehr möglich – der Spieler ist nicht mehr bei dir.';const b=e.bids?e.bids[j||0]:e;if(!b||b.out)return 'Dieses Angebot gilt nicht mehr.';e.cid=b.cid;e.fee=b.fee;if(C(e.cid).money<e.fee)return C(e.cid).name+' kann sich das nicht mehr leisten.';sellTo(p.id,e.cid,e.fee);news('Deadline Day: '+pname(p)+' wechselt für '+fmtM(e.fee)+' zu '+C(e.cid).name+'.','transfer');return ''}
 function ddBuy(e){const p=P(e.pid);const me=UC();if(!p||p.cl!==e.cid)return 'Nicht mehr möglich.';if(me.sq.length>=32)return 'Dein Kader ist voll.';if(me.money<e.fee)return 'Dafür reicht der Kontostand nicht.';if(e.fee>trbLeft())return 'Das übersteigt dein freies Transferbudget ('+fmtM(trbLeft())+').';
  book('Transfers',-e.fee);C(e.cid).money+=e.fee;moveP(p,G.uc,{t:'buy',fee:e.fee});p.w=e.w;p.c=G.y+3;p.mo=80;p.tl=0;news('Deadline Day: '+pname(p)+' kommt für '+fmtM(e.fee)+' von '+C(e.cid).name+'.','transfer');return ''}
 
@@ -3968,7 +3981,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 const IDB={db:null,open(){return new Promise((res,rej)=>{try{const r=indexedDB.open('flutlicht',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async tx(mode,fn){const db=IDB.db||await IDB.open();return new Promise((res,rej)=>{const t=db.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}};
 // ---------- Spielserver (ankick.tonisteiner.com): Anmeldung und Spielstände am Server ----------
-const SRV={on:false,user:null,last:0,busy:false};const BUILD='830e83a88240';
+const SRV={on:false,user:null,last:0,busy:false};const BUILD='9c893ad64042';
 // Neue Version online? Dann Hinweis mit Neu-laden-Knopf (Spielstand wird vorher gesichert)
 async function verCheck(){if(!SRV.on||document.getElementById('newver'))return;try{const j=await (await fetch('/api/version',{cache:'no-store'})).json();if(j.build&&j.build!==BUILD){const d=document.createElement('div');d.id='newver';d.className='newver';d.innerHTML='<span><b>Neue Version von Der Ankick ist online.</b> Dein Spielstand wird vor dem Neuladen gesichert.</span><button class="btn sm red" type="button">Jetzt neu laden</button><button class="btn sm" type="button" aria-label="Später">Später</button>';document.body.appendChild(d);
  const[b1,b2]=d.querySelectorAll('button');b1.onclick=async()=>{b1.disabled=true;b1.textContent='Wird gesichert …';try{if(G&&G.mp){if(UI.mpg&&UI.mpg.mine)await mpUpload('save')}else if(G&&G.uc!=null){save();await srvPut(0,JSON.stringify({G,NEXTP}),slotMeta('Automatisch'))}}catch(e){}setTimeout(()=>location.reload(),400)};b2.onclick=()=>d.remove()}}catch(e){}}
@@ -5105,32 +5118,34 @@ Object.assign(ACT,{owBuy:v=>{const[c,t]=v.split(':').map(Number);const e=ownBuy(
  owCoachGo:v=>{const cid=+v;const wasEnded=G.ended;const e=ownCoach(cid,num('#owW'));if(e){closeModal();return toast(e)}if(!wasEnded)rebuildAfterJob();pvJobStart();ensureXI();save();closeModal();UI.scr='buero';renderAll();const mv=pvMoveNeed();if(mv)pvMoveModal(mv)}});
 // ---------- Deadline Day ----------
 const ddClock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
-function ddStart(){G.ddY=G.y+':'+G.step;const ev=ddMake();UI.dd={ev,i:ev.length?1:0,st:{},msg:'',done:!ev.length};save();clearInterval(UI.ddT);
+function ddStart(){G.ddY=G.y+':'+G.step;const ev=ddMake();UI.dd={ev,i:ev.length?1:0,st:{},msg:'',done:!ev.length};if(ev.length&&!ddValid(ev[0])){UI.dd.st[0]='gone';ddNext()}save();clearInterval(UI.ddT);
  modal(`<div class="ddhead"><div><div class="ddtag">DEADLINE DAY</div><h2 style="margin:4px 0 0">Das Transferfenster schließt um Mitternacht</h2><p class="small mu" style="margin:4px 0 0">Die Uhr steht bei jedem Angebot still, bis du entschieden hast. Lehnst du ab, kommt das nächste – zurück geht es nicht.</p></div><div class="ddclock" id="ddClock">09:00</div></div>
   <div id="ddMsg" class="small" style="min-height:20px;margin:8px 0"></div><div id="ddCur"></div><div id="ddList" class="ddlist"></div>
   <div class="row" style="justify-content:space-between;margin-top:12px"><span class="small mu" id="ddCnt"></span><button class="btn red" data-a="ddEnd" id="ddEndB">Fenster schließen</button></div>`,true);
  ddDraw()}
-function ddNext(){const D=UI.dd;if(D.i<D.ev.length)D.i++;else D.done=true}
+function ddNext(){const D=UI.dd;for(;;){if(D.i<D.ev.length)D.i++;else{D.done=true;return}const e=D.ev[D.i-1];if(ddValid(e))return;D.st[D.i-1]='gone'}}
 function ddDraw(){const D=UI.dd;if(!D||!$('#ddList'))return;const cur=D.done?-1:D.i-1;const e0=D.ev[cur];
  $('#ddClock').textContent=D.done?'24:00':e0?ddClock(e0.t):'09:00';$('#ddMsg').innerHTML=D.msg?esc(D.msg):'';if(D.done)$('#ddEndB').textContent='Weiter – das Fenster ist zu';
  $('#ddCnt').textContent=D.done?D.ev.length+' Angebote heute':'Angebot '+D.i+' von '+D.ev.length;
  const u=UC();const info=(e,p)=>{const same=u.sq.map(P).filter(q=>q&&q.p===p.p&&q.id!==p.id);const better=same.filter(q=>q.s>p.s).length;
    return e.k==='sell'?`Danach hast du noch <b>${same.length}</b> ${esc(p.p)} im Kader · Kader dann ${u.sq.length-1} Spieler`:`Bei dir wäre er ${better?'Nr. '+(better+1):'<b>der Beste</b>'} von ${same.length+1} auf ${esc(p.p)} · Transferbudget frei ${fmtM(trbLeft())}`};
- const body=(e,p,c)=>e.k==='sell'?`<b>${esc(c.name)}</b> bietet <b>${fmtM(e.fee)}</b> für deinen Spieler <b>${esc(pname(p))}</b> <span class="small mu">${p.p} · ${p.a} J. · Stärke ${Math.round(p.s)} · Marktwert ${fmtM(pval(p))}</span>`
+ const body=(e,p,c)=>e.k==='sell'?(e.bids&&e.bids.filter(b=>!b.out).length>1&&!D.st[D.ev.indexOf(e)]?`<b>${e.bids.filter(b=>!b.out).length} Vereine</b> wollen deinen Spieler <b>${esc(pname(p))}</b>`:`<b>${esc(c.name)}</b> bietet <b>${fmtM(e.fee)}</b> für deinen Spieler <b>${esc(pname(p))}</b>`)+` <span class="small mu">${p.p} · ${p.a} J. · Stärke ${Math.round(p.s)} · Marktwert ${fmtM(pval(p))}</span>`
    :`<b>${esc(c.name)}</b> muss Gehalt sparen: <b>${esc(pname(p))}</b> <span class="small mu">${p.p} · ${p.a} J. · Stärke ${Math.round(p.s)} · Marktwert ${fmtM(pval(p))}</span> für nur <b>${fmtM(e.fee)}</b> <span class="small mu">(Gehalt ${fmtM(e.w)}/J., 3 Jahre)</span>`;
  const p0=e0&&P(e0.pid),c0=e0&&C(e0.cid);
  $('#ddCur').innerHTML=e0&&p0&&c0?`<div class="ddrow open" style="border-width:2px"><span class="ddt">${ddClock(e0.t)}</span><span class="tag ${e0.k==='sell'?'r':'g'}">${e0.k==='sell'?'Angebot':'Schnäppchen'}</span><div style="flex:1;min-width:0">${body(e0,p0,c0)}<div class="small mu" style="margin-top:4px">${info(e0,p0)}</div></div>
-   <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" data-a="ddPeek" data-v="${p0.id}">Spieler ansehen</button><button class="btn sm" data-a="ddNo">Ablehnen</button><button class="btn sm ${e0.k==='sell'?'red':'on'}" data-a="ddAcc" data-v="${cur}">${e0.k==='sell'?'Verkaufen':'Zuschlagen'}</button></div></div>`
+   <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" data-a="ddPeek" data-v="${p0.id}">Spieler ansehen</button>${e0.k==='sell'&&!e0.auc?`<button class="btn sm" data-a="ddAuc">${(e0.bids||[]).filter(b=>!b.out).length>1?'Bietergefecht':'Nachverhandeln'}</button>`:''}<button class="btn sm" data-a="ddNo">${e0.k==='sell'?'Alle ablehnen':'Ablehnen'}</button>${e0.k==='buy'?`<button class="btn sm on" data-a="ddAcc" data-v="${cur}">Zuschlagen</button>`:''}</div></div>
+   ${e0.k==='sell'?`<div class="ddbids" style="margin:6px 0 4px 0">${(e0.bids||[{cid:e0.cid,fee:e0.fee}]).map((b,j)=>`<div class="row" style="justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;margin-top:5px;${b.out?'opacity:.5':''}"><span>${badge(C(b.cid),20)} <b>${esc(C(b.cid).name)}</b> <span class="small mu">${esc(COUNTRIES[G.L[C(b.cid).lg].ci].n)} · Stärke ${Math.round(C(b.cid).ts)}</span></span><span class="row" style="gap:8px;align-items:center"><b>${fmtM(b.fee)}</b>${b.out?'<span class="tag">ausgestiegen</span>':`<button class="btn sm red" data-a="ddAcc" data-v="${cur}:${j}">Annehmen</button>`}</span></div>`).join('')}${D.alog&&D.alog.length?`<div class="small" style="margin-top:6px">${D.alog.map(x=>'› '+esc(x)).join('<br>')}</div>`:''}</div>`:''}`
    :D.done?'':'<p class="mu small">Die Telefone stehen noch still …</p>';
  $('#ddList').innerHTML=D.ev.slice(0,D.done?D.i:cur).map((e,i)=>{const p=P(e.pid),c=C(e.cid);if(!p||!c)return '';const st=D.st[i]||'exp';
-  const act=st==='ok'?'<span class="tag g">erledigt</span>':st==='no'?'<span class="tag">gescheitert</span>':st==='rej'?'<span class="tag">abgelehnt</span>':'<span class="tag">verpasst</span>';
+  const act=st==='ok'?'<span class="tag g">erledigt</span>':st==='no'?'<span class="tag">gescheitert</span>':st==='rej'?'<span class="tag">abgelehnt</span>':st==='gone'?'<span class="tag">nicht mehr verfügbar</span>':'<span class="tag">verpasst</span>';
   return `<div class="ddrow ${st==='ok'?'ok':'exp'}"><span class="ddt">${ddClock(e.t)}</span><span class="tag ${e.k==='sell'?'r':'g'}">${e.k==='sell'?'Angebot':'Schnäppchen'}</span><div style="flex:1;min-width:0">${body(e,p,c)}</div>${act}</div>`}).reverse().join('')}
-Object.assign(ACT,{hst:v=>{UI.hst=v;renderAll()},ddAcc:v=>{const D=UI.dd;const i=+v;const e=D.ev[i];if(!e||D.done||i!==D.i-1)return;const r=e.k==='sell'?ddSell(e):ddBuy(e);
-  if(r){D.msg=r;ddDraw();return}D.st[i]='ok';D.msg=e.k==='sell'?pname(P(e.pid))+' ist weg – '+fmtM(e.fee)+' kassiert.':pname(P(e.pid))+' unterschreibt!';ddNext();save();ddDraw()},
+Object.assign(ACT,{hst:v=>{UI.hst=v;renderAll()},ddAcc:v=>{const D=UI.dd;const [i,j]=String(v).split(':').map(Number);const e=D.ev[i];if(!e||D.done||i!==D.i-1)return;const r=e.k==='sell'?ddSell(e,j||0):ddBuy(e);
+  if(r){D.msg=r;ddDraw();return}D.st[i]='ok';D.alog=null;D.msg=e.k==='sell'?pname(P(e.pid))+' ist weg – '+fmtM(e.fee)+' kassiert.':pname(P(e.pid))+' unterschreibt!';ddNext();save();ddDraw()},
  ddPeek:v=>{const host=$('#modal');const keep=host.firstElementChild;host.removeChild(keep);const q=UI.q.slice();playerModal(+v);const box=host.querySelector('.box');const html=box?box.innerHTML:'';host.innerHTML='';host.appendChild(keep);UI.q=q;
   modal2(html+'<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn on" data-a="ddPeekX">Zurück zum Deadline Day</button></div>');$('#modal2').querySelectorAll('[data-a]:not([data-a=ddPeekX]),input,select,textarea,details').forEach(e=>{const c=e.closest('.card');(c&&c.querySelector('[data-a],input')&&!c.querySelector('.bars,table,svg')?c:e).remove()});$('#modal2 .box').style.maxWidth='760px'},
  ddPeekX:()=>{$('#modal2').innerHTML=''},
- ddNo:()=>{const D=UI.dd;if(!D||D.done)return;D.st[D.i-1]='rej';D.msg='';ddNext();ddDraw()},
+ ddNo:()=>{const D=UI.dd;if(!D||D.done)return;D.st[D.i-1]='rej';D.msg='';D.alog=null;ddNext();ddDraw()},
+ ddAuc:()=>{const D=UI.dd;if(!D||D.done)return;const e=D.ev[D.i-1];const log=ddAuction(e);D.alog=log;D.msg='';if(e.bids&&!e.bids.some(b=>!b.out)){D.st[D.i-1]='rej';D.msg=log.join(' ');D.alog=null;ddNext()}ddDraw()},
  ddEnd:()=>{const D=UI.dd;if(D&&!D.done){D.done=true;D.i=D.ev.length;ddDraw();return}UI.dd=null;closeModal();renderAll()}});
 // ---------- Auszeichnungen (Gala-Design) ----------
 const AW_T={wfp:['🌍','Weltfußballer','gold'],eup:['⭐','Europas Spieler der Saison','blue'],shoe:['👟','Goldener Schuh','gold'],wfc:['🏆','Welttrainer','gold'],euc:['🇪🇺','Europas Trainer der Saison','blue'],nat:['🎖️','Trainer der Saison','green']};
