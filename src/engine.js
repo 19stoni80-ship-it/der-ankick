@@ -433,7 +433,7 @@ function attendance(cl,opp){
 function matchAtt(f){if(!f)return null;const st=G.sched[Math.min(G.step,G.sched.length-1)]||{};const fr=!!f.fr;
  const H=C(f.h),A=C(f.a);if(!H||!A)return null;
  if(f.neutral){const n=Math.round(clamp(Math.max(H.cap||0,A.cap||0)*1.3,15000,75000)/100)*100;return{n,cap:n,where:'neutral'}}
- if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1,fr?'L':st.k==='P'||st.k==='E'?st.k:'L');return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
+ if(f.h===G.uc){const g=stdGate(f.a,fr?.45:st.k==='P'?1.1:st.k==='E'?1.3:1,fr?'L':st.k==='P'||st.k==='E'?st.k:'L',!fr&&st.k==='L');return{n:g.tot,cap:UC().cap,where:'home',by:g.by}}
  if(!H.cap||H.nat)return null;const n=Math.round(attendance(H,G.uc)*(fr?.45:st.k==='E'?1.15:1));return{n:Math.min(n,H.cap),cap:H.cap,where:'away'}}
 const attTxt=a=>a?fmtN(a.n)+' Zuschauer'+(a.where!=='neutral'?' · '+Math.round(a.n/a.cap*100)+' % Auslastung'+(a.n>=a.cap?' – ausverkauft!':''):''):'';
 function expPts(us,them,home){const d=C(us).ts-C(them).ts+(home?2:-2);const pw=clamp(.37+d*.025,.05,.85);return 3*pw+.26}
@@ -445,7 +445,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  if(userRes){
   const home=userRes.h===G.uc,opp=home?userRes.a:userRes.h;const gf=home?userRes.gh:userRes.ga,ga=home?userRes.ga:userRes.gh;
   const won=gf>ga||(st.k==='P'&&gf===ga&&userRes.pens&&(home?userRes.pens[0]>userRes.pens[1]:userRes.pens[1]>userRes.pens[0]));
-  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,(st.k==='P'?1.1:st.k==='E'?1.3:1)*(rivalType(G.uc,opp)?1.25:1),st.k==='P'||st.k==='E'?st.k:'L');rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
+  if(home&&!(st.k==='E'&&st.e===16)){const g=stdGate(opp,(st.k==='P'?1.1:st.k==='E'?1.3:1)*(rivalType(G.uc,opp)?1.25:1),st.k==='P'||st.k==='E'?st.k:'L',st.k==='L');rep.att=g.tot;book('Zuschauer',g.rev);G.lastAtt=g.tot;if(!G.attS||G.attS.y!==G.y)G.attS={y:G.y,n:0,sum:0,max:0};G.attS.n++;G.attS.sum+=g.tot;G.attS.max=Math.max(G.attS.max,g.tot);rep.attCap=UC().cap;std().last=g;homeK=st.k==='E'?'E':'L'}
   else if(st.k==='P')book('Pokalprämien',niceRound(C(opp).fb*cl.price*.3));
   payBonuses(userRes,st.k==='L');spU20(userRes);if(G.tkn>0)G.tkn--;
   if(st.k==='P'&&won)book('Pokalprämien',niceRound(Math.pow(1.6,G.cup.r)*L.tv*1e6*.004+20000));
@@ -465,7 +465,7 @@ function userWeek(st,userRes,rep,L,ns,tvLive,euFx){const cl=UC();
  spWeek(); if(G.sp.main)book('Sponsor',Math.round(G.sp.main.fix/ns));const bn=G.sp.ban.reduce((s,b)=>s+(b?b.fix:0),0);if(bn)book('Bandenwerbung',Math.round(bn/ns));
  if(G.sp.stad)book('Stadionname',Math.round(G.sp.stad.fix/ns));if(G.sp.taf)book('Anzeigetafel',Math.round(G.sp.taf.fix/ns));
  shopWeek(!!rep.att);facilityWeek();youthWeek();
- stdWeek(homeK);
+ stdWeek(homeK);try{dkWeek(st)}catch(e){console.error(e)}
  const yc=[0,8000,25000,60000][G.yl]*Math.max(.25,Math.pow(1.1,cl.ts-62))*(1+facL('yc','int')*.12);if(yc)book('Jugendarbeit',-Math.round(yc));
  if(G.loan>0)book('Zinsen',-Math.round(G.loan*.07*(1-.3*stf('fin'))/ns));
  if(cl.money<-G.loanMax*.5){G.conf=clamp(G.conf-3,0,100);if(R()<.3)news('Der Vorstand ist entsetzt über den Kontostand!','board')}
@@ -809,7 +809,7 @@ function jobOffers(better){
 }
 // Was zum Verein gehört (nicht zum Trainer), bleibt beim alten Verein
 function clubBoundReset(oldId){const na=G.acad&&G.acad.r?Object.keys(G.acad.r).length:0,np=G.pc&&G.pc.l?G.pc.l.length:0;
- G.acad=null;G.pc=null;G.tlog=null;G.landO=null;G.landP=null;G.facNo=null;G.camp=0;if(G.sc)G.sc.m=[];G.sclP=[];G.bclP=[];G.nb=null;G.eco=null;G.attS=null;G.devS=null;G.devH=[];G.bil=[];G.fin={};G.pend=[];G.drb=null;G.ycomp=null;
+ G.acad=null;G.pc=null;G.tlog=null;G.landO=null;G.landP=null;G.facNo=null;G.camp=0;if(G.sc)G.sc.m=[];G.sclP=[];G.bclP=[];G.nb=null;G.eco=null;G.attS=null;G.devS=null;G.devH=[];G.bil=[];G.fin={};G.pend=[];G.drb=null;G.ycomp=null;G.dk=null;
  if((na||np)&&oldId!=null&&C(oldId))news([na?na+(na===1?' Jugendakademie':' Jugendakademien'):'',np?np+(np===1?' Partnerverein':' Partnervereine'):''].filter(Boolean).join(' und ')+' bleiben bei '+C(oldId).name+'.','board')}
 function takeJob(cid){if(G.inv&&G.inv.cid==null&&G.uc!=null&&!G.jl)G.inv.cid=G.uc;const old=G.uc;clubBoundReset(old);G.uc=cid;const cl=UC();initClubState();mcNew();G.conf=60;G.fan=60;G.loan=0;G.loanMax=niceRound(Math.max(5e5,Math.pow(1.18,cl.ts-50)*3e5));G.offers=[];G.fired=false;cl.xi=null;cl.bench=null;try{trbSet()}catch(e){}}
 
@@ -1753,14 +1753,50 @@ const stdCold=()=>{const f=G.step/Math.max(1,G.sched.length);return f>.3&&f<.72}
 // Eintrittspreise je Wettbewerb: L = Meisterschaft, P = Pokal, E = Europapokal
 const STD_COMP={L:['Meisterschaft',1],P:['Pokal',1.1],E:['Europapokal',1.35]};
 function stdPr(c){const s=std();if(!c||c==='L'||!STD_COMP[c])return s.pr;if(!s.prc)s.prc={};if(!s.prc[c]){s.prc[c]={};for(const[k]of STD_CAT)s.prc[c][k]=Math.max(1,Math.round(s.pr[k]*STD_COMP[c][1]))}return s.prc[c]}
-function stdGate(opp,mult,comp){
+function stdGate(opp,mult,comp,useDk){
  const s=std(),cl=UC(),L=UL();const PR=stdPr(comp),cf=STD_COMP[comp]?STD_COMP[comp][1]:1;const mood=.55+G.fan/100*.6;const oppF=opp?1+(C(opp).ts-cl.ts)/60:1;
  const nx=s.nbx;const nov=nx?Math.max(0,.15-.05*(G.y-nx.y0)):0;const site=nx?(NB_SITE[nx.site]||[])[4]||0:0;const D=cl.fb*mood*oppF*(1+.02*s.fl)*(1+TAF_LVL[s.tf||0].att)*(1+.05*stf('tix')+.03*stf('fb')+.012*facE('fan','zone')+.015*facE('fan','park'))*(mult||1)*(1+nov+site)*(nx&&nx.mode==='fert'?.96:1);const cold=stdCold()&&!(nx&&nx.pk.heiz);const awF=G.nb&&G.nb.away?Math.min(1,nbAwayCap()/Math.max(1,cl.cap)):1;
- const out={by:{},tot:0,rev:0};
+ const out={by:{},tot:0,rev:0,dk:0};const dkc=useDk?dkCur():null;
  for(const[k,,m,,cov]of STD_CAT){const cp=s.c[k];if(!cp){out.by[k]=0;continue}
   const ref=L.pr*m*cf;const w=cov?1:cold?.8:.95;const el=k==='loge'?1.5:1.25;const pres=k==='loge'?(.5+cl.ts/120)*(nx&&nx.pk.biz?1.2:1)*(1+site):1;
-  const a=Math.round(clamp(D*awF*(cp/cl.cap)*Math.pow(ref/PR[k],el)*w*pres,0,cp*awF));out.by[k]=a;out.tot+=a;out.rev+=a*PR[k]}
+  let a=Math.round(clamp(D*awF*(cp/cl.cap)*Math.pow(ref/PR[k],el)*w*pres,0,cp*awF));
+  // Dauerkarten: Inhaber sitzen fix im Stadion und zahlen an der Kasse nichts mehr
+  const dh=dkc?Math.min(dkc.sold[k]||0,Math.floor(cp*awF)):0;let walk=a;if(dh){walk=Math.round(clamp(a-dh*.85,0,cp*awF-dh));a=dh+walk;out.dk+=dh}
+  out.by[k]=a;out.tot+=a;out.rev+=walk*PR[k]}
  return out}
+// ---- Dauerkarten: Vorverkauf in den 6 Wochen der Sommervorbereitung ----
+const DK_SH={steh_o:.66,steh_d:.66,sitz_o:.55,sitz_d:.6,loge:.8};
+const dkHomeN=()=>Math.max(1,Math.round(((UL()||{}).fx||[]).length/2)||17);
+const dkSingle=k=>stdPr('L')[k]*dkHomeN();
+function dkDefPr(k){return Math.max(10,Math.round(dkSingle(k)*(k==='loge'?.9:.8)/5)*5)}
+const dkOpen=()=>{const d=dkCur(),st=G.sched&&G.sched[G.step];return !!(d&&d.st!=='done'&&st&&st.k==='V'&&!G.ended)};
+function dkCur(){if(G.uc==null||!G.std)return null;const d=G.dk;if(d&&d.cl===G.uc&&d.y===G.y)return d;
+ const s=std();const old=d&&d.cl===G.uc?d:null;
+ const nd={cl:G.uc,y:G.y,pr:{},q:{},sold:{},wl:{},wk:{},rev:0,st:'pre',prev:old?{sold:old.sold,pr:old.pr}:null,ren:null};
+ for(const[k]of STD_CAT){nd.pr[k]=old&&old.pr[k]?old.pr[k]:dkDefPr(k);nd.q[k]=old&&old.q&&old.q[k]!=null?old.q[k]:k==='loge'?80:k.startsWith('steh')?60:50;nd.sold[k]=0;nd.wl[k]=0}
+ G.dk=nd;return nd}
+function dkSucc(){const h=(G.hist||[])[0];let f=1;if(h&&h.uc===G.uc){f=h.pos===1?1.15:h.ok?1.05:.9;if(h.cup===G.uc)f+=.05}if(typeof euUserComp==='function'&&euUserComp())f+=.08;const nx=std().nbx;if(nx&&G.y===nx.y0)f+=.12;return f}
+function dkRen(k){const d=dkCur();if(!d.prev||!d.prev.sold[k])return 0;const up=d.prev.pr[k]?d.pr[k]/d.prev.pr[k]-1:0;return clamp(.55+G.fan/250+(dkSucc()-1)-Math.max(0,up)*1.3,.3,.96)}
+function dkTarget(k){const d=dkCur(),s=std();if(!s.c[k]||!d.pr[k])return 0;const base=stdGate(null,1,'L').by[k]||0;
+ const ratio=dkSingle(k)*.8/d.pr[k];const pf=Math.min(1.6,Math.pow(ratio,k==='loge'?1.2:1.8));const mood=.6+G.fan/100*.5;
+ let T=base*DK_SH[k]*pf*mood*dkSucc()*(1+.08*stf('tix'));if(d.prev&&d.prev.sold[k])T=Math.max(T,d.prev.sold[k]*dkRen(k));return Math.round(T)}
+const dkCap=k=>{const d=dkCur();return Math.floor((std().c[k]||0)*(d.q[k]||0)/100)};
+function dkWeek(stp){const d=dkCur();if(!d||d.st==='done')return;if(!stp||stp.k!=='V'){dkClose();return}d.st='open';
+ let n=0,rv=0;const left=Math.max(1,6-stp.w);const first=!d.wk.s;d.wk.s=1;
+ for(const[k]of STD_CAT){if(!std().c[k])continue;const T=dkTarget(k),cap=dkCap(k),want=Math.min(T,cap);let sell=0;
+  if(first&&d.prev&&d.prev.sold[k])sell=Math.min(cap,Math.round(d.prev.sold[k]*dkRen(k)))-d.sold[k];
+  sell=Math.max(sell,Math.round((want-d.sold[k])*(left<=1?1:.35)));sell=clamp(sell,0,cap-d.sold[k]);
+  d.sold[k]+=sell;n+=sell;rv+=sell*d.pr[k];d.wl[k]=d.sold[k]>=cap&&T>cap?T-cap:0}
+ if(first&&d.prev){let a=0,b=0;for(const k in d.prev.sold){a+=d.prev.sold[k]||0;b+=Math.min(d.prev.sold[k]||0,d.sold[k]||0)}d.ren=a?b/a:null}
+ if(rv>0){book('Dauerkarten',rv);d.rev+=rv}
+ const tot=Object.values(d.sold).reduce((x,y)=>x+y,0);
+ if(n>0&&stp.w<5)news('Dauerkarten: '+nfE(n)+' diese Woche verkauft, insgesamt '+nfE(tot)+' ('+fmtM(d.rev)+').','stadium');
+ if(stp.w>=5)dkClose()}
+function dkClose(){const d=dkCur();if(!d||d.st==='done')return;d.st='done';let a=0,b=0,wl=0;
+ for(const[k]of STD_CAT){a+=d.sold[k]*d.pr[k];b+=d.sold[k]*dkSingle(k);wl+=d.wl[k]||0}
+ const tot=Object.values(d.sold).reduce((x,y)=>x+y,0);if(!tot){return}
+ const disc=b?1-a/b:0;const df=clamp(Math.round((disc-.15)*25),-5,3);G.fan=clamp(G.fan+df,0,100);d.fanD=df;
+ news('Dauerkartenverkauf beendet: '+nfE(tot)+' Dauerkarten, '+fmtM(d.rev)+' Einnahmen'+(wl?', '+nfE(wl)+' Fans auf der Warteliste':'')+'.'+(df>0?' Die Fans loben die fairen Preise.':df<0?' Die Fans schimpfen über die Preise.':''),'stadium')}
 function stdSeatCost(k){const c=STD_CAT.find(x=>x[0]===k)[3];return Math.round(c*(1+UC().cap/150000))}
 function stdRoofCost(k){return Math.round((k==='steh_o'?450:550)*(1+UC().cap/150000))}
 const stdWeeks=(k,s)=>Math.round(k==='loge'?3+s/60:3+s/700);
